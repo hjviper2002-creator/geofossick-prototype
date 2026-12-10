@@ -1,0 +1,216 @@
+{
+ "normal": {
+  "now": "2026-12-07T10:00:00",
+  "decisions": [
+   {
+    "event_id": "EX-01",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-02",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-03",
+    "result": "past_full_strength_window",
+    "updated": false
+   },
+   {
+    "event_id": "EX-04",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-05",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-06",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-07",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-11",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-12",
+    "result": "tier_B_info_only",
+    "updated": false
+   }
+  ],
+  "notifications": [
+   {
+    "type": "burn",
+    "title": "Disturbance alert",
+    "body": "1 fresh burn near your saved sites. Tap to review.",
+    "event_ids": [
+     "EX-01"
+    ],
+    "channel": "disturbance_info",
+    "lockscreen": "private",
+    "deliver_at": "2026-12-07T10:00:00"
+   },
+   {
+    "type": "slide",
+    "title": "Disturbance alert",
+    "body": "2 ground movements near your saved sites. Tap to review.",
+    "event_ids": [
+     "EX-04",
+     "EX-11"
+    ],
+    "channel": "disturbance_info",
+    "lockscreen": "private",
+    "deliver_at": "2026-12-07T10:00:00"
+   }
+  ]
+ },
+ "quiet": {
+  "now": "2026-12-07T22:30:00",
+  "decisions": [
+   {
+    "event_id": "EX-01",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-02",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-03",
+    "result": "past_full_strength_window",
+    "updated": false
+   },
+   {
+    "event_id": "EX-04",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-05",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-06",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-07",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-11",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-12",
+    "result": "tier_B_info_only",
+    "updated": false
+   }
+  ],
+  "notifications": [
+   {
+    "type": "burn",
+    "title": "Disturbance alert",
+    "body": "1 fresh burn near your saved sites. Tap to review.",
+    "event_ids": [
+     "EX-01"
+    ],
+    "channel": "disturbance_info",
+    "lockscreen": "private",
+    "deliver_at": "2026-12-08T07:00:00"
+   },
+   {
+    "type": "slide",
+    "title": "Disturbance alert",
+    "body": "2 ground movements near your saved sites. Tap to review.",
+    "event_ids": [
+     "EX-04",
+     "EX-11"
+    ],
+    "channel": "disturbance_info",
+    "lockscreen": "private",
+    "deliver_at": "2026-12-08T07:00:00"
+   }
+  ]
+ },
+ "hazard": {
+  "now": "2026-12-07T10:00:00",
+  "decisions": [
+   {
+    "event_id": "EX-01",
+    "result": "hazard_hold",
+    "updated": false
+   },
+   {
+    "event_id": "EX-02",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-03",
+    "result": "past_full_strength_window",
+    "updated": false
+   },
+   {
+    "event_id": "EX-04",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-05",
+    "result": "tier_B_info_only",
+    "updated": false
+   },
+   {
+    "event_id": "EX-06",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-07",
+    "result": "type_off",
+    "updated": false
+   },
+   {
+    "event_id": "EX-11",
+    "result": "notify",
+    "updated": false
+   },
+   {
+    "event_id": "EX-12",
+    "result": "tier_B_info_only",
+    "updated": false
+   }
+  ],
+  "notifications": [
+   {
+    "type": "slide",
+    "title": "Disturbance alert",
+    "body": "2 ground movements near your saved sites. Tap to review.",
+    "event_ids": [
+     "EX-04",
+     "EX-11"
+    ],
+    "channel": "disturbance_info",
+    "lockscreen": "private",
+    "deliver_at": "2026-12-07T10:00:00"
+   }
+  ]
+ }
+}

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GeoFossick prototype – SE Queensland</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css">
+</head><body>
+<div id="map"></div>
+<div id="panel">
+  <h1>GeoFossick <small>phase‑1 prototype</small></h1>
+  <div id="jump"></div>
+  <details open><summary>Base layer</summary><div id="bases"></div>
+    <label class="row"><input type="checkbox" id="t3d"> 3D terrain (AWS Terrarium DEM)</label></details>
+  <details open><summary>Live government overlays</summary><div id="overlays"></div></details>
+  <details><summary>Status &amp; notes</summary>
+    <div id="status" class="small"></div>
+    <p class="small">Dot: grey = off, amber = loading, green = data received, red = error (see console). Click the map for feature info on active overlays.</p></details>
+  <p class="small">Fossicking licence required in Queensland (hand tools only, 2 m depth max). Mapped area ≠ permission: check tenure, land owner and Fossicking Act rules. Data © State of Queensland, CC BY 4.0 unless stated.</p>
+</div>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js"></script><script src="disturbance.js"></script>
+</body></html>

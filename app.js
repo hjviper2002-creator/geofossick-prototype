@@ -1,0 +1,190 @@
+/* GeoFossick phase-1 prototype. Plain static MapLibre GL JS app; every overlay is pulled LIVE from a government service.
+   Endpoints are the ones verified in ../DATA_SOURCES.md. */
+const QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+const QI = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/';
+const REGIONS = [
+  ['Sunshine Coast / Palmwoods', [152.96, -26.69], 11],
+  ['Gympie goldfield',           [152.67, -26.19], 11.5],
+  ['Mary Valley',               [152.67, -26.43], 11],
+  ['Stanthorpe / Granite Belt', [151.93, -28.65], 10.5],
+  ['SE Queensland (all)',       [152.5, -27.3], 7],
+];
+const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
+const ras = (tiles, o = {}) => ({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: o.attr || '' });
+const BASES = {
+  sat:   { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Imagery © Esri, Maxar, Earthstar Geographics' }) },
+  qaer:  { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: 19, attr: '© State of Queensland / Planet Labs, CC BY-NC (check before public use)' }) },
+  qtopo: { name: 'QLD Topographic basemap', src: ras(QG + 'Basemaps/QldMap_Topo/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
+  qrel:  { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
+  otm:   { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
+  hill:  { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: '© Esri, USGS, NOAA' }) },
+  dem:   { name: 'Terrain shading (live from DEM tiles)', hillshade: true },
+};
+const DEM = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 15, encoding: 'terrarium', attribution: 'Terrain: Mapzen/AWS Terrain Tiles (SRTM, GA, USGS 3DEP etc.)' };
+
+const arcExport = (svc, layers, extra = '') => `${svc}/export?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=512,512&layers=show:${layers}&format=png32&transparent=true&dpi=96&f=image${extra}`;
+const geomQ = (b) => `geometry=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects`;
+const POPFIELDS_SKIP = /^(shape|objectid|fid|globalid|st_area|st_length|st_perimeter)/i;
+const OVERLAYS = [
+  { id: 'geology', name: 'GSQ detailed surface geology (1:100k)', kind: 'export', opacity: .45, minzoom: 8,
+    url: arcExport(QG + 'GeoscientificInformation/GeologyDetailed/MapServer', '15'), svc: QG + 'GeoscientificInformation/GeologyDetailed/MapServer', idLayers: '15', on: true,
+    attr: ATTR_QLD, title: 'Geology (GSQ Detailed 1:100k)' },
+  { id: 'minocc', name: 'GSQ mineral occurrences & mines (MinOcc)', kind: 'query', minzoom: 9, on: true,
+    url: QG + 'GeoscientificInformation/MiningResources/MapServer/12', fields: 'occur_name,main_commodity,all_commodities,mine_status,site_type,work_extent,deposit_size,loc_accuracy,site_locality',
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 15, 8], 'circle-color': '#e8590c', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, label: 'main_commodity', attr: ATTR_QLD },
+  { id: 'fossick', name: 'Designated fossicking areas (Mines admin areas)', kind: 'fossick', on: true, attr: ATTR_QLD },
+  { id: 'amp', name: 'Abandoned mine openings & workings (AMP)', kind: 'export', opacity: .95, minzoom: 10,
+    url: arcExport(QG + 'GeoscientificInformation/AbandonedMines/MapServer', '45,75,63,110'), svc: QG + 'GeoscientificInformation/AbandonedMines/MapServer', idLayers: '45,75,63,110', attr: ATTR_QLD,
+    note: 'raster: server rejects spatial queries on layer 45' },
+  { id: 'tenure', name: 'Mining tenure (EPM / MDL / claims / ML)', kind: 'export', opacity: .6, minzoom: 8,
+    url: arcExport(QG + 'Economy/CurrentQldResourceAuthorities/MapServer', '40,80,100,120'), svc: QG + 'Economy/CurrentQldResourceAuthorities/MapServer', idLayers: '40,80,100,120', attr: ATTR_QLD },
+  { id: 'parks', name: 'Protected areas & forests (QPWS)', kind: 'export', opacity: .5, minzoom: 7,
+    url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '10'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '10', attr: ATTR_QLD },
+  { id: 'streams', name: 'Watercourses (QLD hydrography)', kind: 'export', opacity: .9, minzoom: 11,
+    url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
+  { id: 'trails', name: 'QPWS walking tracks', kind: 'export', opacity: .9, minzoom: 11,
+    url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '5,6'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '5,6', attr: ATTR_QLD },
+  { id: 'bh', name: 'GSQ mineral boreholes', kind: 'query', minzoom: 9,
+    url: QG + 'GeoscientificInformation/Boreholes/MapServer/6', fields: '*',
+    paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: ATTR_QLD },
+  { id: 'gamin', name: 'Geoscience Australia mineral occurrences (WFS)', kind: 'wfs', minzoom: 9,
+    url: 'https://services.ga.gov.au/gis/earthresource/ows', typeName: 'ama:MineralOccurrences',
+    paint: { 'circle-radius': 4, 'circle-color': '#7048e8', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: 'Geoscience Australia, CC BY 4.0' },
+  { id: 'qfes', name: 'QFES bushfire warnings (needs local server, off on hosted test)', kind: 'qfes', attr: 'Queensland Fire Department / QFES' },
+];
+
+const map = window.map = new maplibregl.Map({
+  container: 'map', center: REGIONS[4][1], zoom: REGIONS[4][2], maxPitch: 80,
+  style: { version: 8, sources: {}, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e4d8' } }] },
+  attributionControl: { compact: true },
+});
+map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
+map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'top-right');
+
+const stat = {};            // overlay id -> state
+const setStat = (id, s) => { stat[id] = s; const d = document.querySelector(`#dot-${id}`); if (d) d.className = 'dot ' + s; renderStatus(); };
+const renderStatus = () => { document.getElementById('status').innerHTML = Object.entries(stat).map(([k, v]) => `${k}: ${v}`).join(' · '); };
+let baseId = 'sat';
+
+function setBase(id) {
+  baseId = id;
+  for (const k in BASES) {
+    if (BASES[k].hillshade) { map.setLayoutProperty('base-dem', 'visibility', k === id ? 'visible' : 'none'); map.setLayoutProperty('base-dem-bg', 'visibility', k === id ? 'visible' : 'none'); }
+    else map.setLayoutProperty('base-' + k, 'visibility', k === id ? 'visible' : 'none');
+  }
+}
+function buildUI() {
+  const j = document.getElementById('jump');
+  REGIONS.forEach(([n, c, z]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => map.flyTo({ center: c, zoom: z, pitch: document.getElementById('t3d').checked ? 60 : 0, duration: 1500 }); j.appendChild(b); });
+  const bs = document.getElementById('bases');
+  for (const k in BASES) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<input type="radio" name="base" value="${k}" ${k === 'sat' ? 'checked' : ''}> ${BASES[k].name}`; l.firstChild.onchange = () => setBase(k); bs.appendChild(l); }
+  const os = document.getElementById('overlays');
+  OVERLAYS.forEach(o => {
+    const l = document.createElement('label'); l.className = 'row';
+    l.innerHTML = `<span class="dot" id="dot-${o.id}"></span><input type="checkbox" ${o.on ? 'checked' : ''}><span class="n">${o.name}${o.minzoom ? ` <i class="small">(z≥${o.minzoom})</i>` : ''}</span>` + (o.kind === 'export' ? `<input type="range" min="0.1" max="1" step="0.05" value="${o.opacity}">` : '');
+    l.querySelector('input[type=checkbox]').onchange = e => toggle(o, e.target.checked);
+    const r = l.querySelector('input[type=range]'); if (r) r.oninput = e => map.setPaintProperty('ov-' + o.id, 'raster-opacity', +e.target.value);
+    os.appendChild(l);
+  });
+  document.getElementById('t3d').onchange = e => {
+    if (e.target.checked) { map.setTerrain({ source: 'dem', exaggeration: 1.4 }); map.easeTo({ pitch: 60 }); } else { map.setTerrain(null); map.easeTo({ pitch: 0 }); }
+  };
+}
+function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
+function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, 'loading'); if (o.kind !== 'export') refresh(o); } }
+
+async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
+const ctrl = {};
+async function refresh(o) {
+  if (!o.visible) return;
+  const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
+  ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
+  try {
+    let gj;
+    if (o.kind === 'query') gj = await fetchJSON(`${o.url}/query?f=geojson&where=1%3D1&${geomQ(b)}&outFields=${o.fields}&outSR=4326&resultRecordCount=2000`, { signal: ac.signal });
+    else if (o.kind === 'wfs') gj = await fetchJSON(`${o.url}?service=WFS&version=2.0.0&request=GetFeature&typeNames=${o.typeName}&outputFormat=application/json&count=2000&bbox=${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()},urn:ogc:def:crs:EPSG::4326`, { signal: ac.signal });
+    else if (o.kind === 'qfes') { if (location.hostname.endsWith('github.io')) { setStat(o.id, 'err'); return; } gj = await fetchJSON('/proxy/qfes', { signal: ac.signal }); }
+    map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.length; setStat(o.id, 'ok');
+    const d = document.querySelector(`#dot-${o.id}`); if (d) d.title = `${o.count} features in view`;
+  } catch (e) { if (e.name !== 'AbortError') { console.error(o.id, e); setStat(o.id, 'err'); } }
+}
+let fossGJ = null;
+async function loadFossick() {
+  const o = OVERLAYS.find(x => x.id === 'fossick'); setStat('fossick', 'loading');
+  try {
+    const base = QG + 'Boundaries/MiningAdministrativeAreas/MapServer/';
+    const parts = await Promise.all([[11, 'Fossicking area'], [15, 'Designated fossicking land'], [20, 'General permission area']].map(async ([l, kind]) => {
+      const g = await fetchJSON(`${base}${l}/query?f=geojson&where=1%3D1&outFields=parcel_name,lot_plan,status,assess_decis&outSR=4326&maxAllowableOffset=0.0003&geometryPrecision=5`);
+      g.features.forEach(f => f.properties.kind = kind); return g.features;
+    }));
+    fossGJ = { type: 'FeatureCollection', features: parts.flat() };
+    map.getSource('ov-fossick').setData(fossGJ); setStat('fossick', o.visible ? 'ok' : 'off');
+  } catch (e) { console.error('fossick', e); setStat('fossick', 'err'); }
+}
+
+function addOverlays() {
+  OVERLAYS.forEach(o => {
+    o.visible = !!o.on; const v = o.on ? 'visible' : 'none';
+    if (o.kind === 'export') {
+      map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: 512, maxzoom: 19, attribution: o.attr });
+      map.addLayer({ id: 'ov-' + o.id, type: 'raster', source: 'ov-' + o.id, minzoom: o.minzoom || 0, layout: { visibility: v }, paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 150 } });
+    } else if (o.kind === 'fossick') {
+      map.addSource('ov-fossick', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addLayer({ id: 'ov-fossick', type: 'fill', source: 'ov-fossick', layout: { visibility: v }, paint: { 'fill-color': '#2f9e44', 'fill-opacity': .35 } });
+      map.addLayer({ id: 'ov-fossick-line', type: 'line', source: 'ov-fossick', layout: { visibility: v }, paint: { 'line-color': '#1b6b2d', 'line-width': 2 } });
+      map.addLayer({ id: 'ov-fossick-lbl', type: 'symbol', source: 'ov-fossick', minzoom: 8, layout: { visibility: v, 'text-field': ['get', 'parcel_name'], 'text-size': 12, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#0b3d16', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+      o.layers = ['ov-fossick', 'ov-fossick-line', 'ov-fossick-lbl'];
+    } else if (o.kind === 'qfes') {
+      map.addSource('ov-qfes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addLayer({ id: 'ov-qfes', type: 'fill', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'fill-color': '#e03131', 'fill-opacity': .35 } });
+      map.addLayer({ id: 'ov-qfes-line', type: 'line', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'line-color': '#c92a2a', 'line-width': 2 } });
+      o.layers = ['ov-qfes', 'ov-qfes-line'];
+    } else { // query / wfs -> circles
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addLayer({ id: 'ov-' + o.id, type: 'circle', source: 'ov-' + o.id, layout: { visibility: v }, paint: o.paint });
+    }
+    setStat(o.id, o.on ? 'loading' : 'off');
+  });
+  // raster sources: track load state
+  map.on('sourcedata', e => { const o = OVERLAYS.find(x => 'ov-' + x.id === e.sourceId && x.kind === 'export'); if (o && o.visible && e.isSourceLoaded && stat[o.id] !== 'ok') setStat(o.id, 'ok'); });
+  map.on('error', e => { const id = e.sourceId || ''; const o = OVERLAYS.find(x => 'ov-' + x.id === id); if (o && o.visible) { console.warn('tile error', id, e.error?.message); setStat(o.id, 'err'); } });
+  loadFossick();
+  OVERLAYS.filter(o => o.on && o.kind !== 'export' && o.kind !== 'fossick').forEach(refresh);
+  let t; map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => OVERLAYS.filter(o => o.kind === 'query' || o.kind === 'wfs').forEach(refresh), 350); });
+}
+
+function fmt(obj) {
+  return Object.entries(obj).filter(([k, v]) => v != null && v !== '' && v !== ' ' && !POPFIELDS_SKIP.test(k)).slice(0, 12)
+    .map(([k, v]) => `<div><b style="display:inline">${k.replace(/_/g, ' ')}:</b> ${String(v).replace(/</g, '&lt;').slice(0, 140)}</div>`).join('');
+}
+map.on('click', async e => {
+  const hits = [];
+  const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
+  const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
+  fs.slice(0, 5).forEach(f => hits.push(`<b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}`));
+  const c = map.getCanvas(), b = map.getBounds();
+  for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {
+    try {
+      const u = `${o.svc}/identify?f=json&geometry=${e.lngLat.lng},${e.lngLat.lat}&geometryType=esriGeometryPoint&sr=4326&layers=visible:${o.idLayers}&tolerance=4&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${c.clientWidth},${c.clientHeight},96&returnGeometry=false`;
+      const d = await fetchJSON(u); (d.results || []).slice(0, 2).forEach(r => hits.push(`<b>${o.name} – ${r.layerName}</b>${fmt(r.attributes)}`));
+    } catch (err) { console.warn('identify', o.id, err.message); }
+  }
+  if (hits.length) new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(hits.join('<hr>') + '<div class="src">Live government data – see DATA_SOURCES.md for licence</div>').addTo(map);
+});
+
+map.on('load', () => {
+  map.addSource('dem', DEM);
+  for (const k in BASES) {
+    const b = BASES[k];
+    if (b.hillshade) {
+      map.addLayer({ id: 'base-dem-bg', type: 'background', paint: { 'background-color': '#efe9d9' }, layout: { visibility: 'none' } });
+      map.addLayer({ id: 'base-dem', type: 'hillshade', source: 'dem', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': .7, 'hillshade-shadow-color': '#3b3320', 'hillshade-highlight-color': '#fff', 'hillshade-accent-color': '#5b4f30' } });
+    } else { map.addSource('base-' + k, b.src); map.addLayer({ id: 'base-' + k, type: 'raster', source: 'base-' + k, layout: { visibility: k === baseId ? 'visible' : 'none' } }); }
+  }
+  addOverlays(); buildUI(); Object.entries(stat).forEach(([k,v])=>setStat(k,v));
+  map.on('error', e => { if (!e.sourceId?.startsWith('ov-')) console.warn('map error', e.sourceId, e.error?.message); });
+  // QFES toggle uses refresh() with its own source
+  const q = OVERLAYS.find(o => o.id === 'qfes'); setStat('qfes', 'off');
+  window.__ready = true;
+});

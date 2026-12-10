@@ -44,12 +44,14 @@ const OVERLAYS = [
     url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
   { id: 'trails', name: 'QPWS walking tracks', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '5,6'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '5,6', attr: ATTR_QLD },
+  { id: 'roads', name: 'Roads', kind: 'tile', tileSize: 256, opacity: .85, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', attr: 'Roads © Esri, HERE, Garmin, OpenStreetMap contributors' },
   { id: 'bh', name: 'GSQ mineral boreholes', kind: 'query', minzoom: 9,
     url: QG + 'GeoscientificInformation/Boreholes/MapServer/6', fields: '*',
     paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: ATTR_QLD },
   { id: 'gamin', name: 'Geoscience Australia mineral occurrences (WFS)', kind: 'wfs', minzoom: 9,
     url: 'https://services.ga.gov.au/gis/earthresource/ows', typeName: 'ama:MineralOccurrences',
     paint: { 'circle-radius': 4, 'circle-color': '#7048e8', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: 'Geoscience Australia, CC BY 4.0' },
+  { id: 'towns', name: 'Townships (town & place names)', kind: 'tile', tileSize: 256, opacity: 1, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Place names © Esri, HERE, Garmin' },
   { id: 'qfes', name: 'QFES bushfire warnings (needs local server, off on hosted test)', kind: 'qfes', attr: 'Queensland Fire Department / QFES' },
 ];
 
@@ -82,7 +84,7 @@ function buildUI() {
   const os = document.getElementById('overlays');
   OVERLAYS.forEach(o => {
     const l = document.createElement('label'); l.className = 'row';
-    l.innerHTML = `<span class="dot" id="dot-${o.id}"></span><input type="checkbox" ${o.on ? 'checked' : ''}><span class="n">${o.name}${o.minzoom ? ` <i class="small">(z≥${o.minzoom})</i>` : ''}</span>` + (o.kind === 'export' ? `<input type="range" min="0.1" max="1" step="0.05" value="${o.opacity}">` : '');
+    l.innerHTML = `<span class="dot" id="dot-${o.id}"></span><input type="checkbox" ${o.on ? 'checked' : ''}><span class="n">${o.name}${o.minzoom ? ` <i class="small">(z≥${o.minzoom})</i>` : ''}</span>` + ((o.kind === 'export' || o.kind === 'tile') ? `<input type="range" min="0.1" max="1" step="0.05" value="${o.opacity}">` : '');
     l.querySelector('input[type=checkbox]').onchange = e => toggle(o, e.target.checked);
     const r = l.querySelector('input[type=range]'); if (r) r.oninput = e => map.setPaintProperty('ov-' + o.id, 'raster-opacity', +e.target.value);
     os.appendChild(l);
@@ -92,7 +94,7 @@ function buildUI() {
   };
 }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, 'loading'); if (o.kind !== 'export') refresh(o); } }
+function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, 'loading'); if (o.kind !== 'export' && o.kind !== 'tile') refresh(o); } }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -126,8 +128,8 @@ async function loadFossick() {
 function addOverlays() {
   OVERLAYS.forEach(o => {
     o.visible = !!o.on; const v = o.on ? 'visible' : 'none';
-    if (o.kind === 'export') {
-      map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: 512, maxzoom: 19, attribution: o.attr });
+    if (o.kind === 'export' || o.kind === 'tile') {
+      map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: o.tileSize || 512, maxzoom: 19, attribution: o.attr });
       map.addLayer({ id: 'ov-' + o.id, type: 'raster', source: 'ov-' + o.id, minzoom: o.minzoom || 0, layout: { visibility: v }, paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 150 } });
     } else if (o.kind === 'fossick') {
       map.addSource('ov-fossick', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
@@ -147,10 +149,10 @@ function addOverlays() {
     setStat(o.id, o.on ? 'loading' : 'off');
   });
   // raster sources: track load state
-  map.on('sourcedata', e => { const o = OVERLAYS.find(x => 'ov-' + x.id === e.sourceId && x.kind === 'export'); if (o && o.visible && e.isSourceLoaded && stat[o.id] !== 'ok') setStat(o.id, 'ok'); });
+  map.on('sourcedata', e => { const o = OVERLAYS.find(x => 'ov-' + x.id === e.sourceId && (x.kind === 'export' || x.kind === 'tile')); if (o && o.visible && e.isSourceLoaded && stat[o.id] !== 'ok') setStat(o.id, 'ok'); });
   map.on('error', e => { const id = e.sourceId || ''; const o = OVERLAYS.find(x => 'ov-' + x.id === id); if (o && o.visible) { console.warn('tile error', id, e.error?.message); setStat(o.id, 'err'); } });
   loadFossick();
-  OVERLAYS.filter(o => o.on && o.kind !== 'export' && o.kind !== 'fossick').forEach(refresh);
+  OVERLAYS.filter(o => o.on && o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'fossick').forEach(refresh);
   let t; map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => OVERLAYS.filter(o => o.kind === 'query' || o.kind === 'wfs').forEach(refresh), 350); });
 }
 

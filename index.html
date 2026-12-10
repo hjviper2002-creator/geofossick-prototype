@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211e">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211f">
 </head><body>
 <div id="map"></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
@@ -21,5 +21,5 @@
 var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.classList.toggle('panel-collapsed',v);b.setAttribute('aria-expanded',String(!v));b.querySelector('span').innerHTML=v?'&#9776;':'&#10005;';}
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
 var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);r.appendChild(w);},100);})();</script>
-<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211e"></script><script src="disturbance.js?v=20261211e"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211f"></script><script src="disturbance.js?v=20261211f"></script>
 </body></html>

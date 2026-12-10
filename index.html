@@ -5,6 +5,7 @@
 <link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css">
 </head><body>
 <div id="map"></div>
+<button id="panelToggle" aria-label="Show or hide layer menu" aria-expanded="true">&#9776; <span>Layers</span></button>
 <div id="panel">
   <h1>GeoFossick <small>phase‑1 prototype</small></h1>
   <div id="jump"></div>
@@ -16,5 +17,8 @@
     <p class="small">Dot: grey = off, amber = loading, green = data received, red = error (see console). Click the map for feature info on active overlays.</p></details>
   <p class="small">Fossicking licence required in Queensland (hand tools only, 2 m depth max). Mapped area ≠ permission: check tenure, land owner and Fossicking Act rules. Data © State of Queensland, CC BY 4.0 unless stated.</p>
 </div>
+<script>(function(){var b=document.getElementById('panelToggle'),k='gf-panel-collapsed',s=localStorage.getItem(k);
+var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.classList.toggle('panel-collapsed',v);b.setAttribute('aria-expanded',String(!v));b.querySelector('span').textContent=v?'Layers':'Hide';}
+set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});})();</script>
 <script src="vendor/maplibre-gl.js"></script><script src="app.js"></script><script src="disturbance.js"></script>
 </body></html>

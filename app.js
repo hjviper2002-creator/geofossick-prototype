@@ -44,6 +44,8 @@ const OVERLAYS = [
     url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
   { id: 'trails', name: 'QPWS walking tracks', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '5,6'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '5,6', attr: ATTR_QLD },
+  { id: 'hotspot', name: 'Ranked hotspots', kind: 'hot', hk: 'hotspot', on: true, attr: 'GeoFossick ranked hotspot model (inferred, prototype data)' },
+  { id: 'unworked', name: 'Unworked ground', kind: 'hot', hk: 'unworked', on: true, attr: 'GeoFossick unworked-ground model (inferred, prototype data)' },
   { id: 'roads', name: 'Roads', kind: 'tile', tileSize: 256, opacity: .85, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', attr: 'Roads © Esri, HERE, Garmin, OpenStreetMap contributors' },
   { id: 'bh', name: 'GSQ mineral boreholes', kind: 'query', minzoom: 9,
     url: QG + 'GeoscientificInformation/Boreholes/MapServer/6', fields: '*',
@@ -88,13 +90,14 @@ function buildUI() {
     l.querySelector('input[type=checkbox]').onchange = e => toggle(o, e.target.checked);
     const r = l.querySelector('input[type=range]'); if (r) r.oninput = e => map.setPaintProperty('ov-' + o.id, 'raster-opacity', +e.target.value);
     os.appendChild(l);
+    if (o.id === 'unworked') os.appendChild(hotLegend());
   });
   document.getElementById('t3d').onchange = e => {
     if (e.target.checked) { map.setTerrain({ source: 'dem', exaggeration: 1.4 }); map.easeTo({ pitch: 60 }); } else { map.setTerrain(null); map.easeTo({ pitch: 0 }); }
   };
 }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, 'loading'); if (o.kind !== 'export' && o.kind !== 'tile') refresh(o); } }
+function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -125,6 +128,58 @@ async function loadFossick() {
   } catch (e) { console.error('fossick', e); setStat('fossick', 'err'); }
 }
 
+// ---- Ranked hotspots + unworked ground (data/hotspots.geojson, ported from the private app; model output, INFERRED not recorded) ----
+const HOT_CONF = ['match', ['get', 'confidence'], 'HIGH', '#ff4d4d', 'MEDIUM', '#ffb000', '#d6d6d6'];
+const HOT_BY_ID = {};
+const hesc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hlist = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = [v]; } } return Array.isArray(v) ? v : (v ? [v] : []); };
+const CONF_COL = { HIGH: '#ff4d4d', MEDIUM: '#ffb000' };
+const CONF_TXT = { HIGH: 'High confidence', MEDIUM: 'Medium confidence' };
+function hotLegend() {
+  const d = document.createElement('div'); d.id = 'hot-legend';
+  d.innerHTML = '<b>Hotspot colour key</b>' + [['#ff4d4d', 'Red', 'high-confidence hotspot'], ['#ffb000', 'Amber', 'medium-confidence hotspot'], ['#d6d6d6', 'Grey', 'low-confidence hotspot'], ['#00e0c6', 'Teal', 'unworked ground: similar geology and signals to productive ground, but no recorded workings']]
+    .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>';
+  return d;
+}
+function hotHtml(p) {
+  const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
+  const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
+  const kv = rows => '<dl>' + rows.filter(r => r[1] != null && r[1] !== '').map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
+  const li = a => '<ul>' + a.map(x => '<li>' + hesc(x) + '</li>').join('') + '</ul>';
+  if (p.kind === 'hotspot') {
+    const strm = (p.stream ? hesc(p.stream) : 'unnamed watercourse') + (p.stream_order != null ? ' (order ' + p.stream_order + (p.stream_perenniality ? ', ' + hesc(p.stream_perenniality) : '') + ')' : '');
+    return '<h3>Ranked hotspot</h3>' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
+      kv([['Score', p.score], ['Cell', hesc(p.id)], ['Stream', strm], ['Slope / elevation', (p.slope_deg ?? '?') + '° / ' + (p.elev_m ?? '?') + ' m'], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
+      '<div class="hs-k">Why it ranked (reasoning signals)</div>' + li(hlist(p.indicators)) + (p.cap_note ? '<p class="hs-note">' + hesc(p.cap_note) + '</p>' : '');
+  }
+  return '<h3>Unworked ground</h3><span class="hs-badge" style="background:#00b8a2">Teal – unworked</span> ' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
+    kv([['Similarity', p.similarity], ['Cell', hesc(p.id)], ['Analogue (productive ground)', hesc(p.analogue)], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
+    '<div class="hs-k">Why it was flagged (reasoning chain)</div>' + li(hlist(p.chain));
+}
+let hotSheet = null;
+function closeHot() { if (hotSheet) hotSheet.style.display = 'none'; }
+function openHot(props) {
+  if (!hotSheet) { hotSheet = document.createElement('div'); hotSheet.id = 'hot-sheet'; document.body.appendChild(hotSheet); }
+  hotSheet.innerHTML = '<button type="button" class="x" aria-label="Close hotspot info">&times;</button>' + props.map(hotHtml).join('<hr>') + '<div class="small">Model-inferred lead, not a recorded find. Mapped ground does not mean permission to fossick: check tenure, landholder and legal workability.</div>';
+  hotSheet.querySelector('.x').onclick = closeHot; hotSheet.scrollTop = 0; hotSheet.style.display = 'block';
+}
+function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'); }
+function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
+// registered BEFORE the generic click handler so a long-press release (lpFired) can be told apart from a real tap
+map.on('click', e => {
+  if (lpFired) return;
+  if (map.getLayer('dst-hit') && map.queryRenderedFeatures(e.point, { layers: ['dst-hit'] }).length) return;
+  const ps = hotAt(e.point, 4); if (ps.length) openHot(ps.slice(0, 3)); else closeHot();
+});
+let hotPromise = null;
+async function loadHot() {
+  try {
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211g');
+    gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
+    OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
+  } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
+}
+
 function addOverlays() {
   OVERLAYS.forEach(o => {
     o.visible = !!o.on; const v = o.on ? 'visible' : 'none';
@@ -137,6 +192,12 @@ function addOverlays() {
       map.addLayer({ id: 'ov-fossick-line', type: 'line', source: 'ov-fossick', layout: { visibility: v }, paint: { 'line-color': '#1b6b2d', 'line-width': 2 } });
       map.addLayer({ id: 'ov-fossick-lbl', type: 'symbol', source: 'ov-fossick', minzoom: 8, layout: { visibility: v, 'text-field': ['get', 'parcel_name'], 'text-size': 12, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#0b3d16', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
       o.layers = ['ov-fossick', 'ov-fossick-line', 'ov-fossick-lbl'];
+    } else if (o.kind === 'hot') {
+      const flt = ['==', ['get', 'kind'], o.hk], col = o.hk === 'unworked' ? '#00e0c6' : HOT_CONF;
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'fill-color': col, 'fill-opacity': .32 } });
+      map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'line-color': col, 'line-width': 2 } });
+      o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line'];
     } else if (o.kind === 'qfes') {
       map.addSource('ov-qfes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
       map.addLayer({ id: 'ov-qfes', type: 'fill', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'fill-color': '#e03131', 'fill-opacity': .35 } });
@@ -152,7 +213,8 @@ function addOverlays() {
   map.on('sourcedata', e => { const o = OVERLAYS.find(x => 'ov-' + x.id === e.sourceId && (x.kind === 'export' || x.kind === 'tile')); if (o && o.visible && e.isSourceLoaded && stat[o.id] !== 'ok') setStat(o.id, 'ok'); });
   map.on('error', e => { const id = e.sourceId || ''; const o = OVERLAYS.find(x => 'ov-' + x.id === id); if (o && o.visible) { console.warn('tile error', id, e.error?.message); setStat(o.id, 'err'); } });
   loadFossick();
-  OVERLAYS.filter(o => o.on && o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'fossick').forEach(refresh);
+  OVERLAYS.filter(o => o.on && o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'fossick' && o.kind !== 'hot').forEach(refresh);
+  loadHot();
   let t; map.on('moveend', () => { clearTimeout(t); t = setTimeout(() => OVERLAYS.filter(o => o.kind === 'query' || o.kind === 'wfs').forEach(refresh), 350); });
 }
 
@@ -179,6 +241,7 @@ async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
+  hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '</div>'));
   fs.slice(0, 5).forEach(f => hits.push(`<b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}`));
   const c = map.getCanvas(), b = map.getBounds();
   for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {

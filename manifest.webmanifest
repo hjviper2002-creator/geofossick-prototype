@@ -1,0 +1,18 @@
+{
+  "name": "GeoFossick prototype",
+  "short_name": "GeoFossick",
+  "description": "Queensland fossicking map prototype (Sunshine Coast, Gympie, Mary Valley, Stanthorpe)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e4d8",
+  "theme_color": "#1b6b2d",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

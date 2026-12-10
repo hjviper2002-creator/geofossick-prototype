@@ -126,20 +126,22 @@
 
   function icoRow(type, conf, tier, label) { const cv = draw(type, conf, tier, false, 40); cv.style.width = '24px'; cv.style.height = '24px'; const d = document.createElement('div'); d.className = 'lg'; d.appendChild(cv); d.appendChild(document.createTextNode(label)); return d; }
   function panel() {
-    const host = document.createElement('details'); host.id = 'dst-panel'; host.open = true;
-    host.innerHTML = `<summary>Disturbance alerts <i class="small">(EXAMPLE DATA)</i></summary>
-      <label class="row"><input type="checkbox" id="dst-on" checked> <span class="n">Disturbance alerts layer</span></label>
+    const host = document.createElement('div'); host.id = 'dst-panel';
+    host.innerHTML = `<div class="small" style="margin:6px 0 2px"><b>Disturbance alerts</b> <i>(EXAMPLE DATA)</i></div>
+      <label class="row" id="dst-row"><input type="checkbox" id="dst-on" checked> <span class="n">Disturbance alerts layer <i class="small">(rings z≥11)</i><i class="zh">zoom in to see rings</i></span></label>
       <label class="row"><input type="checkbox" id="dst-t-burn" checked> Burns</label>
       <label class="row"><input type="checkbox" id="dst-t-slide" checked> Ground movement</label>
       <label class="row"><input type="checkbox" id="dst-t-clearing" checked> Other disturbance</label>
-      <label class="row"><input type="checkbox" id="dst-debug"> Show suppressed events (debug)</label>
-      <label class="row"><input type="checkbox" id="dst-haz"> Simulate active fire warning on burns</label>
-      <div class="row"><button id="dst-fly">Fly to examples</button><button id="dst-fly2">Close-up</button><button id="dst-pulse">Replay pulse</button></div>
-      <div class="legend" id="dst-legend"><div class="small"><b>Legend</b> (shape = type, fill = confidence, outline ring = ranked polygon affected)</div></div>
-      <div class="small"><b>Notification preview</b> (burn + slides opted in; other types off)</div>
-      <select id="dst-scn"><option value="normal">Sun 10:00, normal</option><option value="quiet">Sun 22:30, quiet hours</option><option value="hazard">10:00, active fire warning</option></select>
-      <div class="pv" id="dst-pv"></div>`;
-    const ps = $('panel'); ps.insertBefore(host, ps.querySelector(':scope > p.small:last-of-type'));
+      <div class="row"><button id="dst-fly">Fly to examples</button><button id="dst-fly2">Close-up</button></div>
+      <details id="dst-legend-sec"><summary>Disturbance symbols</summary><div class="legend" id="dst-legend"><div class="small">(shape = type, fill = confidence, outline ring = ranked polygon affected)</div></div></details>
+      <details id="dst-tools"><summary>Demo/testing tools</summary>
+        <label class="row"><input type="checkbox" id="dst-debug"> Show suppressed events (debug)</label>
+        <label class="row"><input type="checkbox" id="dst-haz"> Simulate active fire warning on burns</label>
+        <div class="row"><button id="dst-pulse">Replay pulse</button></div>
+        <div class="small"><b>Notification preview</b> (burn + slides opted in; other types off)</div>
+        <select id="dst-scn"><option value="normal">Sun 10:00, normal</option><option value="quiet">Sun 22:30, quiet hours</option><option value="hazard">10:00, active fire warning</option></select>
+        <div class="pv" id="dst-pv"></div></details>`;
+    const hb = $('cat-body-haz'); if (hb) hb.appendChild(host); else { const ps = $('panel'); ps.insertBefore(host, ps.querySelector(':scope > p.small:last-of-type')); }
     const lg = $('dst-legend');
     [['burn', 'HIGH', 'Burn or backburn (hatched area)'], ['slide', 'HIGH', 'Landslide, slump, rockfall, erosion scar'], ['clearing', 'HIGH', 'Clearing, road cut, excavation']].forEach(([t, c, l]) => lg.appendChild(icoRow(t, c, 'A', l)));
     lg.appendChild(icoRow('burn', 'HIGH', 'A', 'Confidence HIGH = solid fill')); lg.appendChild(icoRow('burn', 'MEDIUM', 'A', 'MEDIUM = lower half filled')); lg.appendChild(icoRow('burn', 'LOW', 'A', 'LOW = hollow'));
@@ -149,12 +151,13 @@
     const hz = document.createElement('div'); hz.className = 'lg'; hz.innerHTML = '<svg width="24" height="24"><path d="M12 3 L22 21 H2Z" fill="#F7941D" stroke="#111" stroke-width="1.5"/><text x="12" y="19" font-size="11" font-weight="700" text-anchor="middle">!</text></svg>Hazard icon: triangle, fire-danger colours'; lg.appendChild(hz);
     const nd = document.createElement('div'); nd.className = 'small'; nd.textContent = 'White "!" badge on a diamond = a hazard applies, see the hazard layer.'; lg.appendChild(nd);
     const upd = () => { st.on = $('dst-on').checked; ['burn', 'slide', 'clearing'].forEach(t => st.types[t] = $('dst-t-' + t).checked); st.debug = $('dst-debug').checked; st.haz = $('dst-haz').checked;
-      const v = st.on ? 'visible' : 'none'; map.getStyle().layers.filter(l => l.id.startsWith('dst-') && !l.id.startsWith('dst-ctx')).forEach(l => map.setLayoutProperty(l.id, 'visibility', v)); rebuild(); pv(); };
+      const v = st.on ? 'visible' : 'none'; map.getStyle().layers.filter(l => l.id.startsWith('dst-')).forEach(l => map.setLayoutProperty(l.id, 'visibility', v)); rebuild(); pv(); const wm = $('dst-wm'); if (wm) wm.style.display = st.on ? '' : 'none'; if (!st.on && $('dst-sheet')) $('dst-sheet').style.display = 'none'; if (window.gfLayersChanged) window.gfLayersChanged(); };
     ['dst-on', 'dst-t-burn', 'dst-t-slide', 'dst-t-clearing', 'dst-debug', 'dst-haz'].forEach(i => $(i).onchange = upd);
     $('dst-scn').onchange = pv;
     $('dst-fly').onclick = () => map.fitBounds([[152.35, -26.88], [152.99, -26.05]], { padding: 40, duration: 1200 });
     $('dst-fly2').onclick = () => { const f = st.evs.features.find(x => x.properties.event_id === 'EX-01'); const c = cen(f.geometry); map.flyTo({ center: c, zoom: 14.2, duration: 1200 }); };
     $('dst-pulse').onclick = pulse;
+    const zr = () => $('dst-row').classList.toggle('rings-below', map.getZoom() < 11); map.on('zoomend', zr); zr();
   }
   let prev;
   function pv() { if (!prev) return; const s = $('dst-scn').value, v = prev[s]; const hz = st.haz && s !== 'hazard' ? '<br><i>(hazard simulation is on: burn events are held)</i>' : '';

@@ -2,24 +2,27 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211g">
+<link rel="icon" href="data:,"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b6b2d">
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211h">
 </head><body>
 <div id="map"></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
+<button id="keyToggle" type="button" aria-label="Map key: what the colours and symbols on the map mean" aria-expanded="false"><span>i</span></button>
 <div id="panel">
   <h1>GeoFossick <small>phase‑1 prototype</small></h1>
   <div id="jump"></div>
-  <details open><summary>Base layer</summary><div id="bases"></div>
+  <details id="baseSec"><summary>Base layer: <span id="baseName"></span></summary><div id="bases"></div>
     <label class="row"><input type="checkbox" id="t3d"> 3D terrain (AWS Terrarium DEM)</label></details>
-  <details open><summary>Live government overlays</summary><div id="overlays"></div></details>
+  <div id="overlays"></div>
   <details><summary>Status &amp; notes</summary>
     <div id="status" class="small"></div>
-    <p class="small">Dot: grey = off, amber = loading, green = data received, red = error (see console). Press and hold the map (half a second) for feature info on active overlays; tap elsewhere or the × to close it.</p></details>
+    <p class="small">Dot: grey = off; hollow grey ring = switched on but zoom in to see it (the row is greyed and says "zoom in to see"); amber = loading; green = showing / data received; red = error (see console). Tap the round <b>i</b> button under the menu button for a key to the layers that are switched on. Press and hold the map (half a second) for feature info on active overlays; tap elsewhere or the × to close it.</p></details>
   <p class="small">Fossicking licence required in Queensland (hand tools only, 2 m depth max). Mapped area ≠ permission: check tenure, land owner and Fossicking Act rules. Data © State of Queensland, CC BY 4.0 unless stated.</p>
 </div>
-<script>(function(){var b=document.getElementById('panelToggle'),k='gf-panel-collapsed',s=localStorage.getItem(k);
+<script>(function(){var b=document.getElementById('panelToggle'),kb=document.getElementById('keyToggle'),k='gf-panel-collapsed',s=localStorage.getItem(k);
 var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.classList.toggle('panel-collapsed',v);b.setAttribute('aria-expanded',String(!v));b.querySelector('span').innerHTML=v?'&#9776;':'&#10005;';}
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
-var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);r.appendChild(w);},100);})();</script>
-<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211g"></script><script src="disturbance.js?v=20261211g"></script>
+var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');kb.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);w.appendChild(kb);r.appendChild(w);},100);})();</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(e){console.warn('service worker',e)})})}</script>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211h"></script><script src="disturbance.js?v=20261211h"></script>
 </body></html>

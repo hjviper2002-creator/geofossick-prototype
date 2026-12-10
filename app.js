@@ -19,6 +19,7 @@ const BASES = {
   otm:   { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
   hill:  { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: '© Esri, USGS, NOAA' }) },
   dem:   { name: 'Terrain shading (live from DEM tiles)', hillshade: true },
+  none:  { name: 'None (plain background)', none: true },
 };
 const DEM = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 15, encoding: 'terrarium', attribution: 'Terrain: Mapzen/AWS Terrain Tiles (SRTM, GA, USGS 3DEP etc.)' };
 
@@ -56,6 +57,17 @@ const OVERLAYS = [
   { id: 'towns', name: 'Townships (town & place names)', kind: 'tile', tileSize: 256, opacity: 1, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Place names © Esri, HERE, Garmin' },
   { id: 'qfes', name: 'QFES bushfire warnings (needs local server, off on hosted test)', kind: 'qfes', attr: 'Queensland Fire Department / QFES' },
 ];
+// layer-menu categories: [id, title, open by default, overlay ids in menu order]
+const CATS = [
+  ['hot', 'Hotspots', true, ['hotspot', 'unworked']],
+  ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp']],
+  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks']],
+  ['water', 'Water & tracks', false, ['streams', 'trails']],
+  ['ref', 'Reference', true, ['roads', 'towns']],
+  ['haz', 'Hazards', false, ['qfes']],
+];
+const lsGet = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 
 const map = window.map = new maplibregl.Map({
   container: 'map', center: REGIONS[4][1], zoom: REGIONS[4][2], maxPitch: 80,
@@ -67,37 +79,70 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'top-right');
 
 const stat = {};            // overlay id -> state
-const setStat = (id, s) => { stat[id] = s; const d = document.querySelector(`#dot-${id}`); if (d) d.className = 'dot ' + s; renderStatus(); };
-const renderStatus = () => { document.getElementById('status').innerHTML = Object.entries(stat).map(([k, v]) => `${k}: ${v}`).join(' · '); };
+const ovById = id => OVERLAYS.find(x => x.id === id);
+const belowZoom = o => !!(o && o.minzoom && map.getZoom() < o.minzoom);
+// a layer that is switched on but can't draw at this zoom never shows green: hollow grey "zoom in" dot instead
+const dotState = id => { const s = stat[id]; return (s === 'ok' || s === 'loading') && belowZoom(ovById(id)) ? 'zoom' : s; };
+function paintDot(id) { const d = document.querySelector(`#dot-${id}`); if (!d) return; const s = dotState(id); d.className = 'dot ' + s; if (s === 'zoom') d.title = 'On, but zoom in to level ' + ovById(id).minzoom + ' to see it'; }
+const setStat = (id, s) => { stat[id] = s; paintDot(id); renderStatus(); };
+const renderStatus = () => { const e = document.getElementById('status'); if (e) e.innerHTML = Object.keys(stat).map(k => { const v = dotState(k); return `${k}: ${v === 'zoom' ? 'zoom in (z≥' + ovById(k).minzoom + ')' : v}`; }).join(' · '); };
 let baseId = 'sat';
 
 function setBase(id) {
   baseId = id;
   for (const k in BASES) {
+    if (BASES[k].none) continue;
     if (BASES[k].hillshade) { map.setLayoutProperty('base-dem', 'visibility', k === id ? 'visible' : 'none'); map.setLayoutProperty('base-dem-bg', 'visibility', k === id ? 'visible' : 'none'); }
     else map.setLayoutProperty('base-' + k, 'visibility', k === id ? 'visible' : 'none');
   }
+  const n = document.getElementById('baseName'); if (n) n.textContent = BASES[id].name;
+  keyRefresh();
 }
 function buildUI() {
   const j = document.getElementById('jump');
   REGIONS.forEach(([n, c, z]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => map.flyTo({ center: c, zoom: z, pitch: document.getElementById('t3d').checked ? 60 : 0, duration: 1500 }); j.appendChild(b); });
   const bs = document.getElementById('bases');
   for (const k in BASES) { const l = document.createElement('label'); l.className = 'row'; l.innerHTML = `<input type="radio" name="base" value="${k}" ${k === 'sat' ? 'checked' : ''}> ${BASES[k].name}`; l.firstChild.onchange = () => setBase(k); bs.appendChild(l); }
+  const bsec = document.getElementById('baseSec'), bs0 = lsGet('gf-cat-base');
+  bsec.open = bs0 === '1'; bsec.addEventListener('toggle', () => lsSet('gf-cat-base', bsec.open ? '1' : '0'));
+  document.getElementById('baseName').textContent = BASES[baseId].name;
   const os = document.getElementById('overlays');
-  OVERLAYS.forEach(o => {
-    const l = document.createElement('label'); l.className = 'row';
-    l.innerHTML = `<span class="dot" id="dot-${o.id}"></span><input type="checkbox" ${o.on ? 'checked' : ''}><span class="n">${o.name}${o.minzoom ? ` <i class="small">(z≥${o.minzoom})</i>` : ''}</span>` + ((o.kind === 'export' || o.kind === 'tile') ? `<input type="range" min="0.1" max="1" step="0.05" value="${o.opacity}">` : '');
-    l.querySelector('input[type=checkbox]').onchange = e => toggle(o, e.target.checked);
-    const r = l.querySelector('input[type=range]'); if (r) r.oninput = e => map.setPaintProperty('ov-' + o.id, 'raster-opacity', +e.target.value);
-    os.appendChild(l);
-    if (o.id === 'unworked') os.appendChild(hotLegend());
+  CATS.forEach(([cid, title, defOpen, ids]) => {
+    const d = document.createElement('details'); d.className = 'cat'; d.dataset.cat = cid;
+    const st0 = lsGet('gf-cat-' + cid); d.open = st0 === null ? defOpen : st0 === '1';
+    d.innerHTML = `<summary>${title}</summary><div class="cat-body" id="cat-body-${cid}"></div>`;
+    d.addEventListener('toggle', () => lsSet('gf-cat-' + cid, d.open ? '1' : '0'));
+    os.appendChild(d); const body = d.querySelector('.cat-body');
+    ids.forEach(id => {
+      const o = ovById(id);
+      const l = document.createElement('label'); l.className = 'row'; l.dataset.ov = o.id;
+      l.innerHTML = `<span class="dot" id="dot-${o.id}"></span><input type="checkbox" ${o.on ? 'checked' : ''}><span class="n">${o.name}${o.minzoom ? ` <i class="small">(z≥${o.minzoom})</i><i class="zh">zoom in to see</i>` : ''}</span>` + ((o.kind === 'export' || o.kind === 'tile') ? `<input type="range" min="0.1" max="1" step="0.05" value="${o.opacity}">` : '');
+      l.querySelector('input[type=checkbox]').onchange = e => toggle(o, e.target.checked);
+      const r = l.querySelector('input[type=range]'); if (r) r.oninput = e => map.setPaintProperty('ov-' + o.id, 'raster-opacity', +e.target.value);
+      body.appendChild(l);
+      if (o.id === 'unworked') body.appendChild(hotLegend());
+    });
   });
   document.getElementById('t3d').onchange = e => {
     if (e.target.checked) { map.setTerrain({ source: 'dem', exaggeration: 1.4 }); map.easeTo({ pitch: 60 }); } else { map.setTerrain(null); map.easeTo({ pitch: 0 }); }
+    keyRefresh();
   };
+  document.getElementById('keyToggle').onclick = () => (keySheet && keySheet.style.display === 'block') ? closeKey() : openKey();
 }
+// rows whose layer can't draw at this zoom are greyed with a "zoom in to see" hint
+function updateZoom() {
+  const z = map.getZoom();
+  OVERLAYS.forEach(o => {
+    if (!o.minzoom) return;
+    const row = document.querySelector(`.row[data-ov="${o.id}"]`), below = z < o.minzoom;
+    if (row) { row.classList.toggle('below-zoom', below); row.title = below ? `Zoom in to level ${o.minzoom} to see this layer (now ${z.toFixed(1)})` : ''; }
+    paintDot(o.id);
+  });
+  renderStatus(); keyRefresh();
+}
+function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } }
+function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -174,7 +219,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211g');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211h');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -255,6 +300,72 @@ async function showInfo(e) {
   if (hits.length) infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML(hits.join('<hr>') + '<div class="src">Live government data – see DATA_SOURCES.md for licence</div>').addTo(map);
 }
 
+
+// ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
+let LEG = null, keySheet = null;
+fetch('data/legend.json?v=20261211h').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
+const KS = {
+  fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
+  dot: c => `<i class="ks ks-dot" style="background:${c}"></i>`,
+  img: src => `<img class="ks" src="${src}" alt="">`,
+  sym: t => `<i class="ks ks-sym">${t}</i>`,
+};
+const BASE_TXT = { sat: 'Satellite photo (Esri World Imagery).', qaer: 'Queensland Government aerial imagery.', qtopo: 'Queensland topographic map.', qrel: 'Queensland relief map: shaded landform with map detail.', otm: 'OpenTopoMap: topographic map with contour lines.', hill: 'Grey hillshade: light and shadow show the shape of the land.', dem: 'Hillshade drawn live from elevation (DEM) tiles.', none: 'No base map: plain background only.' };
+const OV_TXT = {
+  amp: 'Recorded abandoned mine openings and workings. Treat every opening as dangerous.',
+  tenure: 'Current mining and exploration tenures. Fossicking on these may need the holder\'s permission: check first.',
+  parks: 'Info only. Fossicking is not allowed in national parks; other estates have their own rules.',
+  streams: 'Watercourses and waterbodies (Queensland hydrography).',
+  trails: 'QPWS walking tracks.',
+};
+function legRows(id) {
+  const L = LEG && LEG[id]; if (!L) return [[KS.sym('?'), 'Symbol key not loaded yet.']];
+  return L.map(e => [KS.img(e.img), hesc(e.group === e.label || id === 'parks' || !e.label ? e.label || e.group : e.group + ': ' + e.label)]);
+}
+function keyEntries() {
+  const E = [], add = (k, title, rows, note, o) => E.push({ k, title, rows, note, o });
+  add('base', 'Base map: ' + BASES[baseId].name, [[KS.sym('▦'), BASE_TXT[baseId] || '']]);
+  if (document.getElementById('t3d')?.checked) add('3d', '3D terrain', [[KS.sym('⛰'), 'Ground relief raised 1.4× (AWS Terrarium DEM). Drag with two fingers to tilt.']]);
+  const QGL = QG + 'GeoscientificInformation/GeologyDetailed/MapServer/legend';
+  const D = {
+    hotspot: () => ['Ranked hotspots', [[KS.fill('#ff4d4d'), 'Red: high-confidence hotspot'], [KS.fill('#ffb000'), 'Amber: medium confidence'], [KS.fill('#d6d6d6'), 'Grey: low confidence']], 'A model lead, not a recorded find. Tap a cell for why it ranked.'],
+    unworked: () => ['Unworked ground', [[KS.fill('#00e0c6'), 'Teal: similar signals to productive ground, no recorded workings']]],
+    geology: () => ['GSQ surface geology (1:100k)', [[KS.sym('▧'), 'Each colour is a mapped rock unit. Press and hold a spot for the unit name.']], `<a href="${QGL}" target="_blank" rel="noopener">Official GSQ legend</a> (needs internet)`],
+    minocc: () => ['GSQ mineral occurrences (MinOcc)', [[KS.dot('#e8590c'), 'Recorded mineral occurrence, prospect or mine. Press and hold for details.']]],
+    bh: () => ['GSQ mineral boreholes', [[KS.dot('#1971c2'), 'Mineral exploration borehole.']]],
+    gamin: () => ['GA mineral occurrences', [[KS.dot('#7048e8'), 'Geoscience Australia mineral occurrence.']]],
+    fossick: () => ['Designated fossicking areas', [[KS.fill('#2f9e44', '#1b6b2d'), 'Fossicking area, designated fossicking land or general permission area. A fossicking licence is still needed.']]],
+    roads: () => ['Roads', [[KS.sym('═'), 'Road and street lines with road names (Esri reference overlay).']]],
+    towns: () => ['Townships', [[KS.sym('Aa'), 'Town, locality and place names (Esri reference overlay).']]],
+    qfes: () => ['QFES bushfire warnings', [[KS.fill('#e03131', '#c92a2a'), 'Current bushfire warning area.']], stat.qfes === 'err' ? 'Not available right now (on the hosted test it needs the local server).' : ''],
+  };
+  for (const c of CATS) for (const id of c[3]) {
+    const o = ovById(id); if (!o.visible) continue;
+    const t = D[id] ? D[id]() : [o.name, legRows(id), OV_TXT[id]];
+    add(id, t[0], t[1], t[2], o);
+  }
+  const ds = window.__dst && window.__dst.st;
+  if (ds && ds.on) {
+    const art = ty => { try { return KS.img(window.__dst.draw(ty, 'HIGH', 'A', false, 40).toDataURL()); } catch (_) { return KS.sym('◆'); } };
+    const rows = [['burn', 'Burn or backburn'], ['slide', 'Ground movement: landslide, slump, rockfall'], ['clearing', 'Clearing, road cut or excavation']].filter(([ty]) => ds.types[ty]).map(([ty, t]) => [art(ty), t]);
+    rows.push([KS.fill('#ff4d4d'), 'Outlined cells: ranked polygons near an event (hotspot colours)']);
+    add('dst', 'Disturbance alerts (EXAMPLE DATA)', rows, 'Solid = high confidence, half = medium, hollow = low. Dashed rings show from zoom 11.' + (map.getZoom() < 11 ? ' Zoom in to see the rings.' : '') + ' Full symbol key in the Hazards menu.');
+  }
+  return E;
+}
+function renderKey() {
+  const E = keyEntries();
+  keySheet.innerHTML = '<button type="button" class="x" aria-label="Close map key">&times;</button><h3>Map key</h3><div class="small">Only the layers that are switched on (' + E.length + ').</div>' + E.map(e => {
+    const bz = belowZoom(e.o);
+    return `<div class="ke${bz ? ' ke-zoom' : ''}" data-k="${e.k}"><div class="kt">${hesc(e.title)}${bz ? ` <span class="zh" style="display:inline">zoom in to level ${e.o.minzoom} to see</span>` : ''}</div>` + e.rows.map(r => `<div class="kr">${r[0]}<span>${r[1]}</span></div>`).join('') + (e.note ? `<div class="kn">${e.note}</div>` : '') + '</div>';
+  }).join('');
+  keySheet.querySelector('.x').onclick = closeKey;
+}
+function openKey() { if (!keySheet) { keySheet = document.createElement('div'); keySheet.id = 'key-sheet'; document.body.appendChild(keySheet); } renderKey(); keySheet.style.display = 'block'; keySheet.scrollTop = 0; document.getElementById('keyToggle')?.setAttribute('aria-expanded', 'true'); }
+function closeKey() { if (keySheet) keySheet.style.display = 'none'; document.getElementById('keyToggle')?.setAttribute('aria-expanded', 'false'); }
+function keyRefresh() { if (keySheet && keySheet.style.display === 'block') renderKey(); }
+
 map.on('load', () => {
   map.addSource('dem', DEM);
   for (const k in BASES) {
@@ -262,9 +373,11 @@ map.on('load', () => {
     if (b.hillshade) {
       map.addLayer({ id: 'base-dem-bg', type: 'background', paint: { 'background-color': '#efe9d9' }, layout: { visibility: 'none' } });
       map.addLayer({ id: 'base-dem', type: 'hillshade', source: 'dem', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': .7, 'hillshade-shadow-color': '#3b3320', 'hillshade-highlight-color': '#fff', 'hillshade-accent-color': '#5b4f30' } });
-    } else { map.addSource('base-' + k, b.src); map.addLayer({ id: 'base-' + k, type: 'raster', source: 'base-' + k, layout: { visibility: k === baseId ? 'visible' : 'none' } }); }
+    } else if (!b.none) { map.addSource('base-' + k, b.src); map.addLayer({ id: 'base-' + k, type: 'raster', source: 'base-' + k, layout: { visibility: k === baseId ? 'visible' : 'none' } }); }
   }
   addOverlays(); buildUI(); Object.entries(stat).forEach(([k,v])=>setStat(k,v));
+  updateZoom(); updateHotLegend(); map.on('zoomend', updateZoom);
+  window.gfLayersChanged = keyRefresh;
   map.on('error', e => { if (!e.sourceId?.startsWith('ov-')) console.warn('map error', e.sourceId, e.error?.message); });
   // QFES toggle uses refresh() with its own source
   const q = OVERLAYS.find(o => o.id === 'qfes'); setStat('qfes', 'off');

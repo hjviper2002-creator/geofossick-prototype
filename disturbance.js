@@ -139,7 +139,7 @@
       <div class="small"><b>Notification preview</b> (burn + slides opted in; other types off)</div>
       <select id="dst-scn"><option value="normal">Sun 10:00, normal</option><option value="quiet">Sun 22:30, quiet hours</option><option value="hazard">10:00, active fire warning</option></select>
       <div class="pv" id="dst-pv"></div>`;
-    const ps = $('panel'); ps.insertBefore(host, ps.querySelector('p.small:last-of-type'));
+    const ps = $('panel'); ps.insertBefore(host, ps.querySelector(':scope > p.small:last-of-type'));
     const lg = $('dst-legend');
     [['burn', 'HIGH', 'Burn or backburn (hatched area)'], ['slide', 'HIGH', 'Landslide, slump, rockfall, erosion scar'], ['clearing', 'HIGH', 'Clearing, road cut, excavation']].forEach(([t, c, l]) => lg.appendChild(icoRow(t, c, 'A', l)));
     lg.appendChild(icoRow('burn', 'HIGH', 'A', 'Confidence HIGH = solid fill')); lg.appendChild(icoRow('burn', 'MEDIUM', 'A', 'MEDIUM = lower half filled')); lg.appendChild(icoRow('burn', 'LOW', 'A', 'LOW = hollow'));

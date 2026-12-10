@@ -158,7 +158,22 @@ function fmt(obj) {
   return Object.entries(obj).filter(([k, v]) => v != null && v !== '' && v !== ' ' && !POPFIELDS_SKIP.test(k)).slice(0, 12)
     .map(([k, v]) => `<div><b style="display:inline">${k.replace(/_/g, ' ')}:</b> ${String(v).replace(/</g, '&lt;').slice(0, 140)}</div>`).join('');
 }
-map.on('click', async e => {
+// Feature-info popup opens on press-and-hold (500 ms); a quick tap stays free for other map actions (pinning etc.).
+let infoPopup = null, lpTimer = null, lpStart = null, lpFired = false;
+const LP_MS = 500, LP_MOVE = 10;
+function lpCancel() { clearTimeout(lpTimer); lpTimer = null; }
+function lpBegin(pt) { lpCancel(); lpFired = false; lpStart = pt; lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; showInfo({ point: lpStart, lngLat: map.unproject(lpStart) }); }, LP_MS); }
+function lpMove(pt) { if (lpTimer && lpStart && Math.hypot(pt.x - lpStart.x, pt.y - lpStart.y) > LP_MOVE) lpCancel(); }
+map.on('touchstart', e => { if (e.originalEvent.touches.length === 1) lpBegin(e.point); else lpCancel(); });
+map.on('touchmove', e => lpMove(e.point));
+map.on('touchend', lpCancel); map.on('touchcancel', lpCancel);
+map.on('mousedown', e => { if (e.originalEvent.button === 0 && !('ontouchstart' in window && e.originalEvent.sourceCapabilities?.firesTouchEvents)) lpBegin(e.point); });
+map.on('mousemove', e => lpMove(e.point)); map.on('mouseup', lpCancel);
+map.on('dragstart', lpCancel); map.on('zoomstart', lpCancel); map.on('rotatestart', lpCancel); map.on('pitchstart', lpCancel);
+map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault());
+// a normal tap closes an open info popup (but not the release of the long-press that opened it)
+map.on('click', () => { if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
+async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
@@ -170,8 +185,10 @@ map.on('click', async e => {
       const d = await fetchJSON(u); (d.results || []).slice(0, 2).forEach(r => hits.push(`<b>${o.name} – ${r.layerName}</b>${fmt(r.attributes)}`));
     } catch (err) { console.warn('identify', o.id, err.message); }
   }
-  if (hits.length) new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(e.lngLat).setHTML(hits.join('<hr>') + '<div class="src">Live government data – see DATA_SOURCES.md for licence</div>').addTo(map);
-});
+  if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
+  infoPopup?.remove();
+  if (hits.length) infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML(hits.join('<hr>') + '<div class="src">Live government data – see DATA_SOURCES.md for licence</div>').addTo(map);
+}
 
 map.on('load', () => {
   map.addSource('dem', DEM);

@@ -16,3 +16,4 @@ body.panel-collapsed #panel{transform:translateX(calc(-100% - 16px));opacity:0;p
 @media (max-width:700px){#panel{width:calc(100% - 80px);max-width:320px}}
 body>#panelToggle{position:absolute;visibility:hidden}
 body>#panelToggle.gf-fallback{visibility:visible;position:fixed;top:150px;right:10px;z-index:5}
+.maplibregl-popup-close-button{font-size:24px;width:36px;height:36px;line-height:36px}

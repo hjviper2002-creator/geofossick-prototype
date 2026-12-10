@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211c">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211e">
 </head><body>
 <div id="map"></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
@@ -14,12 +14,12 @@
   <details open><summary>Live government overlays</summary><div id="overlays"></div></details>
   <details><summary>Status &amp; notes</summary>
     <div id="status" class="small"></div>
-    <p class="small">Dot: grey = off, amber = loading, green = data received, red = error (see console). Click the map for feature info on active overlays.</p></details>
+    <p class="small">Dot: grey = off, amber = loading, green = data received, red = error (see console). Press and hold the map (half a second) for feature info on active overlays; tap elsewhere or the × to close it.</p></details>
   <p class="small">Fossicking licence required in Queensland (hand tools only, 2 m depth max). Mapped area ≠ permission: check tenure, land owner and Fossicking Act rules. Data © State of Queensland, CC BY 4.0 unless stated.</p>
 </div>
 <script>(function(){var b=document.getElementById('panelToggle'),k='gf-panel-collapsed',s=localStorage.getItem(k);
 var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.classList.toggle('panel-collapsed',v);b.setAttribute('aria-expanded',String(!v));b.querySelector('span').innerHTML=v?'&#9776;':'&#10005;';}
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
 var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);r.appendChild(w);},100);})();</script>
-<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211c"></script><script src="disturbance.js?v=20261211c"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211e"></script><script src="disturbance.js?v=20261211e"></script>
 </body></html>

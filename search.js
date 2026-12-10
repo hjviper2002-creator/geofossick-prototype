@@ -1,0 +1,220 @@
+/* GeoFossick mineral & crystal-group search. Offline-first: searches LOCAL bundled data only
+   (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
+   Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
+(function () {
+  const V = '20261211j';
+  // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
+  const ITEMS = {
+    gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
+    silver: { label: 'Silver', syn: ['ag'], codes: ['Ag'], mains: ['SILVER'] },
+    platinum: { label: 'Platinum', syn: ['pt'], codes: ['Pt'] },
+    quartz: { label: 'Quartz crystal / smoky quartz', syn: ['quartz', 'smoky quartz', 'rock crystal', 'crystal'], codes: ['Q'], mats: ['Quartz crystal / smoky quartz'] },
+    agate: { label: 'Agate / chalcedony', syn: ['agate', 'chalcedony'], codes: ['Chdy'], mats: ['Agate / chalcedony'] },
+    thundereggs: { label: 'Thunder eggs / geodes', syn: ['thunder egg', 'thundereggs', 'geode'], codes: ['Theg'], mats: ['Thunder eggs / geodes'] },
+    jasper: { label: 'Rhyolite / rainforest jasper', syn: ['jasper', 'rainforest jasper', 'rhyolite', 'spherulitic'], codes: ['Jasp'], mats: ['Rhyolite (spherulitic / rainforest jasper)'] },
+    opal: { label: 'Opal', codes: ['Op'], mains: ['OPAL'] },
+    sapphire: { label: 'Sapphire', syn: ['corundum', 'ruby'], codes: ['Sapp', 'Cn', 'Ruby'], mats: ['Sapphire'] },
+    zircon: { label: 'Zircon', codes: ['Zir', 'Zr'], mats: ['Zircon'] },
+    megacrysts: { label: 'Megacrysts (spinel, garnet)', syn: ['spinel', 'garnet', 'megacryst'], codes: ['Sp', 'Gn'], mats: ['Megacrysts / spinel / garnet'] },
+    topaz: { label: 'Topaz', codes: ['Tpz'], mains: ['TOPAZ'] },
+    manganese: { label: 'Manganese minerals', syn: ['manganese', 'mn'], codes: ['Mn'], mains: ['MANGANESE'], mats: ['Manganese minerals'] },
+    rhodonite: { label: 'Rhodonite', codes: ['Rhn'], mains: ['RHODONITE'] },
+    tin: { label: 'Tin (cassiterite)', syn: ['cassiterite', 'sn'], codes: ['Sn'], mains: ['TIN'] },
+    tungsten: { label: 'Tungsten', syn: ['w'], codes: ['W'], mains: ['TUNGSTEN'] },
+    molybdenum: { label: 'Molybdenum', syn: ['mo'], codes: ['Mo'], mains: ['MOLYBDENUM'] },
+    bismuth: { label: 'Bismuth', codes: ['Bi'], mains: ['BISMUTH'] },
+    copper: { label: 'Copper', syn: ['cu'], codes: ['Cu'], mains: ['COPPER'] },
+    lead: { label: 'Lead', syn: ['pb'], codes: ['Pb'], mains: ['LEAD'] },
+    zinc: { label: 'Zinc', syn: ['zn'], codes: ['Zn'], mains: ['ZINC'] },
+    arsenic: { label: 'Arsenic', codes: ['As'], mains: ['ARSENIC'] },
+    mercury: { label: 'Mercury', syn: ['hg'], codes: ['Hg'], mains: ['MERCURY'] },
+    antimony: { label: 'Antimony', syn: ['sb'], codes: ['Sb'], mains: ['ANTIMONY'] },
+    nickel: { label: 'Nickel', codes: ['Ni'], mains: ['NICKEL'] },
+    cobalt: { label: 'Cobalt', codes: ['Co'], mains: ['COBALT'] },
+    magnetite: { label: 'Magnetite', codes: ['Mt'], mains: ['MAGNETITE'] },
+    barite: { label: 'Barite', codes: ['Bar'], mains: ['BARITE'] },
+    calcite: { label: 'Calcite', codes: ['Calc'], mains: ['CALCITE'] },
+    magnesite: { label: 'Magnesite', mains: ['MAGNESITE'] },
+  };
+  // crystal-group level (an item may sit in more than one group)
+  const GROUPS = [
+    { id: 'precious', label: 'Precious metals', items: ['gold', 'silver', 'platinum'] },
+    { id: 'silica', label: 'Silica / quartz group', items: ['quartz', 'agate', 'thundereggs', 'jasper', 'opal'] },
+    { id: 'corundum', label: 'Corundum group', items: ['sapphire'] },
+    { id: 'basaltgems', label: 'Basalt gem suite', items: ['sapphire', 'zircon', 'megacrysts'] },
+    { id: 'silgems', label: 'Silicate gems', items: ['topaz'] },
+    { id: 'mn', label: 'Manganese minerals', items: ['manganese', 'rhodonite'] },
+    { id: 'granite', label: 'Tin–tungsten–molybdenum (granite) group', items: ['tin', 'tungsten', 'molybdenum', 'bismuth'] },
+    { id: 'base', label: 'Copper & base metals', items: ['copper', 'lead', 'zinc'] },
+    { id: 'otherore', label: 'Other ore & vein minerals', items: ['arsenic', 'mercury', 'antimony', 'nickel', 'cobalt', 'magnetite', 'barite', 'calcite', 'magnesite'] },
+  ];
+  const PRIMARY = {}; GROUPS.forEach(g => g.items.forEach(i => { if (!PRIMARY[i]) PRIMARY[i] = g; }));
+  // approximate area boxes (lon/lat) for grouping results
+  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['other', 'Other (surrounding areas)']];
+  function areaOf(lon, lat) {
+    if (lat <= -28.2) return 'stan';
+    if (lat >= -26.33 && lat <= -25.9 && lon >= 152.4 && lon < 152.85) return 'gym';
+    if (lat < -26.33 && lat >= -26.68 && lon >= 152.4 && lon < 152.82) return 'mary';
+    if (lat <= -26.25 && lat >= -27.0 && lon >= 152.82 && lon <= 153.25) return 'sc';
+    return 'other';
+  }
+  const km = (a, b) => { const R = 6371, t = Math.PI / 180, dl = (b[1] - a[1]) * t, dn = (b[0] - a[0]) * t; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+  const $ = id => document.getElementById(id);
+  let OCC = [], CELLS = [], CODES = {}, ENTRIES = [], S = null;
+  const codesOf = p => (p.all_commodities || '').split(';').map(t => t.split('(')[0].trim()).filter(Boolean);
+  function itemMatchOcc(it, p) { const cs = codesOf(p); return (it.codes || []).some(c => cs.includes(c)) || (it.mains || []).includes(p.main_commodity); }
+  function build() {
+    const mk = (id, label, kind, items, group) => {
+      const its = items.map(i => ITEMS[i]);
+      const occ = OCC.filter(f => its.some(it => itemMatchOcc(it, f.properties)));
+      const mats = new Set(its.flatMap(it => it.mats || []));
+      const cells = CELLS.filter(c => mats.has(c.p.material));
+      return { id, label, kind, items, group, occ, mats, cells, hot: cells.filter(c => c.p.kind === 'hotspot').length, unw: cells.filter(c => c.p.kind === 'unworked').length,
+        terms: [label].concat(...items.map(i => [ITEMS[i].label].concat(ITEMS[i].syn || []))).map(s => s.toLowerCase()) };
+    };
+    ENTRIES = [];
+    for (const g of GROUPS) {
+      const e = mk('g:' + g.id, g.label, 'group', g.items, null); e.terms.push(g.label.toLowerCase(), 'group');
+      e.members = g.items.filter(i => { const x = mk(i, ITEMS[i].label, 'item', [i], g); return x.occ.length + x.cells.length > 0; });
+      if (e.occ.length + e.cells.length) ENTRIES.push(e);
+    }
+    for (const i in ITEMS) { const e = mk(i, ITEMS[i].label, 'item', [i], PRIMARY[i]); if (e.occ.length + e.cells.length) ENTRIES.push(e); }
+  }
+  const byId = id => ENTRIES.find(e => e.id === id);
+  const sub = e => (e.kind === 'group' ? 'crystal group · ' : (e.group ? e.group.label + ' · ' : '')) + [e.occ.length ? e.occ.length + ' recorded' : '', e.hot ? e.hot + ' hotspots' : '', e.unw ? e.unw + ' unworked' : ''].filter(Boolean).join(', ');
+  const title = e => e.kind === 'group' ? e.label + ' (crystal group)' : e.label + (e.group ? ' (' + e.group.label + ')' : '');
+
+  /* ---------- UI ---------- */
+  function renderAuto(q) {
+    const box = $('srchAuto'); q = (q || '').trim().toLowerCase();
+    let list = ENTRIES;
+    if (q) list = ENTRIES.filter(e => e.terms.some(t => t.includes(q))).sort((a, b) => (b.terms.some(t => t.startsWith(q)) - a.terms.some(t => t.startsWith(q))) || (a.kind === 'group') - (b.kind === 'group'));
+    else list = ENTRIES.filter(e => e.kind === 'group').concat(ENTRIES.filter(e => e.kind === 'item'));
+    box.innerHTML = list.length ? list.map(e => `<button type="button" class="ac${e.kind === 'group' ? ' acg' : ''}" data-id="${e.id}"><span>${hesc(e.kind === 'group' ? e.label : e.label)}</span><small>${hesc(sub(e))}</small></button>`).join('') : '<div class="small" style="padding:6px">No mineral in the local data matches “' + hesc(q) + '”.</div>';
+    box.style.display = 'block';
+    box.querySelectorAll('.ac').forEach(b => b.onclick = () => select(b.dataset.id));
+  }
+  function hideAuto() { $('srchAuto').style.display = 'none'; }
+  const hotCfg = { hotspot: { fill: .32, line: 2 }, unworked: { fill: .32, line: 2 } };
+  function applyMap() {
+    const only = $('srchOnly').checked;
+    ['hotspot', 'unworked'].forEach(k => {
+      const base = ['==', ['get', 'kind'], k];
+      if (!map.getLayer('ov-' + k)) return;
+      if (!S) {
+        map.setFilter('ov-' + k, base); map.setFilter('ov-' + k + '-line', base);
+        map.setPaintProperty('ov-' + k, 'fill-opacity', hotCfg[k].fill); map.setPaintProperty('ov-' + k + '-line', 'line-width', hotCfg[k].line); map.setPaintProperty('ov-' + k + '-line', 'line-opacity', 1);
+        return;
+      }
+      const m = ['in', ['get', 'material'], ['literal', [...S.mats]]];
+      const f = only ? ['all', base, m] : base;
+      map.setFilter('ov-' + k, f); map.setFilter('ov-' + k + '-line', f);
+      map.setPaintProperty('ov-' + k, 'fill-opacity', ['case', m, .6, .06]);
+      map.setPaintProperty('ov-' + k + '-line', 'line-width', ['case', m, 4, 1]);
+      map.setPaintProperty('ov-' + k + '-line', 'line-opacity', ['case', m, 1, .25]);
+    });
+    if (map.getLayer('ov-minocc')) { const o = S ? (only ? 0 : .25) : 1; map.setPaintProperty('ov-minocc', 'circle-opacity', o); map.setPaintProperty('ov-minocc', 'circle-stroke-opacity', o); }
+    map.getSource('srch-occ').setData({ type: 'FeatureCollection', features: S ? S.occ : [] });
+  }
+  function renderStatusBox() {
+    const a = $('srchActive');
+    $('srch').classList.toggle('active', !!S);
+    if (!S) { a.style.display = 'none'; $('srchResults').style.display = 'none'; $('srchClear').style.display = 'none'; return; }
+    $('srchClear').style.display = '';
+    const hints = [];
+    if (S.hot && !ovById('hotspot').visible) hints.push('<div class="srch-hint">Ranked hotspots layer is off – <button type="button" data-on="hotspot">turn on</button></div>');
+    if (S.unw && !ovById('unworked').visible) hints.push('<div class="srch-hint">Unworked ground layer is off – <button type="button" data-on="unworked">turn on</button></div>');
+    a.innerHTML = `<div class="srch-sum"><b>${hesc(title(S))}</b><br>${S.occ.length} recorded occurrences · ${S.hot} ranked hotspots · ${S.unw} unworked cells</div>` + hints.join('');
+    a.style.display = 'block';
+    a.querySelectorAll('button[data-on]').forEach(b => b.onclick = () => { const cb = $('dot-' + b.dataset.on).parentElement.querySelector('input[type=checkbox]'); if (!cb.checked) cb.click(); });
+    renderResults();
+  }
+  function renderResults() {
+    const R = $('srchResults'), L = $('srchList'); R.style.display = '';
+    const groups = {}; AREAS.forEach(([k]) => groups[k] = { occ: [], cells: [] });
+    S.occ.forEach(f => groups[f.properties._area].occ.push(f)); S.cells.forEach(c => groups[c.area].cells.push(c));
+    L.innerHTML = AREAS.map(([k, n]) => {
+      const g = groups[k]; if (!g.occ.length && !g.cells.length) return '';
+      const cells = g.cells.slice().sort((a, b) => (b.p.kind === 'hotspot') - (a.p.kind === 'hotspot') || (b.p.score || b.p.similarity || 0) - (a.p.score || a.p.similarity || 0));
+      const occ = g.occ.slice().sort((a, b) => (a.properties.occur_name || '').localeCompare(b.properties.occur_name || ''));
+      const ci = cells.map(c => `<button type="button" class="res res-cell" data-cell="${c.p.id}"><i class="rs" style="background:${c.p.kind === 'unworked' ? '#00e0c6' : ({ HIGH: '#ff4d4d', MEDIUM: '#ffb000' }[c.p.confidence] || '#d6d6d6')}"></i>${c.p.kind === 'unworked' ? 'Unworked ground' : 'Hotspot (' + (c.p.confidence || 'LOW').toLowerCase() + ')'} · ${hesc(c.p.material)}${c.p.score != null ? ' · score ' + c.p.score : ''}</button>`).join('');
+      const oi = occ.map((f, i) => `<button type="button" class="res res-occ${i >= 12 ? ' more' : ''}" data-occ="${f.properties.site_no}"><i class="rs rs-dot"></i>${hesc(f.properties.occur_name || 'Unnamed')} · ${hesc((f.properties.main_commodity || '').toLowerCase())}${f.properties.mine_status ? ' · ' + hesc(f.properties.mine_status.toLowerCase()) : ''}</button>`).join('');
+      return `<div class="res-area" data-area="${k}"><div class="res-h">${n} <span>${g.occ.length} recorded · ${g.cells.filter(c => c.p.kind === 'hotspot').length} hotspots · ${g.cells.filter(c => c.p.kind === 'unworked').length} unworked</span></div>${ci}${oi}${occ.length > 12 ? `<button type="button" class="res-more">Show all ${occ.length}</button>` : ''}</div>`;
+    }).join('') || '<div class="small">No results.</div>';
+    L.querySelectorAll('.res-more').forEach(b => b.onclick = () => { b.parentElement.classList.add('all'); b.remove(); });
+    L.querySelectorAll('.res-cell').forEach(b => b.onclick = () => goCell(b.dataset.cell));
+    L.querySelectorAll('.res-occ').forEach(b => b.onclick = () => goOcc(+b.dataset.occ));
+  }
+  function collapseMenuOnPhone() { if (window.innerWidth < 700 && !document.body.classList.contains('panel-collapsed')) $('panelToggle').click(); }
+  function goCell(id) {
+    const c = CELLS.find(x => x.p.id === id); if (!c) return; collapseMenuOnPhone();
+    map.flyTo({ center: c.c, zoom: 14, duration: 1200 }); map.once('moveend', () => openHot([HOT_BY_ID[id] || c.p]));
+  }
+  let occPopup = null;
+  function occHtml(p) {
+    const names = codesOf(p).map(c => CODES[c] || c).join(', ');
+    const rows = [['Main commodity', p.main_commodity], ['All commodities', names], ['Status', p.mine_status], ['Type', p.site_type], ['Workings', p.work_extent], ['Deposit size', p.deposit_size], ['Locality', p.site_locality], ['Location accuracy', p.loc_accuracy != null ? p.loc_accuracy + ' m' : '']];
+    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">Local copy: ${hesc(p.src)} · © State of Queensland CC BY 4.0. A record is not permission to fossick.</div>`;
+  }
+  function goOcc(sn) {
+    const f = OCC.find(x => x.properties.site_no === sn); if (!f) return; collapseMenuOnPhone();
+    map.flyTo({ center: f.geometry.coordinates, zoom: 14, duration: 1200 });
+    map.once('moveend', () => { occPopup?.remove(); occPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: true, closeButton: true }).setLngLat(f.geometry.coordinates).setHTML(occHtml(f.properties)).addTo(map); });
+  }
+  function select(id) {
+    const e = byId(id); if (!e) return;
+    S = e; $('srchInput').value = e.kind === 'group' ? e.label : e.label; hideAuto();
+    applyMap(); renderStatusBox(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh();
+  }
+  function clear() { S = null; $('srchInput').value = ''; hideAuto(); occPopup?.remove(); applyMap(); renderStatusBox(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh(); }
+  function renderHotLine() {
+    const L = $('hot-legend'); if (!L) return; let d = $('hot-srch');
+    if (!d) { d = document.createElement('div'); d.id = 'hot-srch'; L.insertBefore(d, L.querySelector('.small')); }
+    if (!S) { d.style.display = 'none'; return; }
+    d.style.display = '';
+    d.innerHTML = `<div class="lg"><i style="background:#ff4d4d99;border-color:#ff4d4d;border-width:3px"></i><span><b>Showing: ${hesc(title(S))}</b> – ${S.hot} hotspots, ${S.unw} unworked</span></div>` +
+      `<div class="lg"><i style="background:#ff4d4d10;border-color:#ff4d4d40;border-width:1px"></i><span>${$('srchOnly').checked ? 'Non-matching cells hidden (Show matches only)' : 'Faded – does not match the search'}</span></div>`;
+  }
+  /* hooks used by app.js */
+  window.gfSearchSection = p => {
+    if (!S) return '';
+    if (!S.mats.has(p.material)) return `<div class="hs-k">Search: ${hesc(title(S))}</div><p class="small">This cell's material (${hesc(p.material)}) does not match your search.</p>`;
+    const c = CELLS.find(x => x.p.id === p.id), reasons = (p.kind === 'hotspot' ? hlist(p.indicators) : hlist(p.chain)).slice(0, 3).map(hesc);
+    if (c) {
+      const near = S.occ.map(f => [km(c.c, f.geometry.coordinates), f.properties]).filter(x => x[0] <= 2).sort((a, b) => a[0] - b[0]);
+      if (p.cap_note) reasons.push(hesc(p.cap_note));
+      reasons.push(near.length ? `${near.length} recorded occurrence${near.length > 1 ? 's' : ''} of ${hesc(S.label)} within 2 km in the local GSQ MinOcc copy (nearest: ${hesc(near[0][1].occur_name || 'unnamed')}, ${near[0][0].toFixed(1)} km)` : `No recorded occurrence of ${hesc(S.label)} within 2 km in the local GSQ MinOcc copy`);
+    }
+    return `<div class="hs-k hs-match-k">Matches your search: ${hesc(title(S))}</div><div class="hs-match">This cell's material (<b>${hesc(p.material)}</b>) is in your search. Evidence for this cell (its own model signals and the local records):<ul>${reasons.map(r => '<li>' + r + '</li>').join('')}</ul></div>`;
+  };
+  window.gfSearchKey = add => {
+    if (!S) return;
+    const only = $('srchOnly').checked;
+    add('srch', 'Search: ' + title(S), [[KS.dot('#ffd400'), `Matching recorded occurrence (${S.occ.length}), from the local GSQ MinOcc copy`],
+      [KS.fill('#ff4d4d', '#ff4d4d', .6), `Matching cells: full colour, thick outline (${S.hot} hotspots, ${S.unw} unworked)`],
+      [KS.fill('#ff4d4d', '#ff4d4d40', .06), only ? 'Non-matching cells hidden' : 'Faded: cells that do not match']], 'Clear the search with × in the layer menu.');
+  };
+  window.gfSearchOnToggle = () => { if (S) { renderStatusBox(); renderHotLine(); } };
+  window.gfSearch = { select, clear, get state() { return S ? { id: S.id, label: S.label, occ: S.occ.length, hot: S.hot, unw: S.unw, mats: [...S.mats] } : null; }, entries: () => ENTRIES.map(e => ({ id: e.id, label: e.label, occ: e.occ.length, hot: e.hot, unw: e.unw })) };
+
+  async function start() {
+    const [occ, hot, codes] = await Promise.all(['data/minocc_local.geojson?v=' + V, 'data/hotspots.geojson?v=' + V, 'data/commodity_codes.json'].map(u => fetch(u).then(r => r.json())));
+    CODES = codes.codes || {};
+    OCC = occ.features; OCC.forEach(f => f.properties._area = areaOf(...f.geometry.coordinates));
+    CELLS = hot.features.map(f => { const r = f.geometry.coordinates[0], n = r.length - 1; let x = 0, y = 0; r.slice(0, n).forEach(p => { x += p[0]; y += p[1]; }); const c = [x / n, y / n]; return { p: f.properties, c, area: areaOf(...c) }; });
+    build();
+    map.addSource('srch-occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Search: local GSQ MinOcc copy (© State of Queensland, CC BY 4.0)' });
+    map.addLayer({ id: 'srch-occ-halo', type: 'circle', source: 'srch-occ', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 6, 15, 12], 'circle-color': '#000', 'circle-opacity': .35, 'circle-blur': .4 } });
+    map.addLayer({ id: 'srch-occ', type: 'circle', source: 'srch-occ', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 15, 9], 'circle-color': '#ffd400', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#3b2f00' } });
+    const inp = $('srchInput');
+    inp.addEventListener('input', () => renderAuto(inp.value));
+    inp.addEventListener('focus', () => renderAuto(inp.value === (S && S.label) ? '' : inp.value));
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const b = $('srchAuto').querySelector('.ac'); if (b) select(b.dataset.id); } if (ev.key === 'Escape') hideAuto(); });
+    $('srchBrowse').onclick = () => { if ($('srchAuto').style.display === 'block') hideAuto(); else renderAuto(''); };
+    $('srchClear').onclick = clear;
+    $('srchOnly').onchange = () => { if (S) { applyMap(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh(); } };
+    document.addEventListener('click', ev => { if (!ev.target.closest('#srch')) hideAuto(); });
+    renderStatusBox(); window.__srchReady = true;
+  }
+  (function wait() { if (window.__ready) start().catch(e => console.error('search', e)); else setTimeout(wait, 100); })();
+})();

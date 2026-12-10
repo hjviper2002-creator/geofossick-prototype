@@ -1,0 +1,519 @@
+{
+ "schema": "fossick.lithology-minerals/1",
+ "key": "GSQ dom_rock",
+ "basis_note": "Typical minerals are INFERRED from rock type (textbook mineralogy), not observed at the tapped spot.",
+ "sources": {
+  "DHZ": "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+  "LM": "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+  "WIN": "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall.",
+  "BOG": "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+  "NES": "Nesse W.D. (2012) Introduction to Mineralogy, 2nd ed. Oxford University Press.",
+  "QLDF": "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking).",
+  "GSQ": "Geological Survey of Queensland, Detailed Surface Geology (GeologyDetailed MapServer layer 15): unit lithological summaries (lith_summ) for the mapped polygon.",
+  "V2": "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts."
+ },
+ "entries": {
+  "ALLUVIUM": {
+   "description": "Unconsolidated stream sand, silt, gravel and clay",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals (kaolinite, illite, smectite)",
+    "iron oxides (goethite, hematite)",
+    "mica"
+   ],
+   "fossicking_minerals": "alluvial gold, zircon, sapphire/corundum, spinel, garnet, cassiterite, topaz, quartz pebbles, chalcedony/agate, ilmenite, magnetite (heavy-mineral concentrates reflect upstream rocks)",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "COLLUVIUM": {
+   "description": "Slope-wash and talus deposits of locally derived rock",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals",
+    "iron oxides",
+    "rock fragments of the upslope unit"
+   ],
+   "fossicking_minerals": "eluvial/colluvial gold, quartz crystal, chalcedony, resistant heavy minerals shed from the slope above",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "SAND": {
+   "description": "Unconsolidated sand",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "minor heavy minerals"
+   ],
+   "fossicking_minerals": "heavy-mineral sands: rutile, zircon, ilmenite, monazite",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "MUD": {
+   "description": "Unconsolidated mud and clay",
+   "typical_minerals": [
+    "clay minerals",
+    "quartz silt",
+    "organic matter",
+    "iron sulfides (in reducing settings)"
+   ],
+   "fossicking_minerals": "none typical",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "MISCELLANEOUS UNCONSOLIDATED SEDIMENTS": {
+   "description": "Mixed unconsolidated sediments",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals",
+    "iron oxides"
+   ],
+   "fossicking_minerals": "reworked heavy minerals from source rocks",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "POORLY CONSOLIDATED SEDIMENTS": {
+   "description": "Residual, colluvial and alluvial sediments, poorly consolidated",
+   "typical_minerals": [
+    "quartz",
+    "clay minerals",
+    "iron oxides"
+   ],
+   "fossicking_minerals": "reworked gold, zircon, sapphire where sourced from nearby basalts/granites",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "FERRICRETE": {
+   "description": "Iron-cemented duricrust",
+   "typical_minerals": [
+    "goethite",
+    "hematite",
+    "kaolinite",
+    "quartz",
+    "gibbsite"
+   ],
+   "fossicking_minerals": "petrified wood and jasperoid in places; reworked gold in some laterite profiles",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "DURICRUST": {
+   "description": "Silcrete/ferricrete/calcrete crusts",
+   "typical_minerals": [
+    "quartz",
+    "opal-CT",
+    "goethite",
+    "hematite",
+    "calcite"
+   ],
+   "fossicking_minerals": "common opal/potch and chalcedony in silcretes",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "SEDIMENTARY ROCK": {
+   "description": "Undivided sedimentary rocks",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals",
+    "calcite",
+    "iron oxides",
+    "mica"
+   ],
+   "fossicking_minerals": "petrified wood, chalcedony, jasper in some units",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "ARENITE": {
+   "description": "Sandstone",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "lithic fragments",
+    "clay and silica/carbonate cement",
+    "mica",
+    "zircon/tourmaline (accessory)"
+   ],
+   "fossicking_minerals": "petrified wood, chalcedony, iron-oxide concretions",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "ARENITE-MUDROCK": {
+   "description": "Interbedded sandstone, siltstone and mudstone",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals",
+    "mica",
+    "carbonate",
+    "pyrite"
+   ],
+   "fossicking_minerals": "petrified wood, concretions; coal in some units",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "ARENITE-RUDITE": {
+   "description": "Sandstone and conglomerate",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "lithic clasts",
+    "clay cement"
+   ],
+   "fossicking_minerals": "reworked gold in palaeoplacer conglomerates, quartz and chert pebbles",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "RUDITE": {
+   "description": "Conglomerate and breccia",
+   "typical_minerals": [
+    "quartz clasts",
+    "chert clasts",
+    "source-rock clasts",
+    "clay matrix",
+    "iron-oxide cement"
+   ],
+   "fossicking_minerals": "palaeoplacer gold, agate and chert pebbles",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "MUDROCK": {
+   "description": "Siltstone, mudstone and shale",
+   "typical_minerals": [
+    "clay minerals (illite, kaolinite, chlorite)",
+    "quartz silt",
+    "mica",
+    "pyrite",
+    "organic matter"
+   ],
+   "fossicking_minerals": "fossils, pyrite nodules",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "PELITE": {
+   "description": "Metamorphosed mudrock: slate, phyllite, schist",
+   "typical_minerals": [
+    "muscovite/sericite",
+    "chlorite",
+    "quartz",
+    "biotite",
+    "garnet",
+    "andalusite",
+    "staurolite (grade dependent)"
+   ],
+   "fossicking_minerals": "garnet, staurolite and andalusite crystals in higher-grade schists",
+   "sources": [
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall.",
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London."
+   ]
+  },
+  "CHERT": {
+   "description": "Chert and jasper",
+   "typical_minerals": [
+    "microcrystalline quartz (chalcedony)",
+    "hematite (jasper)",
+    "radiolarian silica"
+   ],
+   "fossicking_minerals": "jasper, chalcedony, manganese oxides (Mary Valley Mn deposits are hosted in cherty sequences)",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "CARBONATES (LIMESTONE OR DOLOMITE)": {
+   "description": "Limestone or dolomite",
+   "typical_minerals": [
+    "calcite",
+    "dolomite",
+    "aragonite",
+    "minor quartz and clay"
+   ],
+   "fossicking_minerals": "calcite crystals, marble, fossils; skarn minerals (garnet, epidote) near intrusions",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London."
+   ]
+  },
+  "MIXED SEDIMENTARY ROCKS AND MAFITES": {
+   "description": "Sedimentary rocks interbedded with mafic volcanics",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay",
+    "plagioclase",
+    "pyroxene",
+    "chlorite",
+    "epidote",
+    "calcite"
+   ],
+   "fossicking_minerals": "epidote, chalcedony/agate in amygdales, quartz veins; gold in quartz reefs (e.g. Gympie goldfield host sequences)",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall.",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "MIXED SEDIMENTARY ROCKS AND FELSITES": {
+   "description": "Sedimentary rocks with felsic volcanics",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "clay minerals",
+    "sericite",
+    "volcanic glass (devitrified)"
+   ],
+   "fossicking_minerals": "chalcedony, agate, thunder eggs in felsic tuffs/flows, petrified wood",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "MIXED VOLCANIC AND SEDIMENTARY ROCKS": {
+   "description": "Mixed volcanic and sedimentary sequence",
+   "typical_minerals": [
+    "quartz",
+    "plagioclase",
+    "K-feldspar",
+    "pyroxene",
+    "clay",
+    "chlorite",
+    "epidote"
+   ],
+   "fossicking_minerals": "agate, chalcedony, jasper, zeolites in volcanic horizons",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts."
+   ]
+  },
+  "MIXED MAFITES AND FELSITES (MAINLY VOLCANICS)": {
+   "description": "Bimodal basalt-rhyolite volcanics",
+   "typical_minerals": [
+    "plagioclase (mafic)",
+    "pyroxene (mafic)",
+    "olivine (mafic)",
+    "quartz (felsic)",
+    "sanidine/K-feldspar (felsic)",
+    "volcanic glass (felsic)"
+   ],
+   "fossicking_minerals": "agate, chalcedony, thunder eggs, zeolites; zircon and sapphire may shed from basalts",
+   "sources": [
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "BASALT": {
+   "description": "Basalt lava flows and plugs",
+   "typical_minerals": [
+    "plagioclase",
+    "clinopyroxene (augite)",
+    "olivine",
+    "magnetite",
+    "ilmenite",
+    "zeolite (vesicle fill)",
+    "calcite (vesicle fill)",
+    "chalcedony (vesicle fill)"
+   ],
+   "fossicking_minerals": "sapphire/corundum, zircon, spinel, garnet and anorthoclase megacrysts (eastern Australian basalt gem fields); agate/chalcedony amygdales; olivine (peridot)",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking).",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts."
+   ]
+  },
+  "MAFITES (LAVAS, CLASTICS & HIGH-LEVEL INTRUSIVES)": {
+   "description": "Basalt, andesite and dolerite with mafic volcaniclastics",
+   "typical_minerals": [
+    "plagioclase",
+    "pyroxene",
+    "olivine",
+    "hornblende",
+    "magnetite",
+    "chlorite",
+    "epidote (altered)"
+   ],
+   "fossicking_minerals": "agate, chalcedony, zeolites, epidote in amygdales; megacrysts from alkali basalts",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts."
+   ]
+  },
+  "FELSITES (LAVAS, CLASTICS & HIGH-LEVEL INTRUSIVES)": {
+   "description": "Rhyolite, dacite, trachyte and felsic tuffs",
+   "typical_minerals": [
+    "quartz",
+    "sanidine/K-feldspar",
+    "plagioclase",
+    "biotite",
+    "volcanic glass",
+    "sodic pyroxene/amphibole (peralkaline types)"
+   ],
+   "fossicking_minerals": "thunder eggs/geodes, agate, chalcedony, spherulitic rhyolite (\"rainforest jasper\"), topaz in vapour cavities, amethyst",
+   "sources": [
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Map v2 lava-flow connectivity analogy notes (/workspace/fossick-map/v2/volc_out.json \"tx\"), e.g. amygdale fills in SE QLD andesites and basalts.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "GRANITOID": {
+   "description": "Granite, granodiorite and related intrusives",
+   "typical_minerals": [
+    "quartz",
+    "K-feldspar",
+    "plagioclase",
+    "biotite",
+    "muscovite",
+    "hornblende",
+    "zircon (accessory)",
+    "apatite (accessory)",
+    "magnetite (accessory)"
+   ],
+   "fossicking_minerals": "smoky quartz, topaz, cassiterite (tin), beryl/aquamarine, wolframite, fluorite, garnet in pegmatites and greisens (e.g. Stanthorpe granites)",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "DIORITOID": {
+   "description": "Diorite and quartz diorite",
+   "typical_minerals": [
+    "plagioclase",
+    "hornblende",
+    "biotite",
+    "pyroxene",
+    "minor quartz",
+    "magnetite"
+   ],
+   "fossicking_minerals": "epidote, gold/copper in associated veins and skarns",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "GABBROID": {
+   "description": "Gabbro and dolerite",
+   "typical_minerals": [
+    "plagioclase",
+    "clinopyroxene",
+    "orthopyroxene",
+    "olivine",
+    "magnetite",
+    "ilmenite"
+   ],
+   "fossicking_minerals": "magnetite, ilmenite; labradorite feldspar",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Le Maitre R.W. (ed.) (2002) Igneous Rocks: A Classification and Glossary of Terms, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "ULTRAMAFIC ROCK": {
+   "description": "Serpentinite, peridotite and pyroxenite",
+   "typical_minerals": [
+    "serpentine (antigorite, chrysotile)",
+    "olivine",
+    "pyroxene",
+    "chromite",
+    "magnetite",
+    "talc",
+    "magnesite"
+   ],
+   "fossicking_minerals": "chromite, chrysoprase and nickel minerals in weathered profiles, magnesite, serpentine (Gympie-Kilkivan belt)",
+   "sources": [
+    "Deer W.A., Howie R.A., Zussman J. (2013) An Introduction to the Rock-Forming Minerals, 3rd ed. Mineralogical Society, London.",
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall.",
+    "Queensland Government, Fossicking in Queensland: fossicking areas and the gemstones and minerals found there (qld.gov.au/recreation/activities/areas-facilities/fossicking)."
+   ]
+  },
+  "METAMORPHOSED SEDIMENTARY ROCKS": {
+   "description": "Metasediments (quartzite, slate, schist)",
+   "typical_minerals": [
+    "quartz",
+    "muscovite",
+    "chlorite",
+    "biotite",
+    "garnet",
+    "feldspar"
+   ],
+   "fossicking_minerals": "garnet, quartz veins with gold",
+   "sources": [
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall."
+   ]
+  },
+  "METAMORPHIC ROCKS": {
+   "description": "Undivided metamorphic rocks",
+   "typical_minerals": [
+    "quartz",
+    "feldspar",
+    "mica",
+    "chlorite",
+    "amphibole",
+    "garnet"
+   ],
+   "fossicking_minerals": "garnet, kyanite/staurolite (grade dependent)",
+   "sources": [
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall."
+   ]
+  },
+  "MIXED METAMORPHOSED MAFITES & SEDIMENTARY ROCKS": {
+   "description": "Greenstones and metasediments",
+   "typical_minerals": [
+    "chlorite",
+    "epidote",
+    "actinolite",
+    "albite",
+    "quartz",
+    "calcite"
+   ],
+   "fossicking_minerals": "gold in quartz veins, epidote, jasper",
+   "sources": [
+    "Winter J.D. (2010) Principles of Igneous and Metamorphic Petrology, 2nd ed. Prentice Hall."
+   ]
+  },
+  "MAN-MADE DEPOSITS (TAILINGS, LAND-FILL, MINE DUMPS ETC)": {
+   "description": "Tailings, dumps and fill",
+   "typical_minerals": [
+    "quartz",
+    "pyrite",
+    "arsenopyrite",
+    "host-rock fragments (reflects the mined ore)"
+   ],
+   "fossicking_minerals": "specimens from mullock heaps (quartz, pyrite, gold traces)",
+   "sources": [
+    "Boggs S. (2009) Petrology of Sedimentary Rocks, 2nd ed. Cambridge University Press."
+   ]
+  },
+  "WATER BODIES": {
+   "description": "Mapped water body",
+   "typical_minerals": [],
+   "fossicking_minerals": "n/a",
+   "sources": [
+    "Geological Survey of Queensland, Detailed Surface Geology (GeologyDetailed MapServer layer 15): unit lithological summaries (lith_summ) for the mapped polygon."
+   ]
+  }
+ }
+}

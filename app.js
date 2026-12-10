@@ -142,7 +142,7 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); }
+function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -186,7 +186,8 @@ function hotLegend() {
     .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>';
   return d;
 }
-function hotHtml(p) {
+function hotHtml(p) { return hotHtml0(p) + (window.gfSearchSection ? window.gfSearchSection(p) : ''); }
+function hotHtml0(p) {
   const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
   const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
   const kv = rows => '<dl>' + rows.filter(r => r[1] != null && r[1] !== '').map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
@@ -205,8 +206,8 @@ let hotSheet = null;
 function closeHot() { if (hotSheet) hotSheet.style.display = 'none'; }
 function openHot(props) {
   if (!hotSheet) { hotSheet = document.createElement('div'); hotSheet.id = 'hot-sheet'; document.body.appendChild(hotSheet); }
-  hotSheet.innerHTML = '<button type="button" class="x" aria-label="Close hotspot info">&times;</button>' + props.map(hotHtml).join('<hr>') + '<div class="small">Model-inferred lead, not a recorded find. Mapped ground does not mean permission to fossick: check tenure, landholder and legal workability.</div>';
-  hotSheet.querySelector('.x').onclick = closeHot; hotSheet.scrollTop = 0; hotSheet.style.display = 'block';
+  hotSheet.innerHTML = '<button type="button" class="x" aria-label="Close hotspot info">&times;</button><div class="hbody">' + props.map(hotHtml).join('<hr>') + '<div class="small">Model-inferred lead, not a recorded find. Mapped ground does not mean permission to fossick: check tenure, landholder and legal workability.</div></div>';
+  hotSheet.querySelector('.x').onclick = closeHot; hotSheet.querySelector('.hbody').scrollTop = 0; hotSheet.style.display = 'block';
 }
 function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'); }
 function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
@@ -219,7 +220,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211i');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211j');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -284,7 +285,7 @@ map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault
 map.on('click', () => { if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 async function showInfo(e) {
   const hits = [];
-  const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
+  const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
   hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '</div>'));
   fs.slice(0, 5).forEach(f => hits.push(`<b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}`));
@@ -303,7 +304,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261211i').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261211j').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -326,6 +327,7 @@ function legRows(id) {
 function keyEntries() {
   const E = [], add = (k, title, rows, note, o) => E.push({ k, title, rows, note, o });
   add('base', 'Base map: ' + BASES[baseId].name, [[KS.sym('▦'), BASE_TXT[baseId] || '']]);
+  if (window.gfSearchKey) window.gfSearchKey(add);
   if (document.getElementById('t3d')?.checked) add('3d', '3D terrain', [[KS.sym('⛰'), 'Ground relief raised 1.4× (AWS Terrarium DEM). Drag with two fingers to tilt.']]);
   const QGL = QG + 'GeoscientificInformation/GeologyDetailed/MapServer/legend';
   const D = {

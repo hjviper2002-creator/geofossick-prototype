@@ -3,13 +3,17 @@
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
 <link rel="icon" href="data:,"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b6b2d">
-<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211i">
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211j">
 </head><body>
 <div id="map"></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
 <button id="keyToggle" type="button" aria-label="Map key: what the colours and symbols on the map mean" aria-expanded="false"><span>i</span></button>
 <div id="panel">
   <h1>GeoFossick <small>phase‑1 prototype</small></h1>
+  <div id="srch"><div class="srch-row"><input id="srchInput" type="search" placeholder="Search minerals &amp; crystal groups…" autocomplete="off" aria-label="Search minerals and crystal groups"><button id="srchBrowse" type="button" aria-label="Browse the mineral list" title="Browse list">&#9662;</button><button id="srchClear" type="button" aria-label="Clear search" style="display:none">&times;</button></div>
+    <div id="srchAuto" role="listbox"></div><div id="srchActive"></div>
+    <label class="row small" id="srchOnlyRow"><input type="checkbox" id="srchOnly"> Show matches only (hide non-matching hotspot cells and MinOcc dots)</label>
+    <details id="srchResults" open style="display:none"><summary>Results by area</summary><div id="srchList"></div></details></div>
   <div id="jump"></div>
   <details id="baseSec"><summary>Base layer: <span id="baseName"></span></summary><div id="bases"></div>
     <label class="row"><input type="checkbox" id="t3d"> 3D terrain (AWS Terrarium DEM)</label></details>
@@ -24,5 +28,5 @@ var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.class
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
 var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');kb.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);w.appendChild(kb);r.appendChild(w);},100);})();</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(e){console.warn('service worker',e)})})}</script>
-<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211i"></script><script src="disturbance.js?v=20261211i"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211j"></script><script src="search.js?v=20261211j"></script><script src="disturbance.js?v=20261211j"></script>
 </body></html>

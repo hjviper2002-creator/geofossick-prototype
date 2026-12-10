@@ -49,3 +49,25 @@ details.cat{border-top:1px solid #e3ddcf}details.cat>summary{margin:6px 0;paddin
 
 /* the key sheet scrolls in an inner box (a scrolling positioned sheet blanked the map canvas in headless Chrome tests) */
 #key-sheet{overflow:hidden;padding:12px 0 0}#key-sheet .kbody{max-height:calc(62vh - 28px);overflow:auto;overscroll-behavior:contain;padding:0 14px 16px}
+
+/* mineral & crystal-group search */
+#srch{margin:2px 0 8px}#srch .srch-row{display:flex;gap:4px;align-items:center}
+#srchInput{flex:1;min-width:0;height:40px;box-sizing:border-box;border:1.5px solid #888;border-radius:8px;padding:0 10px;font:15px system-ui,sans-serif;background:#fff}
+#srchBrowse,#srchClear{flex:0 0 40px;height:40px;border:1px solid #888;border-radius:8px;background:#f4f1ea;font-size:18px;cursor:pointer;padding:0}
+#srchClear{font-size:24px;line-height:1}
+#srchAuto{display:none;max-height:300px;overflow:auto;border:1px solid #ccc;border-radius:8px;margin-top:4px;background:#fff}
+#srchAuto .ac{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:#fff;padding:8px 10px;font:14px system-ui,sans-serif;cursor:pointer;min-height:44px}
+#srchAuto .ac small{display:block;color:#666;font-size:11px}#srchAuto .acg{background:#f7f4ec}#srchAuto .acg span{font-weight:700}
+#srchActive{display:none;margin-top:6px;padding:6px 8px;border-radius:6px;background:#fff7d1;border:1px solid #e6c84a;font-size:12px}
+.srch-hint{margin-top:4px;color:#7a4b00;font-weight:600}.srch-hint button{min-height:32px;border:1px solid #7a4b00;border-radius:6px;background:#fff;font-weight:700;cursor:pointer}
+#srchResults{margin-top:4px}#srchResults>summary{font-size:13px}
+.res-area{margin:4px 0 8px}.res-h{font-weight:700;font-size:12px;margin:4px 0 2px}.res-h span{font-weight:400;color:#666}
+.res{display:flex;gap:6px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid #eee;background:none;padding:6px 2px;font:12px system-ui,sans-serif;cursor:pointer;min-height:36px}
+.res.more{display:none}.res-area.all .res.more{display:flex}.res-more{border:1px solid #888;border-radius:6px;background:#f4f1ea;padding:4px 8px;margin-top:4px;cursor:pointer}
+.rs{flex:0 0 14px;height:14px;border-radius:3px;border:1px solid #0004}.rs-dot{border-radius:50%;background:#ffd400;border-color:#3b2f00}
+.hs-match{background:#fff7d1;border-radius:6px;padding:6px 8px;margin:4px 0}.hs-match ul{margin:4px 0 0 18px}
+.occ-dl{margin:4px 0;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}.occ-dl dt{color:#555}.occ-dl dd{margin:0}
+#hot-srch{border-top:1px dashed #d9d3c3;margin-top:4px;padding-top:2px}
+/* hotspot sheet scrolls in an inner box too (same blank-map fix as the key sheet) */
+#hot-sheet{overflow:hidden;padding:12px 0 0}#hot-sheet .hbody{max-height:calc(58vh - 28px);overflow:auto;overscroll-behavior:contain;padding:0 14px 16px}
+#srchOnlyRow{display:none}#srch.active #srchOnlyRow{display:flex}

@@ -1,6 +1,6 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261211h';
+const V = '20261211i';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',

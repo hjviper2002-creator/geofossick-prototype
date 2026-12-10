@@ -219,7 +219,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211h');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211i');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -303,7 +303,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261211h').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261211i').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -356,13 +356,13 @@ function keyEntries() {
 }
 function renderKey() {
   const E = keyEntries();
-  keySheet.innerHTML = '<button type="button" class="x" aria-label="Close map key">&times;</button><h3>Map key</h3><div class="small">Only the layers that are switched on (' + E.length + ').</div>' + E.map(e => {
+  keySheet.innerHTML = '<button type="button" class="x" aria-label="Close map key">&times;</button><div class="kbody"><h3>Map key</h3><div class="small">Only the layers that are switched on (' + E.length + ').</div>' + E.map(e => {
     const bz = belowZoom(e.o);
     return `<div class="ke${bz ? ' ke-zoom' : ''}" data-k="${e.k}"><div class="kt">${hesc(e.title)}${bz ? ` <span class="zh" style="display:inline">zoom in to level ${e.o.minzoom} to see</span>` : ''}</div>` + e.rows.map(r => `<div class="kr">${r[0]}<span>${r[1]}</span></div>`).join('') + (e.note ? `<div class="kn">${e.note}</div>` : '') + '</div>';
-  }).join('');
+  }).join('') + '</div>';
   keySheet.querySelector('.x').onclick = closeKey;
 }
-function openKey() { if (!keySheet) { keySheet = document.createElement('div'); keySheet.id = 'key-sheet'; document.body.appendChild(keySheet); } renderKey(); keySheet.style.display = 'block'; keySheet.scrollTop = 0; document.getElementById('keyToggle')?.setAttribute('aria-expanded', 'true'); }
+function openKey() { if (!keySheet) { keySheet = document.createElement('div'); keySheet.id = 'key-sheet'; document.body.appendChild(keySheet); } renderKey(); keySheet.style.display = 'block'; keySheet.querySelector('.kbody').scrollTop = 0; document.getElementById('keyToggle')?.setAttribute('aria-expanded', 'true'); }
 function closeKey() { if (keySheet) keySheet.style.display = 'none'; document.getElementById('keyToggle')?.setAttribute('aria-expanded', 'false'); }
 function keyRefresh() { if (keySheet && keySheet.style.display === 'block') renderKey(); }
 

@@ -47,3 +47,5 @@ details.cat{border-top:1px solid #e3ddcf}details.cat>summary{margin:6px 0;paddin
 .ks-sym{font-style:normal;font-weight:700;text-align:center;line-height:18px;background:#f1efe9;border:1px solid #ccc;font-size:11px;color:#333}
 #dst-tools,#dst-legend-sec{margin:4px 0}#dst-tools>summary,#dst-legend-sec>summary{font-weight:600;font-size:12px;margin:4px 0}
 
+/* the key sheet scrolls in an inner box (a scrolling positioned sheet blanked the map canvas in headless Chrome tests) */
+#key-sheet{overflow:hidden;padding:12px 0 0}#key-sheet .kbody{max-height:calc(62vh - 28px);overflow:auto;overscroll-behavior:contain;padding:0 14px 16px}

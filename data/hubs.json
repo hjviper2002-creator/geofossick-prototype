@@ -9,19 +9,19 @@
     "id": "shared",
     "name": "Shared base maps and terrain",
     "alloc_gb": 1.5,
-    "measured_bytes": 1282570
+    "measured_bytes": 1305053
    },
    {
     "id": "earth",
     "name": "Earth",
     "alloc_gb": 1.3,
-    "measured_bytes": 2311915
+    "measured_bytes": 2313249
    },
    {
     "id": "trail",
     "name": "Trail",
     "alloc_gb": 1.6,
-    "measured_bytes": 0
+    "measured_bytes": 29110168
    },
    {
     "id": "find",
@@ -185,31 +185,60 @@
    "id": "trail",
    "name": "Trail",
    "icon": "🥾",
-   "badge": "soon",
+   "badge": "live",
    "phase": 2,
-   "desc": "Get there: 4WD access, trail bike routes, remote bushwalking corridors.",
-   "data": "QLD roads plus OSM tracks, park and state-forest rules, tenure, terrain cost rasters, water and campsites.",
+   "desc": "Get there: 4WD access, trail bike routes, remote bushwalking corridors. Graded track layers live; routing comes later in Phase 2.",
+   "data": "QLD roads (4WD), QPWS trails, OSM tracks; slope from terrain tiles on the phone.",
    "subs": [
     {
      "id": "4wd",
      "name": "4WD access",
-     "badge": "soon",
-     "desc": "Vehicle-permitted road classes and difficulty ratings with Route here into Trips.",
-     "data": "QLD roads, OSM tracks, park/forest road rules"
+     "badge": "live",
+     "desc": "4WD tracks graded by section (slope + surface), names on zoom, access restrictions. Routing not built yet.",
+     "data": "QLD roads and tracks (4WD), OSM highway=track tags, terrain tiles",
+     "gaps": [
+      "Route-here into Trips and difficulty routing not built yet (Phase 2)",
+      "OSM track tags are patchy; untagged surfaces grade on slope only"
+     ],
+     "tools": [
+      {
+       "id": "trail-4wd",
+       "name": "Map: graded 4WD tracks"
+      }
+     ]
     },
     {
      "id": "bike",
      "name": "Trail bike routes",
-     "badge": "soon",
-     "desc": "The same network filtered by track type and where motorbikes are permitted.",
-     "data": "Network above, registration and park rules"
+     "badge": "live",
+     "desc": "QPWS trail bike trails and OSM motorcycle-permitted tracks graded by section. Registration and park rules shown, not assumed.",
+     "data": "QPWS trail bike trails, OSM motorcycle tags, terrain tiles",
+     "gaps": [
+      "Routing not built yet (Phase 2)"
+     ],
+     "tools": [
+      {
+       "id": "trail-bike",
+       "name": "Map: graded trail bike routes"
+      }
+     ]
     },
     {
      "id": "walk",
      "name": "Remote bushwalking corridors",
-     "badge": "soon",
-     "desc": "Off-track pathfinding on the Strict default, water and campsites, hand-off to Get Me Back.",
-     "data": "Terrain cost rasters, hydrology, springs, camping areas"
+     "badge": "live",
+     "desc": "QPWS walking tracks and great walks graded by section. Off-track pathfinder (Strict default) and Get Me Back stay as specified, not built here.",
+     "data": "QPWS walking tracks and great walks, terrain tiles",
+     "gaps": [
+      "Off-track pathfinding and Get Me Back not built yet (Phase 2)",
+      "National parks are information only"
+     ],
+     "tools": [
+      {
+       "id": "trail-walk",
+       "name": "Map: graded bushwalking tracks"
+      }
+     ]
     }
    ]
   },

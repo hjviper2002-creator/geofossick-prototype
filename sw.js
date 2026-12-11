@@ -1,12 +1,12 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261211q';
+const V = '20261211r';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1'; // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
 const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'data/hotspots.geojson?v=' + V, 'data/legend.json?v=' + V, 'disturbance-demo/example_events.geojson', 'disturbance-demo/example_ranked_polygons.geojson',
-  'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V, 'explain.js?v=' + V, 'route.js?v=' + V, 'data/access_points.json?v=' + V, 'hubs.js?v=' + V, 'data/hubs.json?v=' + V, 'data/ground_cells.json?v=' + V, 'data/historic_mines.geojson?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/region_lidar_coverage.geojson?v=' + V, 'data/explain.json?v=' + V + 'n', 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'manifest.webmanifest', 'icon.svg'];
+  'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V, 'explain.js?v=' + V, 'route.js?v=' + V, 'data/access_points.json?v=' + V, 'hubs.js?v=' + V, 'data/hubs.json?v=' + V, 'data/ground_cells.json?v=' + V, 'data/historic_mines.geojson?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/region_lidar_coverage.geojson?v=' + V, 'trails.js?v=' + V, 'data/trails/index.json?v=' + V, 'data/explain.json?v=' + V + 'n', 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('precache failed', u, err))))).then(() => self.skipWaiting()));
 });
@@ -50,7 +50,7 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.hostname === 's3.amazonaws.com' && u.pathname.startsWith('/elevation-tiles-prod/')) { e.respondWith(packFirst(req, () => swr(e, TILES, MAX_TILES))); return; }
-  if (u.origin === self.location.origin && u.pathname.includes('/data/packs/')) { e.respondWith(packFirst(req, () => cacheFirst(req, SHELL))); return; }
+  if (u.origin === self.location.origin && (u.pathname.includes('/data/packs/') || u.pathname.includes('/data/trails/'))) { e.respondWith(packFirst(req, () => cacheFirst(req, SHELL))); return; }
   if (u.origin === self.location.origin) {
     if (req.mode === 'navigate' || /\.(html|js)$/.test(u.pathname) || u.pathname.endsWith('/')) { e.respondWith(networkFirst(req, SHELL, 4000)); return; }
     if (/\/(vendor|data|disturbance-demo)\//.test(u.pathname) || /\.(css|webmanifest|svg|png)$/.test(u.pathname)) { e.respondWith(cacheFirst(req, SHELL)); return; }

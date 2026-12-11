@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261211q';
+var V='20261211r';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -53,12 +53,12 @@ function loadPacks(){return P?Promise.resolve(P):fetch('data/packs.json?v='+V).t
 function drawPacks(){var el=document.getElementById('pk-list');if(!el)return;var st=packState();
   el.innerHTML='<div class="hb-note">'+esc(P.note)+' DEM: '+esc(P.dem_source.name)+' ('+esc(P.dem_source.licence)+').</div>'+P.packs.map(function(p){var s=st[p.id],d=dl[p.id];
     return '<div class="pk-area" data-pack="'+p.id+'"><b>'+esc(p.name)+'</b> '+badge(s?'live':'soon').replace('Coming soon','Not downloaded').replace('>Live<','>Downloaded<')+
-     '<div class="hb-note">'+(p.in_square?'Inside the focus square':'Outside the focus square (extra area)')+' · '+p.dem.tiles.length+' terrain tiles (z'+p.dem.zooms[0]+'–'+p.dem.zooms[1]+') '+fmtB(p.dem.bytes)+' + vector '+fmtB(p.vector.bytes)+' ('+p.vector.mines+' mine points, '+p.vector.lidar+' LiDAR candidates, '+p.vector.minocc+' MinOcc, '+p.vector.cells+' cells)</div>'+
+     '<div class="hb-note">'+(p.in_square?'Inside the focus square':'Outside the focus square (extra area)')+' · '+p.dem.tiles.length+' terrain tiles (z'+p.dem.zooms[0]+'–'+p.dem.zooms[1]+') '+fmtB(p.dem.bytes)+' + vector '+fmtB(p.vector.bytes)+' ('+p.vector.mines+' mine points, '+p.vector.lidar+' LiDAR candidates, '+p.vector.minocc+' MinOcc, '+p.vector.cells+' cells)'+(p.trails?' + graded-track data '+fmtB(p.trails.bytes):'')+'</div>'+
      '<div class="hb-note"><b>Measured size: '+fmtB(p.bytes)+'</b>'+(s?' · downloaded '+fmtB(s.bytes)+' on '+new Date(s.t).toLocaleDateString():'')+'</div>'+
      (d?'<div class="pk-prog"><div style="width:'+(d.done/d.total*100).toFixed(1)+'%"></div></div><div class="hb-note">'+d.done+' / '+d.total+(d.err?' · '+d.err+' failed':'')+'</div>':'')+
      '<div class="ep-row"><button type="button" class="pk-dl" data-pk="'+p.id+'"'+(d?' disabled':'')+'>'+(s?'Re-download':'Download')+'</button>'+(s?'<button type="button" class="pk-del" data-pk="'+p.id+'">Delete</button>':'')+'</div><div class="pk-msg hb-warn" hidden></div></div>';}).join('');}
 function usage(){return (navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().then(function(e){return e.usage||0;}):measureCache()).catch(function(){return 0;});}
-function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);return u;}
+function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);if(p.trails)u.push(new URL(p.trails.url+'?v='+V,location.href).href);return u;}
 function downloadPack(id){var p=P.packs.find(function(x){return x.id===id;});var box=document.querySelector('[data-pack="'+id+'"] .pk-msg');
   var earthAlloc=M.budget.split.find(function(s){return s.id==='earth';}),earthNow=earthAlloc.measured_bytes+earthPackBytes()-((packState()[id]||{}).bytes||0);
   if(earthNow+p.bytes>earthAlloc.alloc_gb*1073741824){if(box){box.hidden=false;box.textContent='Refused: this pack would take Earth past its '+earthAlloc.alloc_gb+' GB allocation.';}return Promise.resolve(false);}
@@ -87,6 +87,7 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='findlog'){collapseMenu();findLog();}
   else if(t==='minesmap'){collapseMenu();minesMap();}
   else if(t==='minesafety'){collapseMenu();minesMap(true);minesSafety();}
+  else if(/^trail-/.test(t)){collapseMenu();closePanel();if(window.gfTrails){var ty=t.slice(6);if(map.getZoom()<11){var c=map.getCenter();map.jumpTo({center:c,zoom:11});}gfTrails.open([ty]);}}
   window.__hubTool=t;},60);}
 function goldRank(){var rows=Object.values(G.cells).filter(function(r){return r.gold;}).sort(function(a,b){return a.gold.rank-b.gold.rank;});
   openPanel('Ranked gold cells ('+rows.length+')','<div class="hb-note">Ranked from the shared ground cell record: creek position, gold occurrences within 2 km, AMP workings within 1 km (bundled for the whole focus square). Three factors for every cell, equal weights; model output, not a guarantee.</div><ol class="gr-list">'+rows.map(function(r){var g=r.gold;

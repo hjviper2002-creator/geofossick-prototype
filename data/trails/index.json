@@ -1,0 +1,252 @@
+{
+ "schema": "geofossick.trails/1",
+ "built": "2026-12-11",
+ "sources": [
+  {
+   "id": "qpws",
+   "name": "QPWS Terrestrial protected areas: walking track (5), great walk (6), trail bike trail (9)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/ParksTerrestrialProtectedAreas/MapServer",
+   "licence": "CC BY 4.0, State of Queensland",
+   "as_of": "2026-12-11",
+   "as_of_basis": "fetched (service has no edit date)"
+  },
+  {
+   "id": "qroads",
+   "name": "Queensland roads and tracks, sub_class 4WD (layer 10)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Transportation/RoadsAndTracks/MapServer/10",
+   "licence": "CC BY 4.0, State of Queensland",
+   "as_of": "2026-11-26",
+   "as_of_basis": "latest last_edited_date in the fetched features"
+  },
+  {
+   "id": "osm",
+   "name": "OpenStreetMap highway=track and motorcycle-permitted paths",
+   "url": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+   "licence": "ODbL, OpenStreetMap contributors",
+   "as_of": "2026-12-11",
+   "as_of_basis": "Overpass timestamp_osm_base"
+  }
+ ],
+ "stale_days": {
+  "qpws": 90,
+  "qroads": 180,
+  "osm": 60
+ },
+ "packs": [
+  {
+   "id": "r00",
+   "bbox": [
+    151.4424,
+    -26.1978,
+    152.4475,
+    -25.2934
+   ],
+   "url": "data/trails/r00.json",
+   "bytes": 1285017,
+   "counts": {
+    "walk": {
+     "tracks": 31,
+     "named": 18,
+     "km": 18.5
+    },
+    "4wd": {
+     "tracks": 2064,
+     "named": 1723,
+     "km": 1716.4
+    }
+   }
+  },
+  {
+   "id": "r01",
+   "bbox": [
+    152.4475,
+    -26.1978,
+    153.4525,
+    -25.2934
+   ],
+   "url": "data/trails/r01.json",
+   "bytes": 6991879,
+   "counts": {
+    "walk": {
+     "tracks": 982,
+     "named": 944,
+     "km": 568.2
+    },
+    "bike": {
+     "tracks": 230,
+     "named": 230,
+     "km": 300.2
+    },
+    "4wd": {
+     "tracks": 16414,
+     "named": 14868,
+     "km": 7561.0
+    }
+   }
+  },
+  {
+   "id": "r10",
+   "bbox": [
+    151.4424,
+    -27.1022,
+    152.4475,
+    -26.1978
+   ],
+   "url": "data/trails/r10.json",
+   "bytes": 3774607,
+   "counts": {
+    "walk": {
+     "tracks": 119,
+     "named": 98,
+     "km": 52.7
+    },
+    "4wd": {
+     "tracks": 7799,
+     "named": 6656,
+     "km": 4323.5
+    },
+    "bike": {
+     "tracks": 4,
+     "named": 3,
+     "km": 28.0
+    }
+   }
+  },
+  {
+   "id": "r11",
+   "bbox": [
+    152.4475,
+    -27.1022,
+    153.4525,
+    -26.1978
+   ],
+   "url": "data/trails/r11.json",
+   "bytes": 10107798,
+   "counts": {
+    "walk": {
+     "tracks": 1818,
+     "named": 1638,
+     "km": 580.6
+    },
+    "bike": {
+     "tracks": 142,
+     "named": 130,
+     "km": 203.7
+    },
+    "4wd": {
+     "tracks": 23781,
+     "named": 20874,
+     "km": 7977.9
+    }
+   }
+  },
+  {
+   "id": "r20",
+   "bbox": [
+    151.4424,
+    -28.0066,
+    152.4475,
+    -27.1022
+   ],
+   "url": "data/trails/r20.json",
+   "bytes": 1458450,
+   "counts": {
+    "walk": {
+     "tracks": 140,
+     "named": 112,
+     "km": 115.8
+    },
+    "4wd": {
+     "tracks": 2655,
+     "named": 1799,
+     "km": 1818.3
+    }
+   }
+  },
+  {
+   "id": "r21",
+   "bbox": [
+    152.4475,
+    -28.0066,
+    153.4525,
+    -27.1022
+   ],
+   "url": "data/trails/r21.json",
+   "bytes": 4535239,
+   "counts": {
+    "walk": {
+     "tracks": 893,
+     "named": 749,
+     "km": 477.9
+    },
+    "bike": {
+     "tracks": 67,
+     "named": 59,
+     "km": 74.2
+    },
+    "4wd": {
+     "tracks": 7145,
+     "named": 2561,
+     "km": 3689.5
+    }
+   }
+  },
+  {
+   "id": "stanthorpe",
+   "bbox": [
+    151.6,
+    -28.95,
+    152.25,
+    -28.35
+   ],
+   "url": "data/trails/stanthorpe.json",
+   "bytes": 952835,
+   "counts": {
+    "walk": {
+     "tracks": 67,
+     "named": 46,
+     "km": 61.1
+    },
+    "4wd": {
+     "tracks": 1144,
+     "named": 537,
+     "km": 1110.7
+    },
+    "bike": {
+     "tracks": 2,
+     "named": 2,
+     "km": 1.9
+    }
+   }
+  }
+ ],
+ "totals": {
+  "walk": {
+   "tracks": 4067,
+   "named": 3618,
+   "km": 1861.4,
+   "by_src": {
+    "QPWS walking track": 3525,
+    "QPWS great walk": 542
+   }
+  },
+  "bike": {
+   "tracks": 439,
+   "named": 418,
+   "km": 566.0,
+   "by_src": {
+    "QPWS trail bike trail": 408,
+    "OpenStreetMap": 31
+   }
+  },
+  "4wd": {
+   "tracks": 61073,
+   "named": 49131,
+   "km": 27920.7,
+   "by_src": {
+    "QLD roads and tracks (4WD)": 45728,
+    "OpenStreetMap": 15345
+   }
+  }
+ }
+}

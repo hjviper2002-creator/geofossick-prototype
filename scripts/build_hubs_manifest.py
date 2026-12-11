@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def sz(*fs): return sum(os.path.getsize(os.path.join(ROOT, f)) for f in fs if os.path.exists(os.path.join(ROOT, f)))
 shared = ['index.html', 'app.js', 'style.css', 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'sw.js', 'hubs.js', 'data/hubs.json', 'data/legend.json', 'route.js', 'data/access_points.json']
 earth = ['search.js', 'transport.js', 'list.js', 'explain.js', 'build_reasoning.js', 'disturbance.js', 'data/hotspots.geojson', 'data/minocc_local.geojson', 'data/commodity_codes.json', 'data/lithology_minerals.json',
-         'data/hotspot_list.json', 'data/hotspot_transport.json', 'data/explain.json', 'data/ground_cells.json', 'data/historic_mines.geojson']
+         'data/hotspot_list.json', 'data/hotspot_transport.json', 'data/explain.json', 'data/ground_cells.json', 'data/historic_mines.geojson', 'data/region.json', 'data/region_minocc.geojson', 'data/region_lidar_coverage.geojson', 'data/packs.json']
 GB = 1024 ** 3
 M = {
  'schema': 'geofossick.hubs/1', 'built': datetime.date.today().isoformat(),
@@ -16,7 +16,8 @@ M = {
              {'id': 'trail', 'name': 'Trail', 'alloc_gb': 1.6, 'measured_bytes': 0},
              {'id': 'find', 'name': 'Find', 'alloc_gb': 0.2, 'measured_bytes': 0},
              {'id': 'headroom', 'name': 'Headroom (incl. Sky replay frames later)', 'alloc_gb': 0.4, 'measured_bytes': 0}]},
- 'areas': [{'id': 'sc', 'name': 'Sunshine Coast'}, {'id': 'gympie', 'name': 'Gympie'}, {'id': 'mary', 'name': 'Mary Valley'}, {'id': 'stanthorpe', 'name': 'Stanthorpe', 'gap': 'No Stanthorpe cells yet'}],
+ 'areas': [{'id': p['id'], 'name': p['name']} for p in json.load(open(os.path.join(ROOT, 'data/packs.json')))['packs']],
+ 'region': {k: v for k, v in json.load(open(os.path.join(ROOT, 'data/region.json'))).items() if k in ('bounds', 'centre', 'half_km', 'stanthorpe')},
  'hubs': [
   {'id': 'earth', 'name': 'Earth', 'icon': '⛰', 'badge': 'live', 'phase': 1, 'desc': 'Read the ground: gem and mineral sites, alluvial gold, historic mines.',
    'data': 'GSQ geology, MinOcc, hotspot and unworked cells, hydrology, LiDAR windows, tenure and fossicking areas, Abandoned Mines.',
@@ -25,10 +26,10 @@ M = {
      'data': 'Ground cell record, MinOcc, GSQ geology, hydrology (bundled)', 'gaps': ['No Stanthorpe cells yet'],
      'tools': [{'id': 'map', 'name': 'Map: hotspots and unworked ground'}, {'id': 'list', 'name': 'Hotspot list'}, {'id': 'search', 'name': 'Mineral search'}, {'id': 'route', 'name': 'Route planner'}]},
     {'id': 'gold', 'name': 'Alluvial gold and detector targets', 'badge': 'live', 'desc': 'Gold cells ranked from the ground cell record, a detector search grid, and a find log with weight and material tags.',
-     'data': 'Ground cell record (creek position, gold occurrences, workings nearby)', 'gaps': ['Workings term only inside the Gympie window', 'No Stanthorpe cells yet'],
+     'data': 'Ground cell record (creek position, gold occurrences, workings nearby)', 'gaps': ['No Stanthorpe cells yet; no new cells added outside the original 100'],
      'tools': [{'id': 'goldrank', 'name': 'Ranked gold cells'}, {'id': 'grid', 'name': 'Detector search grid'}, {'id': 'findlog', 'name': 'Find log (weight and material)'}]},
     {'id': 'mines', 'name': 'Historic mines and workings', 'badge': 'live', 'desc': 'Openings and workings with collapse status, LiDAR shaft candidates, stay-back buffers.',
-     'data': 'Abandoned Mines openings and workings, LiDAR depressions (Gympie core window)', 'gaps': ['LiDAR shaft detection only in the Gympie window', 'Bundled AMP points cover the Gympie window only; elsewhere use the AMP layer in the menu', 'Stay-back distances are placeholders until a Department figure is found'],
+     'data': 'Abandoned Mines openings and shallow workings (focus square + Stanthorpe), LiDAR depressions (Gympie 1 m windows)', 'gaps': ['Mine points: whole focus square + Stanthorpe', 'LiDAR shaft candidates only in the Gympie 1 m windows; LiDAR exists on about 86% of the square\'s land but has not been processed elsewhere', 'Stay-back distances are placeholders until a Department figure is found'],
      'tools': [{'id': 'minesmap', 'name': 'Map: mines, workings and candidates'}, {'id': 'minesafety', 'name': 'Collapse status and stay-back guide'}]}]},
   {'id': 'trail', 'name': 'Trail', 'icon': '🥾', 'badge': 'soon', 'phase': 2, 'desc': 'Get there: 4WD access, trail bike routes, remote bushwalking corridors.',
    'data': 'QLD roads plus OSM tracks, park and state-forest rules, tenure, terrain cost rasters, water and campsites.',

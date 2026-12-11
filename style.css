@@ -250,3 +250,10 @@ body>#homeToggle.gf-fallback{position:fixed;top:366px;right:10px;z-index:5}
 .mn-pop{font-size:13px}
 @media (max-width:700px){#earth-panel{left:8px;right:62px;width:auto;max-height:calc(100% - 90px)}}
 
+
+/* ---- Region packs (v=20261211q) ---- */
+#gf-home .pk-prog{height:8px;border-radius:4px;background:#e9e5da;overflow:hidden;margin-top:6px}
+#gf-home .pk-prog div{height:100%;background:#1b6b2d}
+#gf-home .pk-area .ep-row{display:flex;gap:6px;margin-top:6px}
+#gf-home .pk-area button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid #1b6b2d;background:#fff;color:#1b6b2d;font:600 14px inherit;cursor:pointer}
+#gf-home .pk-area button:disabled{opacity:.5}

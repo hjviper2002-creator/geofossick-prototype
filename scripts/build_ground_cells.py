@@ -13,11 +13,18 @@ STAY_BACK_M = 15   # PLACEHOLDER until a Department figure is found
 LIDAR_WINDOW = [152.6538, -26.2050, 152.7367, -26.0953]  # Gympie core LiDAR window (bbox of analysed DEM)
 def J(p): return json.load(open(p))
 cells = J(os.path.join(ROOT, 'data/hotspots.geojson'))['features']
-minocc = J(os.path.join(ROOT, 'data/minocc_local.geojson'))['features']
+minocc = J(os.path.join(ROOT, 'data/region_minocc.geojson'))['features']  # focus square + Stanthorpe (build_region.py)
+_seen = {f['properties'].get('site_no') for f in minocc}
+minocc += [f for f in J(os.path.join(ROOT, 'data/minocc_local.geojson'))['features'] if f['properties'].get('site_no') not in _seen]
 ap = J(os.path.join(ROOT, 'data/access_points.json'))['cells']
 labels = J(os.path.join(ROOT, 'data/hotspot_list.json'))['cells']
 geo = J(PRIV + 'geology.geojson')['features']
-shafts = J(PRIV + 'shafts.geojson')['features']
+HM = J(os.path.join(ROOT, 'data/historic_mines.geojson'))['features']  # built by build_region.py
+from shapely.geometry import shape as _shape
+try:
+    COV = _shape(J(os.path.join(ROOT, 'data/region_lidar_coverage.geojson'))['geometry'])
+except Exception:
+    COV = None
 def km(a, b):
     r = math.pi / 180; dl = (b[1] - a[1]) * r; dn = (b[0] - a[0]) * r
     x = math.sin(dl / 2) ** 2 + math.cos(a[1] * r) * math.cos(b[1] * r) * math.sin(dn / 2) ** 2
@@ -29,8 +36,8 @@ def geology_at(pt):
             p = geo[i]['properties']; return {k: p.get(k) for k in ('ru_name', 'map_symbol', 'dom_rock', 'lith_summ', 'age')}
     return None
 mo = [(f['geometry']['coordinates'], f['properties']) for f in minocc if f.get('geometry')]
-am = [(f['geometry']['coordinates'], f['properties']) for f in shafts if f['properties'].get('kind') == 'amp']
-ld = [(f['geometry']['coordinates'], f['properties']) for f in shafts if f['properties'].get('kind') == 'lidar_dep']
+am = [(f['geometry']['coordinates'], f['properties']) for f in HM if f['properties'].get('k') == 'amp']
+ld = [(f['geometry']['coordinates'], f['properties']) for f in HM if f['properties'].get('k') == 'lidar']
 out = {}
 for f in cells:
     p = f['properties']; poly = shape(f['geometry']); c = poly.centroid; cc = (c.x, c.y)
@@ -52,7 +59,7 @@ for f in cells:
                    'gold_within_2km': sum(1 for t in gold if t[0] <= 2), 'nearest_gold_km': round(gold[0][0], 2) if gold else None},
         'workings': {'within_1km': len(w1), 'nearest_m': int(w1[0][0] * 1000) if w1 else None,
                      'open_exposed': sum(1 for t in w1 if t[1].get('collapse') == 'Open/Exposed')},
-        'lidar': {'in_window': inwin, 'candidates_1km': len(l1) if inwin else None},
+        'lidar': {'in_window': inwin, 'candidates_1km': len(l1) if inwin else None, 'coverage': bool(COV is not None and COV.contains(c))},
         'access': ap.get(p['id']), 'see_more': True,
     }
     if 'gold' in str(p.get('material', '')).lower():
@@ -61,29 +68,19 @@ for f in cells:
         if order: cp = {1: .4, 2: .8, 3: 1.0, 4: 1.0, 5: .8}.get(int(order), .6)
         if per and 'perennial' == str(per).lower(): cp = min(1, cp + .1)
         go = min(1, rec['minocc']['gold_within_2km'] / 5) if rec['minocc']['gold_within_2km'] else (0.3 if (rec['minocc']['nearest_gold_km'] or 99) <= 5 else 0)
-        wk = min(1, len(w1) / 10) if w1 else (None if not inwin else 0)
-        parts = [cp, go] + ([wk] if wk is not None else [])
+        wk = min(1, len(w1) / 10)  # three-factor everywhere: AMP points now bundled for the whole focus square
+        parts = [cp, go, wk]
         rec['gold'] = {'rank_score': round(sum(parts) / len(parts), 3), 'creek_position': round(cp, 2), 'gold_occurrences': round(go, 2),
-                       'workings_nearby': (round(wk, 2) if wk is not None else None),
-                       'note': 'workings term only where AMP points are bundled (Gympie window)' if wk is None else ''}
+                       'workings_nearby': round(wk, 2), 'note': ''}
     out[p['id']] = rec
 golds = sorted((r for r in out.values() if 'gold' in r), key=lambda r: -r['gold']['rank_score'])
 for i, r in enumerate(golds): r['gold']['rank'] = i + 1
 meta = {'schema': 'geofossick.ground-cell/1', 'built': datetime.date.today().isoformat(),
         'sources': ['GeoFossick hotspot/unworked model (data/hotspots.geojson)', 'GSQ detailed surface geology 1:100k (CC BY 4.0, State of Queensland)',
-                    'GSQ MinOcc (CC BY 4.0)', 'QLD hydrography stream order (via hotspot model)', 'Abandoned Mines Program openings/workings (CC BY 4.0, Gympie window extract)',
+                    'GSQ MinOcc (CC BY 4.0)', 'QLD hydrography stream order (via hotspot model)', 'Abandoned Mines Program openings (layer 45) and shallow workings (layer 75), focus square + Stanthorpe (CC BY 4.0)',
                     'GeoFossick LiDAR depression candidates (Gympie core window only)', 'OSM access points (data/access_points.json)'],
         'stay_back_m': STAY_BACK_M, 'stay_back_note': 'Placeholder distance until a Department figure is found',
-        'lidar_window': LIDAR_WINDOW, 'gaps': ['No Stanthorpe cells yet', 'LiDAR shaft detection only in the Gympie core window', 'Stay-back distances are placeholders']}
+        'lidar_window': LIDAR_WINDOW, 'gaps': ['No Stanthorpe cells yet (model not yet run there)', 'LiDAR shaft detection only in the Gympie 1 m windows', 'Stay-back distances are placeholders']}
 json.dump({'meta': meta, 'cells': out}, open(os.path.join(ROOT, 'data/ground_cells.json'), 'w'), separators=(',', ':'))
-feats = []
-for x, q in am:
-    feats.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(x[0], 6), round(x[1], 6)]},
-                  'properties': {'k': 'amp', 'id': q.get('id'), 'type': q.get('type') or 'Unknown', 'collapse': q.get('collapse') or 'Unknown', 'rem': q.get('rem_status'), 'lidar_match': bool(q.get('lidar_match'))}})
-for x, q in ld:
-    feats.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(x[0], 6), round(x[1], 6)]},
-                  'properties': {'k': 'lidar', 'score': q.get('score'), 'depth_m': q.get('depth_m'), 'area_m2': q.get('area_m2'), 'cls': q.get('cls')}})
-json.dump({'type': 'FeatureCollection', 'meta': {'source': 'AMP (State of Queensland, CC BY 4.0) + GeoFossick LiDAR depression analysis, Gympie core window', 'built': meta['built'], 'stay_back_m': STAY_BACK_M, 'stay_back_note': meta['stay_back_note']}, 'features': feats},
-          open(os.path.join(ROOT, 'data/historic_mines.geojson'), 'w'), separators=(',', ':'))
-print('cells', len(out), 'gold', len(golds), 'with geology', sum(1 for r in out.values() if r['geology']), 'in lidar window', sum(1 for r in out.values() if r['lidar']['in_window']), 'mines', len(feats))
+print('cells', len(out), 'gold', len(golds), 'with geology', sum(1 for r in out.values() if r['geology']), 'in lidar window', sum(1 for r in out.values() if r['lidar']['in_window']), 'mines', len(HM))
 print('top gold', [(r['id'], r['gold']['rank_score']) for r in golds[:5]])

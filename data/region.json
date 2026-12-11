@@ -1,0 +1,113 @@
+{
+ "schema": "geofossick.region/1",
+ "built": "2026-12-11",
+ "centre": [
+  152.95,
+  -26.65
+ ],
+ "half_km": 150.0,
+ "bounds": [
+  151.4424,
+  -28.0066,
+  154.4576,
+  -25.2934
+ ],
+ "stanthorpe": {
+  "bounds": [
+   151.6,
+   -28.95,
+   152.25,
+   -28.35
+  ],
+  "town": [
+   151.931,
+   -28.656
+  ],
+  "inside_square": false,
+  "km_south_of_square_edge": 71.8,
+  "km_from_centre": 244.6
+ },
+ "lidar": {
+  "square_km2": 90001,
+  "land_km2": 50967,
+  "covered_km2": 46916,
+  "covered_land_km2": 44016,
+  "frac_of_square": 0.521,
+  "frac_of_land": 0.864,
+  "layers": [
+   {
+    "id": 100,
+    "name": "LiDAR tile footprints",
+    "features": 124067
+   },
+   {
+    "id": 200,
+    "name": "LiDAR project extents",
+    "features": 124
+   }
+  ],
+  "land_note": "Land = QldDem ImageServer pixels with data at 200x200 over the square with elevation above 0 m (QldDem includes bathymetry, so sea is negative)",
+  "gap_blocks_50km": [
+   {
+    "centre": [
+     151.69,
+     -26.42
+    ],
+    "land_km2": 2500,
+    "lidar_frac": 0.39
+   },
+   {
+    "centre": [
+     151.69,
+     -25.97
+    ],
+    "land_km2": 2500,
+    "lidar_frac": 0.39
+   },
+   {
+    "centre": [
+     151.69,
+     -25.52
+    ],
+    "land_km2": 2500,
+    "lidar_frac": 0.49
+   }
+  ],
+  "candidates_processed_area": "Gympie 1 m windows only (about 9 x 12 km); no depression detection run elsewhere yet",
+  "candidates": 419
+ },
+ "counts": {
+  "amp_points": 1061,
+  "amp_in_square": 1051,
+  "amp_stanthorpe": 10,
+  "minocc": 2261,
+  "lidar_candidates": 419
+ },
+ "sources": [
+  {
+   "name": "Abandoned Mines Program: mine openings (layer 45), shallow workings (layer 75)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/AbandonedMines/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "GSQ Mineral occurrences (MinOcc, layer 12)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/MiningResources/MapServer/12",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "Elevation project extents (LiDAR capture footprints)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Elevation/ElevationProjectExtents/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "QldDem ImageServer (land mask only)",
+   "url": "https://spatial-img.information.qld.gov.au/arcgis/rest/services/Elevation/QldDem/ImageServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "LiDAR depression candidates (existing Gympie 1 m windows, Noosa-Gympie 2015 LiDAR)",
+   "url": "local analysis",
+   "licence": "derived from CC BY 4.0 data"
+  }
+ ]
+}

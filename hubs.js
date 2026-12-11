@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261211p';
+var V='20261211q';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -40,15 +40,37 @@ function renderSub(h,sid){var s=h.subs.find(function(x){return x.id===sid;});if(
   else body+='<div class="hb-placeholder">'+(s.badge==='deferred'?'Deferred: not implemented and not scheduled.':'Coming soon (Phase '+h.phase+'). Not built yet.')+'</div>';
   if(s.gaps)body+='<div class="hb-gapbox"><b>Known gaps</b><ul>'+s.gaps.map(function(g){return '<li>'+esc(g)+'</li>';}).join('')+'</ul></div>';
   home.innerHTML=shell(s.name,'hub/'+h.id,body);home.dataset.view='sub-'+h.id+'-'+sid;}
-function renderPacks(){var b=M.budget,tot=b.total_bytes,used=b.split.reduce(function(a,s){return a+s.measured_bytes;},0);
-  var body='<p class="hb-lead">One pack manager for all hubs. Downloads are refused before they would pass 5 GB.</p><div class="pk-meter"><div style="width:'+Math.max(.5,used/tot*100).toFixed(2)+'%"></div></div><div class="hb-data">Bundled now: '+fmtB(used)+' of 5 GB · <span id="pk-est">measuring cache…</span></div>'+
-   '<table class="pk-t"><tr><th>Allocation</th><th>Target</th><th>Measured</th></tr>'+b.split.map(function(s){return '<tr><td>'+esc(s.name)+'</td><td>'+s.alloc_gb+' GB</td><td>'+(s.measured_bytes?fmtB(s.measured_bytes):'—')+'</td></tr>';}).join('')+'</table><div class="hb-note">'+esc(b.note)+'</div>'+
-   '<h3>Area packs</h3>'+M.areas.map(function(a){return '<div class="pk-area"><b>'+esc(a.name)+'</b> '+badge('soon')+'<div class="hb-note">Core Earth data bundled. LiDAR, hillshade and terrain packs not built yet.'+(a.gap?' '+esc(a.gap)+'.':'')+'</div></div>';}).join('');
+var P=null,PK='gf-packs-v1',dl={};
+function packState(){return ls('gfPacks',{});}
+function earthPackBytes(){var s=packState(),t=0;for(var k in s)t+=s[k].bytes||0;return t;}
+function renderPacks(){var b=M.budget,tot=b.total_bytes;
+  var body='<p class="hb-lead">Download an area to use it with no signal. Packs are kept in this browser\'s Cache Storage until you delete them. No account.</p><div class="pk-meter"><div id="pk-bar" style="width:0.5%"></div></div><div class="hb-data"><span id="pk-est">measuring storage…</span></div>'+
+   '<table class="pk-t"><tr><th>Allocation</th><th>Target</th><th>Measured</th></tr>'+b.split.map(function(s){var m=s.measured_bytes+(s.id==='earth'?earthPackBytes():0);return '<tr><td>'+esc(s.name)+'</td><td>'+s.alloc_gb+' GB</td><td>'+(m?fmtB(m):'—')+'</td></tr>';}).join('')+'</table><div class="hb-note">Earth measured = bundled Earth data + downloaded area packs. '+esc(b.note)+'</div><h3>Area packs</h3><div id="pk-list">Loading…</div>';
   home.innerHTML=shell('Offline packs','home',body);home.dataset.view='packs';
-  measureCache().then(function(n){var e=document.getElementById('pk-est');if(e)e.textContent='in this browser\'s cache: '+fmtB(n);});}
+  usage().then(function(u){var e=document.getElementById('pk-est');if(e)e.textContent='Storage used by this site: '+fmtB(u)+' of 5 GB budget';var br=document.getElementById('pk-bar');if(br)br.style.width=Math.max(.5,u/tot*100).toFixed(2)+'%';});
+  loadPacks().then(drawPacks);}
+function loadPacks(){return P?Promise.resolve(P):fetch('data/packs.json?v='+V).then(function(r){return r.json();}).then(function(j){P=j;return j;});}
+function drawPacks(){var el=document.getElementById('pk-list');if(!el)return;var st=packState();
+  el.innerHTML='<div class="hb-note">'+esc(P.note)+' DEM: '+esc(P.dem_source.name)+' ('+esc(P.dem_source.licence)+').</div>'+P.packs.map(function(p){var s=st[p.id],d=dl[p.id];
+    return '<div class="pk-area" data-pack="'+p.id+'"><b>'+esc(p.name)+'</b> '+badge(s?'live':'soon').replace('Coming soon','Not downloaded').replace('>Live<','>Downloaded<')+
+     '<div class="hb-note">'+(p.in_square?'Inside the focus square':'Outside the focus square (extra area)')+' · '+p.dem.tiles.length+' terrain tiles (z'+p.dem.zooms[0]+'–'+p.dem.zooms[1]+') '+fmtB(p.dem.bytes)+' + vector '+fmtB(p.vector.bytes)+' ('+p.vector.mines+' mine points, '+p.vector.lidar+' LiDAR candidates, '+p.vector.minocc+' MinOcc, '+p.vector.cells+' cells)</div>'+
+     '<div class="hb-note"><b>Measured size: '+fmtB(p.bytes)+'</b>'+(s?' · downloaded '+fmtB(s.bytes)+' on '+new Date(s.t).toLocaleDateString():'')+'</div>'+
+     (d?'<div class="pk-prog"><div style="width:'+(d.done/d.total*100).toFixed(1)+'%"></div></div><div class="hb-note">'+d.done+' / '+d.total+(d.err?' · '+d.err+' failed':'')+'</div>':'')+
+     '<div class="ep-row"><button type="button" class="pk-dl" data-pk="'+p.id+'"'+(d?' disabled':'')+'>'+(s?'Re-download':'Download')+'</button>'+(s?'<button type="button" class="pk-del" data-pk="'+p.id+'">Delete</button>':'')+'</div><div class="pk-msg hb-warn" hidden></div></div>';}).join('');}
+function usage(){return (navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().then(function(e){return e.usage||0;}):measureCache()).catch(function(){return 0;});}
+function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);return u;}
+function downloadPack(id){var p=P.packs.find(function(x){return x.id===id;});var box=document.querySelector('[data-pack="'+id+'"] .pk-msg');
+  var earthAlloc=M.budget.split.find(function(s){return s.id==='earth';}),earthNow=earthAlloc.measured_bytes+earthPackBytes()-((packState()[id]||{}).bytes||0);
+  if(earthNow+p.bytes>earthAlloc.alloc_gb*1073741824){if(box){box.hidden=false;box.textContent='Refused: this pack would take Earth past its '+earthAlloc.alloc_gb+' GB allocation.';}return Promise.resolve(false);}
+  return canDownload(p.bytes).then(function(c){if(!c.ok){if(box){box.hidden=false;box.textContent=c.reason;}return false;}
+    var urls=packUrls(p),d=dl[id]={done:0,total:urls.length,err:0},bytes=0,i=0;drawPacks();
+    return caches.open(PK).then(function(cache){function next(){if(i>=urls.length)return Promise.resolve();var u=urls[i++];
+        return fetch(u,{mode:'cors',cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.blob().then(function(bl){bytes+=bl.size;return cache.put(u,new Response(bl,{headers:{'Content-Type':r.headers.get('Content-Type')||'application/octet-stream'}}));});}).catch(function(){d.err++;}).then(function(){d.done++;if(d.done%10===0||d.done===d.total)drawPacks();return next();});}
+      var w=[];for(var k=0;k<8;k++)w.push(next());return Promise.all(w);}).then(function(){var s=packState();s[id]={bytes:bytes,t:Date.now(),tiles:p.dem.tiles.length,errors:d.err};lsSet('gfPacks',s);delete dl[id];if(home.dataset.view==='packs')renderPacks();window.__packDone=id;return true;});});}
+function deletePack(id){var p=P.packs.find(function(x){return x.id===id;});return caches.open(PK).then(function(c){return Promise.all(packUrls(p).map(function(u){return c.delete(u);}));}).then(function(){var s=packState();delete s[id];lsSet('gfPacks',s);renderPacks();});}
 function measureCache(){if(!window.caches)return Promise.resolve(0);return caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.open(k).then(function(c){return c.keys().then(function(rs){return Promise.all(rs.map(function(r){return c.match(r).then(function(x){return x?x.clone().blob().then(function(bl){return bl.size;}):0;});}));});});}));}).then(function(a){return [].concat.apply([],a).reduce(function(x,y){return x+y;},0);}).catch(function(){return 0;});}
-/* refusal rule: used + requested must stay within 5 GB */
-function canDownload(bytes){return measureCache().then(function(used){var ok=used+bytes<=M.budget.total_bytes;return {ok:ok,used:used,after:used+bytes,limit:M.budget.total_bytes,reason:ok?'':'Refused: this download would take the offline cache past 5 GB.'};});}
+/* refusal rule: storage used + requested must stay within 5 GB */
+function canDownload(bytes){return usage().then(function(used){var ok=used+bytes<=M.budget.total_bytes;return {ok:ok,used:used,after:used+bytes,limit:M.budget.total_bytes,reason:ok?'':'Refused: this download would take the offline cache past 5 GB.'};});}
 /* ---------- Earth tools ---------- */
 function ensureLayer(id){var o=(typeof ovById==='function')?ovById(id):null;if(!o||o.visible)return;var dot=document.getElementById('dot-'+id),cb=dot&&dot.parentNode.querySelector('input[type=checkbox]');if(cb){if(!cb.checked)cb.click();}else if(typeof toggle==='function')toggle(o,true);}
 function closePanel(){if(epanel){epanel.hidden=true;document.body.classList.remove('earth-open');}}
@@ -67,7 +89,7 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='minesafety'){collapseMenu();minesMap(true);minesSafety();}
   window.__hubTool=t;},60);}
 function goldRank(){var rows=Object.values(G.cells).filter(function(r){return r.gold;}).sort(function(a,b){return a.gold.rank-b.gold.rank;});
-  openPanel('Ranked gold cells ('+rows.length+')','<div class="hb-note">Ranked from the shared ground cell record: creek position, gold occurrences within 2 km, AMP workings within 1 km (Gympie window only). Equal weights; model output, not a guarantee.</div><ol class="gr-list">'+rows.map(function(r){var g=r.gold;
+  openPanel('Ranked gold cells ('+rows.length+')','<div class="hb-note">Ranked from the shared ground cell record: creek position, gold occurrences within 2 km, AMP workings within 1 km (bundled for the whole focus square). Three factors for every cell, equal weights; model output, not a guarantee.</div><ol class="gr-list">'+rows.map(function(r){var g=r.gold;
    return '<li data-id="'+r.id+'"><button type="button" class="gr-go" data-id="'+r.id+'"><b>#'+g.rank+' '+esc(r.name||r.id)+'</b> <span class="gr-s">'+g.rank_score.toFixed(2)+'</span><br><small>'+esc(r.kind==='unworked'?'Unworked':'Hotspot')+' · creek '+g.creek_position+' · gold occ '+r.minocc.gold_within_2km+' within 2 km · workings '+(g.workings_nearby==null?'n/a':r.workings.within_1km)+' · '+esc((r.geology||{}).dom_rock||'')+'</small></button><button type="button" class="gr-rt" data-id="'+r.id+'">Route here</button></li>';}).join('')+'</ol>');}
 var GRID=null;
 function gridTool(){var c=map.getCenter(),grids=ls('gfDetGrids',[]);
@@ -90,7 +112,7 @@ var flPos=null;
 function nearestCell(lat,lon){var best=null,bd=1e9;Object.values(G.cells).forEach(function(r){var d=Math.hypot((r.c[0]-lon)*Math.cos(lat*Math.PI/180),r.c[1]-lat);if(d<bd){bd=d;best=r;}});return bd*111<0.3?best:null;}
 function minesMap(quiet){var d=window.__minesData;var add=function(gj){window.__minesData=gj;var st=G.meta.stay_back_m;
    if(!map.getSource('gf-mines')){var buf={type:'FeatureCollection',features:gj.features.map(function(f){var c=f.geometry.coordinates,la=c[1],r=st,pts=[];for(var i=0;i<=24;i++){var a=i/24*2*Math.PI;pts.push([c[0]+r*Math.cos(a)/(111320*Math.cos(la*Math.PI/180)),la+r*Math.sin(a)/110540]);}return {type:'Feature',properties:f.properties,geometry:{type:'Polygon',coordinates:[pts]}};})};
-     map.addSource('gf-mines-buf',{type:'geojson',data:buf});map.addSource('gf-mines',{type:'geojson',data:gj});
+     map.addSource('gf-mines-buf',{type:'geojson',data:buf});map.addSource('gf-lidcov',{type:'geojson',data:'data/region_lidar_coverage.geojson?v='+V});map.addLayer({id:'gf-lidcov',type:'line',source:'gf-lidcov',paint:{'line-color':'#9c36b5','line-width':1,'line-opacity':.6}});map.addSource('gf-mines',{type:'geojson',data:gj});
      map.addLayer({id:'gf-mines-buf',type:'fill',source:'gf-mines-buf',minzoom:14,paint:{'fill-color':'#e03131','fill-opacity':.12}});
      map.addLayer({id:'gf-mines-buf-l',type:'line',source:'gf-mines-buf',minzoom:14,paint:{'line-color':'#e03131','line-width':1,'line-dasharray':[2,2]}});
      map.addLayer({id:'gf-mines',type:'circle',source:'gf-mines',paint:{'circle-radius':['interpolate',['linear'],['zoom'],10,2.5,16,7],
@@ -100,16 +122,16 @@ function minesMap(quiet){var d=window.__minesData;var add=function(gj){window.__
        var h=p.k==='lidar'?'<b>LiDAR shaft candidate</b><div class="hb-warn">Candidate, not confirmed</div>Depression '+p.depth_m+' m deep, '+p.area_m2+' m², score '+p.score+'<br>'+esc(p.cls):
          '<b>'+esc(p.type)+'</b> (AMP '+esc(p.id)+')<br>Collapse status: <b>'+esc(p.collapse)+'</b><br>Remediation: '+esc(p.rem||'unknown')+(p.lidar_match?'<br>Matches a LiDAR depression':'');
        popup=new maplibregl.Popup({maxWidth:'260px'}).setLngLat(e.lngLat).setHTML('<div class="mn-pop">'+h+'<div class="hb-note">Stay back '+st+' m (placeholder until a Department figure is found). Old workings can collapse without warning.</div></div>').addTo(map);});}
-   else{['gf-mines','gf-mines-buf','gf-mines-buf-l'].forEach(function(l){map.setLayoutProperty(l,'visibility','visible');});}
-   if(!quiet)map.fitBounds([[G.meta.lidar_window[0],G.meta.lidar_window[1]],[G.meta.lidar_window[2],G.meta.lidar_window[3]]],{padding:20,duration:0});
+   else{['gf-mines','gf-mines-buf','gf-mines-buf-l','gf-lidcov'].forEach(function(l){map.setLayoutProperty(l,'visibility','visible');});}
+   if(!quiet){var B=(gj.meta&&gj.meta.bounds)||[152.65,-26.2,152.74,-26.1];map.fitBounds([[B[0],B[1]],[B[2],B[3]]],{padding:10,duration:0});}
    if(!quiet)openPanel('Historic mines and workings',legendHtml(gj));};
   if(d)add(d);else fetch('data/historic_mines.geojson?v='+V).then(function(r){return r.json();}).then(add);}
 function legendHtml(gj){var c={open:0,col:0,unk:0,lid:0};gj.features.forEach(function(f){var p=f.properties;if(p.k==='lidar')c.lid++;else if(p.collapse==='Open/Exposed')c.open++;else if(p.collapse==='Collapsed/Infilled')c.col++;else c.unk++;});
   return '<div class="mn-leg"><div><i class="mk" style="background:#e03131"></i>Open/exposed: '+c.open+'</div><div><i class="mk" style="background:#f08c00"></i>Collapsed/infilled: '+c.col+'</div><div><i class="mk" style="background:#868e96"></i>Status unknown: '+c.unk+'</div><div><i class="mk" style="border:2px solid #9c36b5"></i>LiDAR candidates (not confirmed): '+c.lid+'</div><div><i class="mk" style="background:#e0313133;border:1px dashed #e03131"></i>Stay-back '+G.meta.stay_back_m+' m (placeholder, zoom 14+)</div></div>'+
-   '<div class="hb-note">Bundled points cover the Gympie core window only. Elsewhere, switch on “Abandoned mine openings & workings (AMP)” in the layer menu. Source: '+esc(gj.meta&&gj.meta.source)+'.</div>';}
+   '<div class="hb-note">Mine points cover the whole focus square plus Stanthorpe. LiDAR candidates exist only where depression detection has been run (Gympie 1 m windows); the purple outline is where LiDAR exists ('+(window.gfRegion?Math.round(gfRegion.lidar.frac_of_land*100)+'% of the square\'s land':'')+'). No candidates are shown where LiDAR has not been processed. Source: '+esc(gj.meta&&gj.meta.source)+'.</div>';}
 function minesSafety(){var gj=window.__minesData;openPanel('Collapse status and stay-back guide','<ul class="mn-guide"><li><b>Open/exposed</b>: an unprotected opening. Never approach the collar.</li><li><b>Collapsed/infilled</b>: may still subside; ground near it can be hollow.</li><li><b>Unknown</b>: treat as open.</li><li><b>LiDAR candidate</b>: a depression in the terrain model that may be a shaft. Candidate, not confirmed.</li></ul><div class="hb-warn">Stay-back distance '+G.meta.stay_back_m+' m is a placeholder until a Department figure is found.</div>'+(gj?legendHtml(gj):''));}
 /* ---------- events ---------- */
-function onHome(e){var b=e.target.closest('[data-go],[data-act],[data-tool]');if(!b||b.getAttribute('aria-disabled'))return;
+function onHome(e){var pk=e.target.closest('.pk-dl,.pk-del');if(pk){if(pk.classList.contains('pk-dl'))downloadPack(pk.dataset.pk);else deletePack(pk.dataset.pk);return;}var b=e.target.closest('[data-go],[data-act],[data-tool]');if(!b||b.getAttribute('aria-disabled'))return;
   if(b.dataset.go!=null)go(b.dataset.go);else if(b.dataset.act==='map')toMap();else if(b.dataset.tool)runTool(b.dataset.tool);}
 function onPanel(e){var b=e.target.closest('button');if(!b)return;
   if(b.classList.contains('ep-x')){closePanel();return;}
@@ -131,7 +153,7 @@ function init(){home=document.createElement('div');home.id='gf-home';home.setAtt
   btn.onclick=function(){go('home');};var tries=0;(function place(){var w=document.querySelector('.gf-dot-ctrl'),rt=document.getElementById('routeToggle');if(w&&rt&&rt.parentNode===w){w.appendChild(btn);}else if(tries++<80)setTimeout(place,100);else{btn.classList.add('gf-fallback');document.body.appendChild(btn);}})();
   window.addEventListener('hashchange',route);
   if(!/^#map/.test(location.hash||''))show();
-  Promise.all([fetch('data/hubs.json?v='+V).then(function(r){return r.json();}),fetch('data/ground_cells.json?v='+V).then(function(r){return r.json();})]).then(function(a){M=a[0];G=a[1];window.gfGround=G;route();window.__hubsReady=true;}).catch(function(e){console.warn('hubs data',e);});}
-window.gfHubs={go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool};
+  Promise.all([fetch('data/hubs.json?v='+V).then(function(r){return r.json();}),fetch('data/ground_cells.json?v='+V).then(function(r){return r.json();}),fetch('data/region.json?v='+V).then(function(r){return r.json();}).catch(function(){return null;})]).then(function(a){M=a[0];G=a[1];window.gfGround=G;window.gfRegion=a[2];route();window.__hubsReady=true;}).catch(function(e){console.warn('hubs data',e);});}
+window.gfHubs={go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

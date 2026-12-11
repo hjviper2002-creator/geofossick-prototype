@@ -65,7 +65,7 @@ function endTap(){tapMode=null;document.body.classList.remove('route-tapping');v
 function cellCentroid(id){var c=null;try{var fs=map.querySourceFeatures?null:null;}catch(e){}return c;}
 function addCellStop(p){var d=day();if(d.stops.some(function(s){return s.cellId===p.id;})){return false;}
   var c=window.gfRouteCentroids&&window.gfRouteCentroids[p.id];var a=AP&&AP[p.id];
-  var s={id:uid(),cellId:p.id,kind:p.kind,name:(p.kind==='unworked'?'Unworked: ':'')+(p.label||p.name||p.target||p.id),lat:c?c[1]:null,lon:c?c[0]:null};
+  var s={id:uid(),cellId:p.id,kind:p.kind,name:(p.kind==='unworked'?'Unworked: ':'')+(p.material?String(p.material).charAt(0).toUpperCase()+String(p.material).slice(1):'Site')+(p.stream?' · '+p.stream:'')+' ('+p.id+')',lat:c?c[1]:null,lon:c?c[0]:null};
   if(a&&!a.fallback)s.access={lat:a.lat,lon:a.lon,name:a.name,highway:a.highway,dist_m:a.dist_m};
   if(s.lat==null&&a){s.lat=a.lat;s.lon=a.lon;}
   d.stops.push(s);save();return true;}

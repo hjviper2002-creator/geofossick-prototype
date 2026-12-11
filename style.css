@@ -319,7 +319,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 .gf-stale{color:#b35c00;font-weight:600}
 
 
-/* Sky panel (v=20261211zb) */
+/* Sky panel (v=20261212a) */
 #sky-panel{position:absolute;left:8px;right:auto;bottom:8px;width:340px;max-height:60%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:7;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #sky-panel[hidden]{display:none}
 #sky-panel .sk-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -338,7 +338,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #sky-panel .gf-stale{color:#b35c00}
 @media (max-width:700px){#sky-panel{left:0;right:0;bottom:0;width:auto;max-height:46%;border-radius:12px 12px 0 0}}
 
-/* Safety panel (v=20261211zb) */
+/* Safety panel (v=20261212a) */
 #safety-panel{position:absolute;left:8px;bottom:8px;width:360px;max-height:70%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:8;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #safety-panel[hidden]{display:none}
 #safety-panel .sf-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}

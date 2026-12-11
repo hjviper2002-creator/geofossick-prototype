@@ -2,7 +2,7 @@
    Offline-first: reads data/hotspot_transport.json (precomputed by scripts/build_transport.py; INFERRED, heuristic, no flow rates/depths).
    Loads after app.js; uses its globals (map, hesc, HOT_BY_ID, CONF_COL, closeHot). */
 (function () {
-  const V = '20261211zb';
+  const V = '20261212a';
   let T = null, active = null, markers = [], pill = null;
   const LABCLS = { matrix: 'tm-matrix', shed: 'tm-shed', alluvial: 'tm-alluv' };
   const CONF_RING = { HIGH: '#ff4d4d', MEDIUM: '#ffb000' };

@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261211k';
+  const V = '20261211l';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -195,6 +195,7 @@
       [KS.fill('#ff4d4d', '#ff4d4d40', .06), only ? 'Non-matching cells hidden' : 'Faded: cells that do not match']], 'Clear the search with × in the layer menu.');
   };
   window.gfSearchOnToggle = () => { if (S) { renderStatusBox(); renderHotLine(); } };
+  window.gfAreaOf = areaOf; window.gfAreas = AREAS;
   window.gfSearch = { select, clear, get state() { return S ? { id: S.id, label: S.label, occ: S.occ.length, hot: S.hot, unw: S.unw, mats: [...S.mats] } : null; }, entries: () => ENTRIES.map(e => ({ id: e.id, label: e.label, occ: e.occ.length, hot: e.hot, unw: e.unw })) };
 
   async function start() {

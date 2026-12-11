@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261211x). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261211y). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){

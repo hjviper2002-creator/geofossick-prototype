@@ -1,9 +1,9 @@
-/* GeoFossick hotspot LIST side panel (v=20261211x).
+/* GeoFossick hotspot LIST side panel (v=20261211y).
    Lists all ranked hotspot + unworked cells grouped by area (areaOf reused from search.js via window.gfAreaOf).
    Labels come from data/hotspot_list.json (built by scripts/build_list_labels.py from names in the data). Offline: bundled data only.
    Uses app.js globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hesc) and search.js globals (gfSearch, gfAreaOf, gfAreas). */
 (function () {
-  const V = '20261211x';
+  const V = '20261211y';
   const esc = s => (typeof hesc === 'function' ? hesc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };

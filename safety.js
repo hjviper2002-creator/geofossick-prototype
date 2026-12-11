@@ -1,9 +1,9 @@
-/* GeoFossick safety and planning stack (batch two, v=20261212b). Lazy-loaded from the Trail hub "Safety and planning" card.
+/* GeoFossick safety and planning stack (batch two, v=20261212c). Lazy-loaded from the Trail hub "Safety and planning" card.
    On-device only: hiker and vehicle profiles, permits (localStorage), medical alerts (AES-GCM in IndexedDB, never sent, never cached by the service worker).
    No polling: data loads only when a button is tapped. Routing starts from the current GPS fix. Pathfinder default: Strict. National parks: info only. */
 (function(){
 'use strict';
-var V='20261212b',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261212c',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{x}/{y}.png';
 var OVERPASS='https://maps.mail.ru/osm/tools/overpass/api/interpreter';
 var CAN=null,CANP=null;

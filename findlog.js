@@ -1,4 +1,4 @@
-/* GeoFossick find log and worked ground (v=20261212b). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
+/* GeoFossick find log and worked ground (v=20261212c). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
    Private: entries live only in IndexedDB 'fossick-personal' (personal.js). This module has no network code and adds nothing to the service worker cache.
    Loaded lazily when opened. One GPS fix per tap (getCurrentPosition), never a watch; tap-to-pin is the fallback. No polling.
    The worked-ground score is shown on its own layer and readout only; it is NOT linked into hotspot ranking or the composite surfaces yet. */

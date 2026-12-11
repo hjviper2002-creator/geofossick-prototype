@@ -1,4 +1,4 @@
-/* GeoFossick long-press route builder (v=20261212b). Loaded lazily when opened.
+/* GeoFossick long-press route builder (v=20261212c). Loaded lazily when opened.
    While the builder is on, press and hold the map for 1 s to drop the next waypoint (1 = start). A tap, a pan or a pinch cancels the hold.
    Legs are straight lines until the real pathfinder exists. Pathfinder default Strict: legs entering a QPWS protected area or State forest are flagged; national parks are info only.
    Routes are stored on this phone (IndexedDB fossick-personal, store 'routes'). GPS is watched ONLY between Start route and End (cleared on End). No polling. */

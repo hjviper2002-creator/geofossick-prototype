@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261211u): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261211v): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261211u', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261211v', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -63,8 +63,19 @@ function mergeForLabels(fs){var g={},out=[],key=function(c){return c[0].toFixed(
       var i=cand[0],q=parts[i];use[i]=false;var qf=key(q[0])===e;
       if(atEnd)cur=cur.concat((qf?q:q.slice().reverse()).slice(1));else cur=(qf?q.slice().reverse():q).slice(0,-1).concat(cur);}}
     for(var i=0;i<parts.length;i++){if(!use[i])continue;use[i]=false;var cur=grow(grow(parts[i],true),false);
-      out.push({type:'Feature',properties:{name:nm,t:t},geometry:{type:'LineString',coordinates:cur}});}});
+      var L=lineLen(cur),sm=smooth(simplify(cur,8));out.push({type:'Feature',properties:{name:nm,t:t,len:Math.round(L)},geometry:{type:'LineString',coordinates:sm}});
+      /* short isolated named pieces: too short for a line label, so a point label at the midpoint (zoom 14+) */
+      if(L<SHORT_M)out.push({type:'Feature',properties:{name:nm,t:t,len:Math.round(L),pt:1},geometry:{type:'Point',coordinates:along(cur,L/2)}});}});
   return out;}
+/* Label geometry only (grading untouched): Douglas-Peucker simplify (~12 m) then 2 Chaikin passes, so glyphs follow a smooth curve instead of drifting off tight bends. */
+var SHORT_M=1200;
+function lineLen(c){var L=0;for(var i=1;i<c.length;i++)L+=dist(c[i-1],c[i]);return L;}
+function along(c,d){for(var i=1;i<c.length;i++){var s=dist(c[i-1],c[i]);if(d<=s&&s>0){var f=d/s;return [c[i-1][0]+(c[i][0]-c[i-1][0])*f,c[i-1][1]+(c[i][1]-c[i-1][1])*f];}d-=s;}return c[c.length-1];}
+function segDist(p,a,b){var kx=111320*Math.cos(a[1]*Math.PI/180),ky=110574,px=(p[0]-a[0])*kx,py=(p[1]-a[1])*ky,bx=(b[0]-a[0])*kx,by=(b[1]-a[1])*ky,l=bx*bx+by*by,t=l?Math.max(0,Math.min(1,(px*bx+py*by)/l)):0;return Math.hypot(px-t*bx,py-t*by);}
+function simplify(c,tol){if(c.length<3)return c;var keep=new Uint8Array(c.length),st=[[0,c.length-1]];keep[0]=keep[c.length-1]=1;
+  while(st.length){var r=st.pop(),a=r[0],b=r[1],mx=0,ix=-1;for(var i=a+1;i<b;i++){var d=segDist(c[i],c[a],c[b]);if(d>mx){mx=d;ix=i;}}if(mx>tol){keep[ix]=1;st.push([a,ix],[ix,b]);}}
+  return c.filter(function(_,i){return keep[i];});}
+function smooth(c){for(var n=0;n<2&&c.length>2;n++){var o=[c[0]];for(var i=0;i<c.length-1;i++){var a=c[i],b=c[i+1];o.push([a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]);}o.push(c[c.length-1]);c=o;}return c;}
 var lblSig='';
 function setRaw(){var s=map.getSource('gf-trails-raw'),a=activeRaw();if(s)s.setData({type:'FeatureCollection',features:a});
   var l=map.getSource('gf-trails-lbl'),sig=raw.length+'|'+Object.keys(active).filter(function(k){return active[k];}).join(',');
@@ -84,8 +95,9 @@ function ensureLayers(){if(map.getSource('gf-trails-raw'))return;
   map.addLayer({id:'gf-trails-base',type:'line',source:'gf-trails-raw',paint:{'line-color':'#868e96','line-width':['interpolate',['linear'],['zoom'],9,1,15,3],'line-opacity':.7}});
   map.addLayer({id:'gf-trails-graded',type:'line',source:'gf-trails-graded',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','g'],0,COLORS[0],1,COLORS[1],2,COLORS[2],3,COLORS[3],'#adb5bd'],'line-width':['interpolate',['linear'],['zoom'],10,2,15,5]}});
   map.addLayer({id:'gf-trails-restricted',type:'line',source:'gf-trails-graded',filter:['==',['get','r'],1],paint:{'line-color':'#111','line-width':1.5,'line-dasharray':[2,2]}});
-  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-lbl',minzoom:13,filter:['has','name'],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':250,'text-max-angle':180},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
-  map.on('click','gf-trails-graded',function(e){var p=e.features[0].properties;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML('<div class="tr-pop"><b>'+esc(p.name||'Unnamed track')+'</b><br>'+esc(TYPES[p.t].name)+' · section grade <b style="color:'+(COLORS[p.g]||'#666')+'">'+esc(p.gl)+'</b><br>Steepest pitch ≈ '+(p.slope==null?'n/a':p.slope+'%')+' (terrain, computed on this phone)'+(p.r==1?'<div class="hb-warn">Access restricted: no public '+(p.t==='walk'?'foot':'vehicle')+' access recorded</div>':'')+(p.park==1?'<div class="hb-note">Inside a protected area: information only. Check QPWS park alerts, permits and closures before going.</div>':'')+'<div class="hb-note">Source: '+esc(p.src)+'</div></div>').addTo(map);});
+  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-lbl',minzoom:13,filter:['all',['has','name'],['==',['geometry-type'],'LineString']],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':250,'text-max-angle':85,'text-padding':2,'text-keep-upright':true},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
+  map.addLayer({id:'gf-trails-label-pt',type:'symbol',source:'gf-trails-lbl',minzoom:14,filter:['all',['has','name'],['==',['geometry-type'],'Point']],layout:{'text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':11,'text-anchor':'center','text-max-width':8,'text-padding':4},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
+  map.on('click','gf-trails-graded',function(e){var p=e.features[0].properties;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML('<div class="tr-pop"><b>'+esc(p.name||'Unnamed track')+'</b><br>'+esc(TYPES[p.t].name)+' · section grade <b style="color:'+(COLORS[p.g]||'#666')+'">'+esc(p.gl)+'</b><br>Steepest pitch ≈ '+(p.slope==null?'n/a':p.slope+'%')+' (terrain, computed on this phone)'+(p.r==1?'<div class="hb-warn">Access restricted: no public '+(p.t==='walk'?'foot':'vehicle')+' access recorded</div>':'')+(p.park==1?'<div class="hb-note">Inside a protected area: information only. Check QPWS park alerts, permits and closures before going.</div>':'')+'<div class="hb-note">Data: '+esc(p.src)+'</div>'+(window.gfSrc?gfSrc([/^QPWS/.test(p.src)?'qpws_tr':/^QLD|Queensland/.test(p.src)?'qroads':'osm_tr','dem']):'')+'</div>').addTo(map);});
   map.on('moveend',function(){if(!anyActive())return;loadPacksInView().then(function(){setRaw();schedule();});});}
 function anyActive(){for(var k in active)if(active[k])return true;return false;}
 /* ---------- legend + data-as-of / staleness ---------- */
@@ -98,7 +110,8 @@ function updatePanel(){if(!panel||panel.hidden)return;var types=Object.keys(TYPE
    '<div class="tr-toggles">'+Object.keys(TYPES).map(function(t){return '<label><input type="checkbox" data-t="'+t+'"'+(active[t]?' checked':'')+'> '+TYPES[t].name+'</label>';}).join('')+'</div>'+
    types.map(function(t){return '<div class="tr-leg"><i>'+TYPES[t].name+'</i>'+TYPES[t].grades.map(function(g,i){return '<span><b style="background:'+COLORS[i]+'"></b>'+g+(i<3?' (&lt;'+TYPES[t].slope[i]+'%)':' (≥'+TYPES[t].slope[2]+'%)')+'</span>';}).join('')+'</div>';}).join('')+
    '<div class="tr-leg"><span><b style="background:#adb5bd"></b>Not graded yet (zoom in to '+MIN_GRADE_ZOOM+'+)</span><span><b class="tr-dash"></b>Access restricted</span></div>'+
-   '<div class="hb-note">Each '+SECTION_M+' m section takes the worse of its steepest '+STEP_M+' m pitch and its surface/track class. Slope is computed on this phone from 30 m terrain tiles: '+stats.sections+' sections on '+stats.tracks+' tracks graded'+(stats.tracks?' ('+(stats.ms/stats.tracks).toFixed(1)+' ms per track)':'')+'. Labels appear at zoom 13+. National parks: information only.</div>'+staleHtml()+'</div>';}
+   '<div class="hb-note">Each '+SECTION_M+' m section takes the worse of its steepest '+STEP_M+' m pitch and its surface/track class. Slope is computed on this phone from 30 m terrain tiles: '+stats.sections+' sections on '+stats.tracks+' tracks graded'+(stats.tracks?' ('+(stats.ms/stats.tracks).toFixed(1)+' ms per track)':'')+'. Labels appear at zoom 13+ (short pieces as point labels at 14+). National parks: information only.</div>'+staleHtml()+legSrc(types)+'</div>';}
+function legSrc(types){if(!window.gfSrc)return '';var ids=[];types.forEach(function(t){(t==='walk'?['qpws_tr']:t==='bike'?['qpws_tr','osm_tr']:['qroads','osm_tr']).forEach(function(i){if(ids.indexOf(i)<0)ids.push(i);});});return gfSrc(ids.concat(['dem']));}
 function open(types){ensureLayers();types.forEach(function(t){active[t]=true;});
   if(!panel){panel=document.createElement('div');panel.id='trail-legend';document.body.appendChild(panel);panel.addEventListener('click',function(e){if(e.target.closest('.tr-x')){panel.hidden=true;document.body.classList.remove('trails-legend');}});
     panel.addEventListener('change',function(e){var t=e.target.dataset.t;if(!t)return;active[t]=e.target.checked;setRaw();flush();schedule();});

@@ -1,8 +1,8 @@
-/* GeoFossick route planner v1 (v=20261211u). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
+/* GeoFossick route planner v1 (v=20261211v). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
    No account, no network except fetching the bundled access_points.json. Start fix stays on the phone. */
 (function(){
 'use strict';
-var V='20261211u';
+var V='20261211v';
 var MAX_WAYPOINTS_PER_LINK=3;            // mobile Google Maps: 3 waypoints + destination per link
 var ROAD_FACTOR=1.4, SPEED_KMH=60;       // estimate only; road routing is left to Google
 var GPS_TIMEOUT_MS=15000;
@@ -99,7 +99,7 @@ function render(){if(!panel)return;var t=trip(),d=day(),o=st.start;var places=ls
   h+='<div class="rt-row rt-exp"><button type="button" data-a="json">Export JSON</button><button type="button" data-a="gpx">Export GPX</button></div>';
   if(apMeta)h+='<div class="rt-note">Hotspot links use the nearest public road point (OpenStreetMap, ODbL; data '+esc((apMeta.osm_timestamp||apMeta.built||'').slice(0,10))+'), not the exact cell. A road point is not permission to cross private land.</div>';
   h+='<div class="rt-note">Saved on this phone only (no account).</div></div>';
-  panel.innerHTML=h;}
+  panel.innerHTML=h+(window.gfSrc?gfSrc(['hotspot','access','user']):'');}
 function dl(name,text,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);}
 function gpx(t){var x='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="GeoFossick" xmlns="http://www.topografix.com/GPX/1/1">\n';
   t.days.forEach(function(d,di){d.stops.forEach(function(s,i){var p=linkPt(s);x+='<wpt lat="'+f5(p.lat)+'" lon="'+f5(p.lon)+'"><name>'+esc('D'+(di+1)+'-'+(i+1)+' '+s.name)+'</name><desc>'+esc(p.label+' · '+d.date)+'</desc></wpt>\n';});});

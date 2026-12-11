@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261211u';
+  const V = '20261211v';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -140,7 +140,7 @@
       const ci = cells.map(c => `<button type="button" class="res res-cell" data-cell="${c.p.id}"><i class="rs" style="background:${c.p.kind === 'unworked' ? '#00e0c6' : ({ HIGH: '#ff4d4d', MEDIUM: '#ffb000' }[c.p.confidence] || '#d6d6d6')}"></i>${c.p.kind === 'unworked' ? 'Unworked ground' : 'Hotspot (' + (c.p.confidence || 'LOW').toLowerCase() + ')'} · ${hesc(c.p.material)}${c.p.score != null ? ' · score ' + c.p.score : ''}</button>`).join('');
       const oi = occ.map((f, i) => `<button type="button" class="res res-occ${i >= 12 ? ' more' : ''}" data-occ="${f.properties.site_no}"><i class="rs rs-dot"></i>${hesc(f.properties.occur_name || 'Unnamed')} · ${hesc((f.properties.main_commodity || '').toLowerCase())}${f.properties.mine_status ? ' · ' + hesc(f.properties.mine_status.toLowerCase()) : ''}</button>`).join('');
       return `<div class="res-area" data-area="${k}"><div class="res-h">${n} <span>${g.occ.length} recorded · ${g.cells.filter(c => c.p.kind === 'hotspot').length} hotspots · ${g.cells.filter(c => c.p.kind === 'unworked').length} unworked</span></div>${ci}${oi}${occ.length > 12 ? `<button type="button" class="res-more">Show all ${occ.length}</button>` : ''}</div>`;
-    }).join('') || '<div class="small">No results.</div>';
+    }).join('') + (window.gfSrc ? gfSrc(['minocc_local', 'hotspot', 'unworked']) : '') || '<div class="small">No results.</div>';
     L.querySelectorAll('.res-more').forEach(b => b.onclick = () => { b.parentElement.classList.add('all'); b.remove(); });
     L.querySelectorAll('.res-cell').forEach(b => b.onclick = () => goCell(b.dataset.cell));
     L.querySelectorAll('.res-occ').forEach(b => b.onclick = () => goOcc(+b.dataset.occ));
@@ -154,7 +154,7 @@
   function occHtml(p) {
     const names = codesOf(p).map(c => CODES[c] || c).join(', ');
     const rows = [['Main commodity', p.main_commodity], ['All commodities', names], ['Status', p.mine_status], ['Type', p.site_type], ['Workings', p.work_extent], ['Deposit size', p.deposit_size], ['Locality', p.site_locality], ['Location accuracy', p.loc_accuracy != null ? p.loc_accuracy + ' m' : '']];
-    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">Local copy: ${hesc(p.src)} · © State of Queensland CC BY 4.0. A record is not permission to fossick.</div>`;
+    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">Local copy: ${hesc(p.src)}. A record is not permission to fossick.</div>${window.gfSrc ? gfSrc('minocc_local') : ''}`;
   }
   function goOcc(sn) {
     const f = OCC.find(x => x.properties.site_no === sn); if (!f) return; collapseMenuOnPhone();

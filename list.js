@@ -1,9 +1,9 @@
-/* GeoFossick hotspot LIST side panel (v=20261211u).
+/* GeoFossick hotspot LIST side panel (v=20261211v).
    Lists all ranked hotspot + unworked cells grouped by area (areaOf reused from search.js via window.gfAreaOf).
    Labels come from data/hotspot_list.json (built by scripts/build_list_labels.py from names in the data). Offline: bundled data only.
    Uses app.js globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hesc) and search.js globals (gfSearch, gfAreaOf, gfAreas). */
 (function () {
-  const V = '20261211u';
+  const V = '20261211v';
   const esc = s => (typeof hesc === 'function' ? hesc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -110,7 +110,7 @@
         hs.map(x => entry(x, mats)).join('') + (hs.length && us.length ? '<div class="lp-sep small">Unworked ground</div>' : '') + us.map(x => entry(x, mats)).join('') +
         (g.length ? '' : '<div class="small lp-none">None in this filter.</div>') + '</details>';
     });
-    body.innerHTML = html; body.scrollTop = scroll;
+    body.innerHTML = html + (window.gfSrc ? gfSrc(['hotspot', 'unworked']) : ''); body.scrollTop = scroll;
     body.querySelectorAll('details.lp-g').forEach(d => d.addEventListener('toggle', () => lsSet('gf-list-grp-' + d.dataset.g, d.open ? '1' : '0')));
     body.querySelectorAll('.lp-e').forEach(b => b.addEventListener('click', () => go(b.dataset.id)));
   }

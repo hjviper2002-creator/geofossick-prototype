@@ -12,12 +12,12 @@ const REGIONS = [
 const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
 const ras = (tiles, o = {}) => ({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: o.attr || '' });
 const BASES = {
-  sat:   { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Imagery © Esri, Maxar, Earthstar Geographics' }) },
-  qaer:  { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: 19, attr: '© State of Queensland / Planet Labs, CC BY-NC (check before public use)' }) },
+  sat:   { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
+  qaer:  { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: 19, attr: '© State of Queensland; © Planet Labs Netherlands B.V. under licence from Planet and Geoplex; CC BY-NC 4.0' }) },
   qtopo: { name: 'QLD Topographic basemap', src: ras(QG + 'Basemaps/QldMap_Topo/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
   qrel:  { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
   otm:   { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
-  hill:  { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: '© Esri, USGS, NOAA' }) },
+  hill:  { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: 'Sources: Esri, Vantor, Airbus DS, USGS, NGA, NASA, CGIAR and others' }) },
   dem:   { name: 'Terrain shading (live from DEM tiles)', hillshade: true },
   none:  { name: 'None (plain background)', none: true },
 };
@@ -47,14 +47,14 @@ const OVERLAYS = [
     url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '5,6'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '5,6', attr: ATTR_QLD },
   { id: 'hotspot', name: 'Ranked hotspots', kind: 'hot', hk: 'hotspot', on: true, attr: 'GeoFossick ranked hotspot model (inferred, prototype data)' },
   { id: 'unworked', name: 'Unworked ground', kind: 'hot', hk: 'unworked', on: true, attr: 'GeoFossick unworked-ground model (inferred, prototype data)' },
-  { id: 'roads', name: 'Roads', kind: 'tile', tileSize: 256, opacity: .85, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', attr: 'Roads © Esri, HERE, Garmin, OpenStreetMap contributors' },
+  { id: 'roads', name: 'Roads', kind: 'tile', tileSize: 256, opacity: .85, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', attr: 'Esri, HERE, Garmin, (c) OpenStreetMap contributors' },
   { id: 'bh', name: 'GSQ mineral boreholes', kind: 'query', minzoom: 9,
     url: QG + 'GeoscientificInformation/Boreholes/MapServer/6', fields: '*',
     paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: ATTR_QLD },
   { id: 'gamin', name: 'Geoscience Australia mineral occurrences (WFS)', kind: 'wfs', minzoom: 9,
     url: 'https://services.ga.gov.au/gis/earthresource/ows', typeName: 'ama:MineralOccurrences',
     paint: { 'circle-radius': 4, 'circle-color': '#7048e8', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: 'Geoscience Australia, CC BY 4.0' },
-  { id: 'towns', name: 'Townships (town & place names)', kind: 'tile', tileSize: 256, opacity: 1, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Place names © Esri, HERE, Garmin' },
+  { id: 'towns', name: 'Townships (town & place names)', kind: 'tile', tileSize: 256, opacity: 1, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community' },
   { id: 'qfes', name: 'QFES bushfire warnings (needs local server, off on hosted test)', kind: 'qfes', attr: 'Queensland Fire Department / QFES' },
 ];
 // layer-menu categories: [id, title, open by default, overlay ids in menu order]
@@ -183,10 +183,10 @@ const CONF_TXT = { HIGH: 'High confidence', MEDIUM: 'Medium confidence' };
 function hotLegend() {
   const d = document.createElement('div'); d.id = 'hot-legend';
   d.innerHTML = '<b>Hotspot colour key</b>' + [['#ff4d4d', 'Red', 'high-confidence hotspot'], ['#ffb000', 'Amber', 'medium-confidence hotspot'], ['#d6d6d6', 'Grey', 'low-confidence hotspot'], ['#00e0c6', 'Teal', 'unworked ground: similar geology and signals to productive ground, but no recorded workings']]
-    .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>';
+    .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>' + (window.gfSrc ? gfSrc(['hotspot', 'unworked']) : '');
   return d;
 }
-function hotHtml(p) { return hotHtml0(p) + (window.gfExplainButton ? window.gfExplainButton(p) : '') + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : '') + (window.gfRouteButton ? window.gfRouteButton(p) : ''); }
+function hotHtml(p) { return '<div class="gf-item">' + hotHtml0(p) + (window.gfExplainButton ? window.gfExplainButton(p) : '') + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : '') + (window.gfRouteButton ? window.gfRouteButton(p) : '') + (window.gfSrc ? gfSrc([p.kind === 'unworked' ? 'unworked' : 'hotspot'].concat(window.gfTransportSection ? ['transport'] : [], window.gfSearch && gfSearch.state ? ['minocc_local'] : [])) : '') + '</div>'; }
 function hotHtml0(p) {
   const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
   const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
@@ -221,7 +221,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211u');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211v');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -289,23 +289,23 @@ async function showInfo(e) {
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
   hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '</div>'));
-  fs.slice(0, 5).forEach(f => hits.push(`<b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}`));
+  fs.slice(0, 5).forEach(f => hits.push(`<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
   const c = map.getCanvas(), b = map.getBounds();
   for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {
     try {
       const u = `${o.svc}/identify?f=json&geometry=${e.lngLat.lng},${e.lngLat.lat}&geometryType=esriGeometryPoint&sr=4326&layers=visible:${o.idLayers}&tolerance=4&mapExtent=${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}&imageDisplay=${c.clientWidth},${c.clientHeight},96&returnGeometry=false`;
-      const d = await fetchJSON(u); (d.results || []).slice(0, 2).forEach(r => hits.push(`<b>${o.name} – ${r.layerName}</b>${fmt(r.attributes)}`));
+      const d = await fetchJSON(u); (d.results || []).slice(0, 2).forEach(r => hits.push(`<div class="gf-item"><b>${o.name} – ${r.layerName}</b>${fmt(r.attributes)}${window.gfSrc ? gfSrc(o.id) : ''}</div>`));
     } catch (err) { console.warn('identify', o.id, err.message); }
   }
   if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
   infoPopup?.remove();
-  if (hits.length) infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML(hits.join('<hr>') + '<div class="src">Live government data – see DATA_SOURCES.md for licence</div>').addTo(map);
+  if (hits.length) infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML(hits.join('<hr>')).addTo(map);
 }
 
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261211u').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261211v').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -357,11 +357,12 @@ function keyEntries() {
   }
   return E;
 }
+function keySrc(k) { if (!window.gfSrc) return ''; const ids = k === 'base' ? (baseId === 'none' ? [] : [baseId]) : k === 'srch' ? ['minocc_local', 'hotspot', 'unworked'] : k === '3d' ? ['dem'] : k === 'dst' ? ['demo'] : [k]; return ids.length ? gfSrc(ids) : '<span class="gf-nosrc" hidden></span>'; }
 function renderKey() {
   const E = keyEntries();
   keySheet.innerHTML = '<button type="button" class="x" aria-label="Close map key">&times;</button><div class="kbody"><h3>Map key</h3><div class="small">Only the layers that are switched on (' + E.length + ').</div>' + E.map(e => {
     const bz = belowZoom(e.o);
-    return `<div class="ke${bz ? ' ke-zoom' : ''}" data-k="${e.k}"><div class="kt">${hesc(e.title)}${bz ? ` <span class="zh" style="display:inline">zoom in to level ${e.o.minzoom} to see</span>` : ''}</div>` + e.rows.map(r => `<div class="kr">${r[0]}<span>${r[1]}</span></div>`).join('') + (e.note ? `<div class="kn">${e.note}</div>` : '') + '</div>';
+    return `<div class="ke${bz ? ' ke-zoom' : ''}" data-k="${e.k}"><div class="kt">${hesc(e.title)}${bz ? ` <span class="zh" style="display:inline">zoom in to level ${e.o.minzoom} to see</span>` : ''}</div>` + e.rows.map(r => `<div class="kr">${r[0]}<span>${r[1]}</span></div>`).join('') + (e.note ? `<div class="kn">${e.note}</div>` : '') + keySrc(e.k) + '</div>';
   }).join('') + '</div>';
   keySheet.querySelector('.x').onclick = closeKey;
 }

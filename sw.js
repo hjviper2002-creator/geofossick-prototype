@@ -1,10 +1,10 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261211u';
+const V = '20261211v';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1'; // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
-const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
+const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'data/hotspots.geojson?v=' + V, 'data/legend.json?v=' + V, 'disturbance-demo/example_events.geojson', 'disturbance-demo/example_ranked_polygons.geojson',
   'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V, 'explain.js?v=' + V, 'route.js?v=' + V, 'data/access_points.json?v=' + V, 'hubs.js?v=' + V, 'heritage.js?v=' + V, 'heritage_config.js?v=' + V, 'data/hubs.json?v=' + V, 'data/ground_cells.json?v=' + V, 'data/historic_mines.geojson?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/region_lidar_coverage.geojson?v=' + V, 'trails.js?v=' + V, 'data/trails/index.json?v=' + V, 'data/explain.json?v=' + V + 'n', 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {

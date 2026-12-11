@@ -120,7 +120,7 @@
       <div class="k">Safety</div>${SAFETY[p.type]} <u>See hazard layer</u>${hz}
       <div class="k">Signals fired</div>geology, creek, <b>disturbance:${p.type}</b>
       <div><button disabled>Pin this spot</button><button disabled>Fossicking here?</button><button disabled>Mute this event</button></div>
-      <div style="font-size:10px;color:#777;margin-top:6px">Information only, not legal advice. Prospectivity is inferred, not a find record.</div>`;
+      <div style="font-size:10px;color:#777;margin-top:6px">Information only, not legal advice. Prospectivity is inferred, not a find record.</div>${window.gfSrc ? gfSrc('demo') : ''}`;
     sh.style.display = 'block'; sh.querySelector('.x').onclick = () => sh.style.display = 'none';
   }
 

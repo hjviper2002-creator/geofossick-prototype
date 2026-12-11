@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
 <link rel="icon" href="data:,"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b6b2d">
-<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211l">
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261211m">
 </head><body>
 <div id="map"></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
@@ -28,5 +28,5 @@ var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.class
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
 var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');kb.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);w.appendChild(kb);r.appendChild(w);},100);})();</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(e){console.warn('service worker',e)})})}</script>
-<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211l"></script><script src="search.js?v=20261211l"></script><script src="transport.js?v=20261211l"></script><script src="disturbance.js?v=20261211l"></script><script src="list.js?v=20261211l"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="app.js?v=20261211m"></script><script src="search.js?v=20261211m"></script><script src="transport.js?v=20261211m"></script><script src="disturbance.js?v=20261211m"></script><script src="list.js?v=20261211m"></script><script src="build_reasoning.js?v=20261211m"></script><script src="explain.js?v=20261211m"></script>
 </body></html>

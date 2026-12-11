@@ -1,11 +1,11 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261211l';
+const V = '20261211m';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
   'data/hotspots.geojson?v=' + V, 'data/legend.json?v=' + V, 'disturbance-demo/example_events.geojson', 'disturbance-demo/example_ranked_polygons.geojson',
-  'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'manifest.webmanifest', 'icon.svg'];
+  'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V, 'explain.js?v=' + V, 'data/explain.json?v=' + V, 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('precache failed', u, err))))).then(() => self.skipWaiting()));
 });

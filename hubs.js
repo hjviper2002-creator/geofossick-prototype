@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261211za';
+var V='20261211zb';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -94,11 +94,13 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='minesmap'){collapseMenu();minesMap();}
   else if(t==='minesafety'){collapseMenu();minesMap(true);minesSafety();}
   else if(t==='heritage'){collapseMenu();loadHeritage();}
+  else if(/^safety-/.test(t)){collapseMenu();closePanel();loadSafety(t.slice(7));}
   else if(/^sky-/.test(t)){collapseMenu();closePanel();if(window.gfSky)gfSky.open(t.slice(4));}
   else if(/^trail-/.test(t)){collapseMenu();closePanel();if(window.gfTrails){var ty=t.slice(6);if(map.getZoom()<11){var c=map.getCenter();map.jumpTo({center:c,zoom:11});}gfTrails.open([ty]);}}
   window.__hubTool=t;},60);}
 /* Heritage and History is lazy-loaded: its code and data are fetched only when the card is opened (keeps startup and the terrain viewer smooth). */
 var herP=null;function loadScript(src){return new Promise(function(ok,no){var e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
+var sfP=null;function loadSafety(v){sfP=sfP||loadScript('safety.js?v='+V);return sfP.then(function(){gfSafety.open(v);}).catch(function(e){openPanel('Safety and planning','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
 function loadHeritage(){herP=herP||loadScript('heritage_config.js?v='+V).catch(function(){}).then(function(){return loadScript('heritage.js?v='+V);});
   return herP.then(function(){return gfHeritage.open();}).catch(function(e){openPanel('Heritage and History','<div class="hb-warn">Could not load heritage data ('+esc(e&&e.message||e)+').</div>');});}
 function goldRank(){var rows=Object.values(G.cells).filter(function(r){return r.gold;}).sort(function(a,b){return a.gold.rank-b.gold.rank;});
@@ -167,6 +169,6 @@ function init(){home=document.createElement('div');home.id='gf-home';home.setAtt
   window.addEventListener('hashchange',route);
   if(!/^#map/.test(location.hash||''))show();
   Promise.all([fetch('data/hubs.json?v='+V).then(function(r){return r.json();}),fetch('data/ground_cells.json?v='+V).then(function(r){return r.json();}),fetch('data/region.json?v='+V).then(function(r){return r.json();}).catch(function(){return null;})]).then(function(a){M=a[0];G=a[1];window.gfGround=G;window.gfRegion=a[2];route();window.__hubsReady=true;}).catch(function(e){console.warn('hubs data',e);});}
-window.gfHubs={openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
+window.gfHubs={loadSafety:loadSafety,openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

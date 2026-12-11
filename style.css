@@ -319,7 +319,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 .gf-stale{color:#b35c00;font-weight:600}
 
 
-/* Sky panel (v=20261211za) */
+/* Sky panel (v=20261211zb) */
 #sky-panel{position:absolute;left:8px;right:auto;bottom:8px;width:340px;max-height:60%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:7;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #sky-panel[hidden]{display:none}
 #sky-panel .sk-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -337,3 +337,27 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #sky-panel select{max-width:100%;min-height:36px}
 #sky-panel .gf-stale{color:#b35c00}
 @media (max-width:700px){#sky-panel{left:0;right:0;bottom:0;width:auto;max-height:46%;border-radius:12px 12px 0 0}}
+
+/* Safety panel (v=20261211zb) */
+#safety-panel{position:absolute;left:8px;bottom:8px;width:360px;max-height:70%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:8;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
+#safety-panel[hidden]{display:none}
+#safety-panel .sf-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
+#safety-panel .sf-x{width:44px;height:44px;border:0;background:none;font-size:24px;cursor:pointer;margin-right:-10px}
+#safety-panel .sf-body{padding:8px 12px;overflow:auto}
+#safety-panel .sf-tabs{display:flex;gap:4px;overflow-x:auto;margin-bottom:6px}
+#safety-panel .sf-tabs button{min-height:36px;padding:0 10px;border-radius:18px;border:1px solid #ccc;background:#f6f6f6;white-space:nowrap}
+#safety-panel .sf-tabs button.on{background:#1b6b2d;color:#fff;border-color:#1b6b2d}
+#safety-panel .sf-form label{display:block;margin:6px 0;font-size:13px}
+#safety-panel .sf-form input[type=number],#safety-panel .sf-form input[type=text],#safety-panel .sf-form input[type=date],#safety-panel .sf-form input[type=password],#safety-panel .sf-form select,#safety-panel .sf-form textarea{width:100%;min-height:36px;box-sizing:border-box;font-size:15px}
+#safety-panel .ep-row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#safety-panel .ep-row button,#safety-panel .sf-pl button{min-height:40px;padding:0 12px;border-radius:8px;border:1px solid #bbb;background:#f6f6f6}
+#safety-panel .sf-res{background:#f1f3f5;border-radius:8px;padding:6px 8px;margin:6px 0}
+#safety-panel .sf-row{display:flex;gap:14px}
+#safety-panel input[type=range]{width:100%;height:36px}
+#safety-panel .sf-tl{position:relative;height:12px;background:#e9ecef;border-radius:6px;margin:2px 0 6px}
+#safety-panel .sf-tl i{position:absolute;top:1px;width:10px;height:10px;border-radius:50%;margin-left:-5px}
+#safety-panel .sf-sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin:0 3px 0 8px;vertical-align:middle}
+#safety-panel .hb-note{font-size:12px;color:#555;margin-top:4px}
+#safety-panel h4{margin:10px 0 2px}
+#safety-panel .gf-stale{color:#b35c00;font-size:13px}
+@media (max-width:700px){#safety-panel{left:0;right:0;bottom:0;width:auto;max-height:52%;border-radius:12px 12px 0 0}}

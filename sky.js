@@ -1,9 +1,9 @@
-/* GeoFossick Sky and satellite feeds (v=20261211za). Batch one data layer. Spec: specs/SKY_RADAR_FEEDS.md.
+/* GeoFossick Sky and satellite feeds (v=20261211zb). Batch one data layer. Spec: specs/SKY_RADAR_FEEDS.md.
    Nothing here fetches until a layer or Sky card is opened. No polling: the radar loop animates only cached frames while playing; new frames load on open or on "Refresh".
    Every layer carries the attr.js "Source" chevron (source, licence, data as of). */
 (function(){
 'use strict';
-var V='20261211za';
+var V='20261211zb';
 var RV='https://api.rainviewer.com/public/weather-maps.json';
 var BOM=[{n:'Gympie (Mt Kanigan)',id:'IDR083',c:[152.577,-25.957]},{n:'Brisbane (Mt Stapylton)',id:'IDR663',c:[153.240,-27.718]},{n:'Brisbane (Marburg)',id:'IDR503',c:[152.539,-27.608]},{n:'Toowoomba (also covers Stanthorpe/Warwick)',id:'IDR1083',c:[151.783,-27.276]}];
 var st={radar:false,silo:false,s2:false,meth:false},R={frames:[],i:0,play:false,timer:null,at:null,offline:false},S={meta:null,data:null,i:0,play:false,timer:null},

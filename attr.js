@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261211za). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261211zb). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -48,6 +48,8 @@ var S={
  silo:{n:'SILO gridded daily rainfall (daily_rain, 0.05 deg), subset pack for the focus square and Stanthorpe',c:'SILO climate data, Queensland Government (Long Paddock); constructed from Bureau of Meteorology observations',l:BY,u:'https://www.longpaddock.qld.gov.au/silo/',asof:'2026-12-10',asofNote:'last day in the bundled pack',stale:3},
  s2_dea:{n:'DEA Surface Reflectance (Sentinel-2), Geoscience Australia web map service (layer ga_s2m_ard_3)',c:'Contains modified Copernicus Sentinel data 2026, processed by Geoscience Australia (Digital Earth Australia). © Commonwealth of Australia (Geoscience Australia)',l:BY,u:'https://knowledge.dea.ga.gov.au/data/product/dea-surface-reflectance-sentinel-2c-msi/',asof:BUILT,asofNote:'set to the pass date when the layer loads',stale:21},
  mars:{n:'UNEP IMEO Methane Alert and Response System (MARS) detected plumes, subset for the focus square and Stanthorpe',c:'UNEP International Methane Emissions Observatory (IMEO), Eye on Methane, https://methanedata.unep.org',l:{t:'CC BY-NC-SA 4.0 (non-commercial, share-alike)',u:'https://creativecommons.org/licenses/by-nc-sa/4.0/'},u:'https://methanedata.unep.org/download-dataset',asof:'2026-12-11',asofNote:'UNEP file updated 11 Dec 2026 1:03 pm AEST; newest plume worldwide 11 Nov 2026',stale:45},
+ osm_fuel:{n:'Fuel stations: OpenStreetMap amenity=fuel (bundled for the focus square and Stanthorpe; Update fetches again on tap)',c:'© OpenStreetMap contributors',l:ODBL,u:'https://www.openstreetmap.org/copyright',asof:'2026-12-11',asofNote:'OSM database as of 11 Dec 2026 8:58 pm AEST (bundled copy)',stale:60},
+ safety_model:{n:'GeoFossick hiker water, energy and timing model (heuristic, documented in the Profiles tab)',c:'GeoFossick; Naismith rule for time; canopy auto = QPWS protected area or State forest overlap (proxy, no canopy raster)',l:OWN,u:'',asof:'2026-12-11',asofNote:'model version of 11 Dec 2026'},
  user:{n:'Your own records, saved only on this phone',c:'You',l:{t:'Your data (not shared)',u:''},u:'',own:1},
  demo:{n:'GeoFossick disturbance demo: invented example events (not real detections)',c:'GeoFossick (example data)',l:{t:'Example data, no external source',u:''},u:'',asof:'2026-12-11',asofNote:'invented for the demo'}
 };
@@ -69,6 +71,6 @@ function row(id,o){var s=S[id];if(!s)return '';
 function gfSrc(ids,o){ids=(Array.isArray(ids)?ids:[ids]).filter(function(i){return S[i];});if(!ids.length)return '';
   return '<details class="gf-attr"><summary>Source <span class="gf-chev" aria-hidden="true">▸</span></summary><div class="gf-attr-b">'+ids.map(function(i){return row(i,o);}).join('')+'</div></details>';}
 /* map layer id -> source ids */
-var LAYER={'ov-geology':'geology','ov-minocc':'minocc','ov-fossick':'fossick','ov-amp':'amp','ov-tenure':'tenure','ov-parks':'parks','ov-streams':'streams','ov-trails':'trails','ov-bh':'bh','ov-gamin':'gamin','ov-qfes':'qfes','ov-hotspot':'hotspot','ov-unworked':'unworked','srch-occ':'minocc_local','sky-rv':'rainviewer','sky-silo':'silo','sky-s2':'s2_dea','sky-meth':'mars'};
+var LAYER={'ov-geology':'geology','ov-minocc':'minocc','ov-fossick':'fossick','ov-amp':'amp','ov-tenure':'tenure','ov-parks':'parks','ov-streams':'streams','ov-trails':'trails','ov-bh':'bh','ov-gamin':'gamin','ov-qfes':'qfes','ov-hotspot':'hotspot','ov-unworked':'unworked','srch-occ':'minocc_local','sky-rv':'rainviewer','sky-silo':'silo','sky-s2':'s2_dea','sky-meth':'mars','sf-fuel':'osm_fuel','sf-perm':'fossick','sf-park':'parks','sf-flood':'streams','sf-route':'safety_model'};
 window.GF_SRC=S;window.GF_HIDDEN=GF_HIDDEN;window.gfSrc=gfSrc;window.gfSrcLayer=function(l){return LAYER[l]||String(l).replace(/^ov-/,'');};
 })();

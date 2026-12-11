@@ -21,7 +21,7 @@
     "id": "trail",
     "name": "Trail",
     "alloc_gb": 1.6,
-    "measured_bytes": 29110168
+    "measured_bytes": 29329651
    },
    {
     "id": "find",
@@ -237,6 +237,40 @@
       {
        "id": "trail-walk",
        "name": "Map: graded bushwalking tracks"
+      }
+     ]
+    },
+    {
+     "id": "safety",
+     "name": "Safety and planning",
+     "badge": "live",
+     "desc": "Hiker water and food plan, vehicle fuel range and resupply, route rehearsal with flood-prone crossings, permit colour states, encrypted medical alerts. All on this phone; data loads only on tap.",
+     "data": "AWS Terrarium DEM, QLD watercourses and protected areas, Mining administrative areas, OSM fuel stations (ODbL), your own profiles and permits",
+     "gaps": [
+      "Legs are straight lines between stops (no road or track routing yet)",
+      "Canopy is a proxy (protected area overlap), not a canopy raster",
+      "Flood-prone = major watercourse crossings (proxy, not a flood model)"
+     ],
+     "tools": [
+      {
+       "id": "safety-rehearse",
+       "name": "Route rehearsal from my GPS"
+      },
+      {
+       "id": "safety-profiles",
+       "name": "Hiker and vehicle profiles"
+      },
+      {
+       "id": "safety-permits",
+       "name": "Permits and access (red / green)"
+      },
+      {
+       "id": "safety-fuel",
+       "name": "Fuel and resupply"
+      },
+      {
+       "id": "safety-medical",
+       "name": "Medical alerts (encrypted)"
       }
      ]
     }

@@ -31,7 +31,7 @@
    },
    {
     "id": "headroom",
-    "name": "Headroom (incl. Sky replay frames later)",
+    "name": "Headroom (Heritage and History items now; Sky replay frames later)",
     "alloc_gb": 0.4,
     "measured_bytes": 0
    }
@@ -248,8 +248,8 @@
    "icon": "💎",
    "badge": "soon",
    "phase": 3,
-   "desc": "Log what you find: specimen and crystal records with QR labels.",
-   "data": "Phase 1 ground cell record, existing find log.",
+   "desc": "Log what you find and read the history of the ground: specimen records with QR labels, heritage sites.",
+   "data": "Phase 1 ground cell record, existing find log, Heritage and History sources (Trove, SLQ Picture Queensland, GSQ, QSA).",
    "subs": [
     {
      "id": "specimen",
@@ -271,8 +271,28 @@
      "badge": "deferred",
      "desc": "Deferred. Not implemented. If ever built: local-only, no agency reporting.",
      "data": "None"
+    },
+    {
+     "id": "heritage",
+     "name": "Heritage and History",
+     "badge": "live",
+     "desc": "Heritage site pins with photo galleries, source articles and plans, Earth cross-links, and georeferenced overlays where one exists. Newspaper items are labelled as reports, not fact.",
+     "data": "SLQ Picture Queensland (CC BY 4.0), Trove v3, GSQ map collections (CC BY 4.0), QSA index; QImagery and historical societies link-out",
+     "gaps": [
+      "Trove key not set yet: only 3 bundled clippings; fresh Trove pulls start once the key is added",
+      "Photo locations are often the town centre, not the exact site",
+      "Overlays are the earliest open orthophoto (2009-2010 onward); historic plans are not georeferenced yet",
+      "AI narration deferred (stub only)"
+     ],
+     "tools": [
+      {
+       "id": "heritage",
+       "name": "Map: heritage sites, photos and sources"
+      }
+     ]
     }
-   ]
+   ],
+   "subs_note": "Approved override (11 Dec 2026): Find has four subcategories (Heritage and History added); the other hubs keep three."
   },
   {
    "id": "sky",

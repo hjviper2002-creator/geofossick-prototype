@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Trail layers (v=20261211r): 4WD, trail bike and bushwalking track geometry + tags, split per offline area pack.
+"""Trail layers (v=20261211s): 4WD, trail bike and bushwalking track geometry + tags, split per offline area pack.
 Slope is NOT precomputed: the phone samples it from the cached Terrarium DEM tiles (trails.js). This script only bakes
 geometry and official/OSM tags, because the phone cannot query Overpass/ArcGIS offline.
 Sources (fetched fresh at build time):

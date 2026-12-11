@@ -186,7 +186,7 @@ function hotLegend() {
     .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>';
   return d;
 }
-function hotHtml(p) { return hotHtml0(p) + (window.gfSearchSection ? window.gfSearchSection(p) : ''); }
+function hotHtml(p) { return hotHtml0(p) + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : ''); }
 function hotHtml0(p) {
   const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
   const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
@@ -208,6 +208,7 @@ function openHot(props) {
   if (!hotSheet) { hotSheet = document.createElement('div'); hotSheet.id = 'hot-sheet'; document.body.appendChild(hotSheet); }
   hotSheet.innerHTML = '<button type="button" class="x" aria-label="Close hotspot info">&times;</button><div class="hbody">' + props.map(hotHtml).join('<hr>') + '<div class="small">Model-inferred lead, not a recorded find. Mapped ground does not mean permission to fossick: check tenure, landholder and legal workability.</div></div>';
   hotSheet.querySelector('.x').onclick = closeHot; hotSheet.querySelector('.hbody').scrollTop = 0; hotSheet.style.display = 'block';
+  if (window.gfTransportOnOpen) window.gfTransportOnOpen(props);
 }
 function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'); }
 function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
@@ -220,7 +221,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211j');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211k');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -304,7 +305,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261211j').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261211k').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,

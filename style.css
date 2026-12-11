@@ -71,3 +71,17 @@ details.cat{border-top:1px solid #e3ddcf}details.cat>summary{margin:6px 0;paddin
 /* hotspot sheet scrolls in an inner box too (same blank-map fix as the key sheet) */
 #hot-sheet{overflow:hidden;padding:12px 0 0}#hot-sheet .hbody{max-height:calc(58vh - 28px);overflow:auto;overscroll-behavior:contain;padding:0 14px 16px}
 #srchOnlyRow{display:none}#srch.active #srchOnlyRow{display:flex}
+
+/* Transport & matrix section + flow path (v=k) */
+.tm{margin:10px 0 4px;padding:8px 10px;border-left:4px solid #8d6e63;background:#f7f3ef;border-radius:0 8px 8px 0;font-size:13.5px}
+.tm .hs-k{margin-top:0}.tm-lab{font-weight:700;font-size:15px;margin:3px 0}.tm-matrix{color:#6d4c41}.tm-shed{color:#9a5b00}.tm-alluv{color:#1864ab}
+.tm-src,.tm-why,.tm-conf,.tm-nopath{margin:4px 0}.tm-conf,.tm-nopath{color:#555;font-size:12.5px}
+.tm-flow{display:inline-block;min-height:44px;padding:8px 14px;border:2px solid #111;border-radius:10px;background:#ffd23f;font-weight:700;font-size:14px;margin:4px 8px 2px 0;cursor:pointer}
+.tm-flow.on{background:#111;color:#ffd23f}.tm-pl{font-size:12.5px;color:#444}
+#tm-pill{position:absolute;left:8px;top:8px;max-width:calc(100% - 76px);display:none;align-items:center;gap:8px;background:#111e;color:#ffd23f;border:2px solid #ffd23f;border-radius:20px;padding:3px 5px 3px 10px;font:12px system-ui,sans-serif;z-index:7}
+#tm-pill button{min-width:36px;min-height:36px;border:0;border-radius:18px;background:#ffd23f;font-size:16px;font-weight:700}
+.tm-mk{pointer-events:none;display:flex;flex-direction:column;align-items:center;font:700 13px system-ui,sans-serif}
+.tm-mk .tm-chip{background:#fff;color:#111;border:2px solid #111;border-radius:10px;padding:1px 7px;white-space:nowrap}
+.tm-src i{display:block;width:20px;height:20px;border-radius:50%;background:#7b3fa0;border:4px solid #fff;box-shadow:0 0 0 2px #111;margin-top:2px}
+.tm-tgt{position:relative}.tm-tgt i{display:block;width:30px;height:30px;border-radius:50%;border:6px solid #999;box-shadow:0 0 0 2px #111,inset 0 0 0 2px #111;background:#0000}
+.tm-tgt .tm-chip{position:absolute;top:34px}

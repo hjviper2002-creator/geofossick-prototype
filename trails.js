@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261211v): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261211w): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261211v', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261211w', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -95,7 +95,7 @@ function ensureLayers(){if(map.getSource('gf-trails-raw'))return;
   map.addLayer({id:'gf-trails-base',type:'line',source:'gf-trails-raw',paint:{'line-color':'#868e96','line-width':['interpolate',['linear'],['zoom'],9,1,15,3],'line-opacity':.7}});
   map.addLayer({id:'gf-trails-graded',type:'line',source:'gf-trails-graded',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','g'],0,COLORS[0],1,COLORS[1],2,COLORS[2],3,COLORS[3],'#adb5bd'],'line-width':['interpolate',['linear'],['zoom'],10,2,15,5]}});
   map.addLayer({id:'gf-trails-restricted',type:'line',source:'gf-trails-graded',filter:['==',['get','r'],1],paint:{'line-color':'#111','line-width':1.5,'line-dasharray':[2,2]}});
-  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-lbl',minzoom:13,filter:['all',['has','name'],['==',['geometry-type'],'LineString']],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':250,'text-max-angle':85,'text-padding':2,'text-keep-upright':true},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
+  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-lbl',minzoom:13,filter:['all',['has','name'],['==',['geometry-type'],'LineString']],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':250,'text-max-angle':180,'text-padding':2,'text-keep-upright':true},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
   map.addLayer({id:'gf-trails-label-pt',type:'symbol',source:'gf-trails-lbl',minzoom:14,filter:['all',['has','name'],['==',['geometry-type'],'Point']],layout:{'text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':11,'text-anchor':'center','text-max-width':8,'text-padding':4},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
   map.on('click','gf-trails-graded',function(e){var p=e.features[0].properties;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML('<div class="tr-pop"><b>'+esc(p.name||'Unnamed track')+'</b><br>'+esc(TYPES[p.t].name)+' · section grade <b style="color:'+(COLORS[p.g]||'#666')+'">'+esc(p.gl)+'</b><br>Steepest pitch ≈ '+(p.slope==null?'n/a':p.slope+'%')+' (terrain, computed on this phone)'+(p.r==1?'<div class="hb-warn">Access restricted: no public '+(p.t==='walk'?'foot':'vehicle')+' access recorded</div>':'')+(p.park==1?'<div class="hb-note">Inside a protected area: information only. Check QPWS park alerts, permits and closures before going.</div>':'')+'<div class="hb-note">Data: '+esc(p.src)+'</div>'+(window.gfSrc?gfSrc([/^QPWS/.test(p.src)?'qpws_tr':/^QLD|Queensland/.test(p.src)?'qroads':'osm_tr','dem']):'')+'</div>').addTo(map);});
   map.on('moveend',function(){if(!anyActive())return;loadPacksInView().then(function(){setRaw();schedule();});});}

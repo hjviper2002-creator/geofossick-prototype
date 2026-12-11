@@ -1,10 +1,10 @@
-/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261211t).
+/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261211u).
    Content pack: data/explain.json + build_reasoning.js (window.GFExplain), both bundled and precached (offline).
    Four sections: 1 reasoning chain (from the cell's own data), 2 the science (keyed by material + rock suite),
    3 comparable examples (with source links), 4 supporting sources + data layers used.
    Uses app.js globals (HOT_BY_ID, hesc, closeHot). Text is built from bundled data only; links need a network. */
 (function () {
-  const V = '20261211t';
+  const V = '20261211u';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let EX = null, exPromise = null, panel = null, openId = null, lastFocus = null;
   const STATUS = {

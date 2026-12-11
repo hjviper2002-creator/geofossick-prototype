@@ -27,7 +27,8 @@
     "id": "find",
     "name": "Find",
     "alloc_gb": 0.2,
-    "measured_bytes": 0
+    "measured_bytes": 22690,
+    "note": "Find log code (personal.js + findlog.js). Entries live in IndexedDB at about 0.6 to 1 KB each including stamps; Plant ID is deferred so its share stays unallocated."
    },
    {
     "id": "headroom",
@@ -254,6 +255,10 @@
      ],
      "tools": [
       {
+       "id": "routebuilder",
+       "name": "Route builder: hold the map 1 s per waypoint"
+      },
+      {
        "id": "safety-rehearse",
        "name": "Route rehearsal from my GPS"
       },
@@ -289,9 +294,24 @@
     {
      "id": "specimen",
      "name": "Specimen and crystal logging",
-     "badge": "soon",
-     "desc": "Museum-style fields, auto geology from GPS, photos, printable QR label, Move to inventory.",
-     "data": "Ground cell record, find log"
+     "badge": "live",
+     "desc": "Find log and visit stamps are live: check in at your GPS pin with Found something or Found nothing, see your history on the map, and your worked-ground score. Museum-style fields, photos, QR labels and Move to inventory come later.",
+     "data": "Your own entries only (IndexedDB fossick-personal, this phone); 200 m ranking grid; ground cell record as the half-life proxy",
+     "gaps": [
+      "Museum-style fields, photos, printable QR labels and Move to inventory are not built yet",
+      "Half-life class is a proxy (modelled cells only); elsewhere the 120-day default applies unless you choose the ground type",
+      "Worked ground is not linked into hotspot ranking or composite surfaces yet"
+     ],
+     "tools": [
+      {
+       "id": "findlog",
+       "name": "Find log: check in, history, edit"
+      },
+      {
+       "id": "worked",
+       "name": "Worked ground (your search history)"
+      }
+     ]
     },
     {
      "id": "plants",

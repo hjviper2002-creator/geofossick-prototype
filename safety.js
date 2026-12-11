@@ -1,9 +1,9 @@
-/* GeoFossick safety and planning stack (batch two, v=20261212a). Lazy-loaded from the Trail hub "Safety and planning" card.
+/* GeoFossick safety and planning stack (batch two, v=20261212b). Lazy-loaded from the Trail hub "Safety and planning" card.
    On-device only: hiker and vehicle profiles, permits (localStorage), medical alerts (AES-GCM in IndexedDB, never sent, never cached by the service worker).
    No polling: data loads only when a button is tapped. Routing starts from the current GPS fix. Pathfinder default: Strict. National parks: info only. */
 (function(){
 'use strict';
-var V='20261212a',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261212b',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{x}/{y}.png';
 var OVERPASS='https://maps.mail.ru/osm/tools/overpass/api/interpreter';
 var CAN=null,CANP=null;
@@ -46,7 +46,7 @@ function profilesHtml(){var hk=P.hiker,v=P.vehicle;
 function range(){var v=P.vehicle;return v.tank*(1-v.reserve/100)/v.l100*100;}
 /* ---------- route from GPS ---------- */
 function fix(){return new Promise(function(ok){if(!navigator.geolocation){ok(null);return;}navigator.geolocation.getCurrentPosition(function(p){var f={lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),t:Date.now()};try{localStorage.setItem('gfRouteLastFix',JSON.stringify(f));}catch(e){}ok(f);},function(){ok(null);},{timeout:12000,enableHighAccuracy:true,maximumAge:60000});});}
-function stops(){var out=[];try{var st=window.gfRoute&&gfRoute.state,t=st&&st.trips.find(function(x){return x.id===st.active;});if(t){var d=t.days[t.dayIdx||0];(d&&d.stops||[]).forEach(function(s){if(s.lat!=null)out.push({c:[s.lon,s.lat],name:s.name,kind:'stop'});});}}catch(e){}
+function stops(){var out=[];if(window.gfRB&&gfRB.useForRehearse()){gfRB.points().forEach(function(p,i){out.push({c:[p.lon,p.lat],name:'Waypoint '+(i+1),kind:'stop'});});return out;}try{var st=window.gfRoute&&gfRoute.state,t=st&&st.trips.find(function(x){return x.id===st.active;});if(t){var d=t.days[t.dayIdx||0];(d&&d.stops||[]).forEach(function(s){if(s.lat!=null)out.push({c:[s.lon,s.lat],name:s.name,kind:'stop'});});}}catch(e){}
   P.anchors.forEach(function(a,i){out.push({c:a.c,name:a.name||('Anchor '+(i+1)),kind:'anchor'});});return out;}
 var tiles={};
 function tile(x,y){var k=x+'/'+y;if(tiles[k])return tiles[k];tiles[k]=fetch(DEM.replace('{x}',x).replace('{y}',y),{mode:'cors'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.blob();}).then(createImageBitmap).then(function(b){var c=document.createElement('canvas');c.width=256;c.height=256;var g=c.getContext('2d');g.drawImage(b,0,0);return g.getImageData(0,0,256,256).data;}).catch(function(){return null;});return tiles[k];}

@@ -215,14 +215,14 @@ function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => m
 function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
 // registered BEFORE the generic click handler so a long-press release (lpFired) can be told apart from a real tap
 map.on('click', e => {
-  if (lpFired) return;
+  if (lpFired || (window.gfRB && gfRB.eatClick())) return;
   if (map.getLayer('dst-hit') && map.queryRenderedFeatures(e.point, { layers: ['dst-hit'] }).length) return;
   const ps = hotAt(e.point, 4); if (ps.length) openHot(ps.slice(0, 3)); else closeHot();
 });
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261212a');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261212b');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -274,7 +274,7 @@ function fmt(obj) {
 let infoPopup = null, lpTimer = null, lpStart = null, lpFired = false;
 const LP_MS = 500, LP_MOVE = 10;
 function lpCancel() { clearTimeout(lpTimer); lpTimer = null; }
-function lpBegin(pt) { lpCancel(); lpFired = false; lpStart = pt; lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; showInfo({ point: lpStart, lngLat: map.unproject(lpStart) }); }, LP_MS); }
+function lpBegin(pt) { if (window.gfRB && gfRB.active()) { lpCancel(); return; } lpCancel(); lpFired = false; lpStart = pt; lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; showInfo({ point: lpStart, lngLat: map.unproject(lpStart) }); }, LP_MS); }
 function lpMove(pt) { if (lpTimer && lpStart && Math.hypot(pt.x - lpStart.x, pt.y - lpStart.y) > LP_MOVE) lpCancel(); }
 map.on('touchstart', e => { if (e.originalEvent.touches.length === 1) lpBegin(e.point); else lpCancel(); });
 map.on('touchmove', e => lpMove(e.point));
@@ -284,7 +284,7 @@ map.on('mousemove', e => lpMove(e.point)); map.on('mouseup', lpCancel);
 map.on('dragstart', lpCancel); map.on('zoomstart', lpCancel); map.on('rotatestart', lpCancel); map.on('pitchstart', lpCancel);
 map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault());
 // a normal tap closes an open info popup (but not the release of the long-press that opened it)
-map.on('click', () => { if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
+map.on('click', () => { if (window.gfRB && gfRB.eatClick()) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
@@ -306,7 +306,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261212a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261212b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,

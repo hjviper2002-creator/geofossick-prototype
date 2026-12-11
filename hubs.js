@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261212a';
+var V='20261212b';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -90,7 +90,9 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='route'){closePanel();window.gfRoute&&gfRoute.open();}
   else if(t==='goldrank'){collapseMenu();goldRank();}
   else if(t==='grid'){collapseMenu();gridTool();}
-  else if(t==='findlog'){collapseMenu();findLog();}
+  else if(t==='findlog'){collapseMenu();loadFind('checkin');}
+  else if(t==='worked'){collapseMenu();loadFind('worked');}
+  else if(t==='routebuilder'){collapseMenu();loadRB();}
   else if(t==='minesmap'){collapseMenu();minesMap();}
   else if(t==='minesafety'){collapseMenu();minesMap(true);minesSafety();}
   else if(t==='heritage'){collapseMenu();loadHeritage();}
@@ -99,6 +101,12 @@ function runTool(t){toMap();setTimeout(function(){
   else if(/^trail-/.test(t)){collapseMenu();closePanel();if(window.gfTrails){var ty=t.slice(6);if(map.getZoom()<11){var c=map.getCenter();map.jumpTo({center:c,zoom:11});}gfTrails.open([ty]);}}
   window.__hubTool=t;},60);}
 /* Heritage and History is lazy-loaded: its code and data are fetched only when the card is opened (keeps startup and the terrain viewer smooth). */
+var flP=null,rbP=null;function loadPersonal(){return loadScript('personal.js?v='+V);}
+function loadFind(v){flP=flP||loadPersonal().then(function(){return loadScript('findlog.js?v='+V);});return flP.then(function(){return gfFind.open(v);}).catch(function(e){flP=null;openPanel('Find log','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
+function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScript('routebuilder.js?v='+V);});return rbP.then(function(){return gfRB.open();}).catch(function(e){rbP=null;openPanel('Route builder','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
+window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
+function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
+  b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
 var herP=null;function loadScript(src){return new Promise(function(ok,no){var e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
 var sfP=null;function loadSafety(v){sfP=sfP||loadScript('safety.js?v='+V);return sfP.then(function(){gfSafety.open(v);}).catch(function(e){openPanel('Safety and planning','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
 function loadHeritage(){herP=herP||loadScript('heritage_config.js?v='+V).catch(function(){}).then(function(){return loadScript('heritage.js?v='+V);});
@@ -169,6 +177,7 @@ function init(){home=document.createElement('div');home.id='gf-home';home.setAtt
   window.addEventListener('hashchange',route);
   if(!/^#map/.test(location.hash||''))show();
   Promise.all([fetch('data/hubs.json?v='+V).then(function(r){return r.json();}),fetch('data/ground_cells.json?v='+V).then(function(r){return r.json();}),fetch('data/region.json?v='+V).then(function(r){return r.json();}).catch(function(){return null;})]).then(function(a){M=a[0];G=a[1];window.gfGround=G;window.gfRegion=a[2];route();window.__hubsReady=true;}).catch(function(e){console.warn('hubs data',e);});}
-window.gfHubs={loadSafety:loadSafety,openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
+ciFab();
+window.gfHubs={loadFind:loadFind,loadRB:loadRB,loadSafety:loadSafety,openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

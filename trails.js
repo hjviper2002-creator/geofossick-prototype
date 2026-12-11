@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261211s): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261211t): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261211s', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261211t', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -53,7 +53,22 @@ function loadPacksInView(){if(!IDX)return Promise.resolve();var B=map.getBounds(
   return Promise.all(IDX.packs.filter(function(p){return inView(p.bbox,v);}).map(function(p){if(packs[p.id])return packs[p.id];
     return packs[p.id]=fetch(p.url+'?v='+V).then(function(r){return r.json();}).then(function(j){j.features.forEach(function(f,i){f.id=p.id+':'+i;var k=JSON.stringify(f.geometry.coordinates[0])+f.properties.t+(f.properties.name||'');if(!raw._k)raw._k={};if(raw._k[k])return;raw._k[k]=1;if(f.properties.name&&/^(track|unnamed|unknown|road)$/i.test(f.properties.name))f.properties.name=null;raw.push(f);});}).catch(function(){packs[p.id]=null;});}));}
 function activeRaw(){return raw.filter(function(f){return active[f.properties.t];});}
-function setRaw(){var s=map.getSource('gf-trails-raw');if(s)s.setData({type:'FeatureCollection',features:activeRaw()});}
+/* Label lines: the official QPWS/QLD data is split into short pieces (walk median ~100 m), too short to fit a name along the line.
+   Chain contiguous pieces with the same name + type into one line per track. Rebuilt only when the loaded data or active types change. */
+function mergeForLabels(fs){var g={},out=[],key=function(c){return c[0].toFixed(5)+','+c[1].toFixed(5);};
+  fs.forEach(function(f){var p=f.properties;if(!p.name)return;var k=p.t+'|'+p.name;(g[k]=g[k]||[]).push(f.geometry.coordinates.slice());});
+  Object.keys(g).forEach(function(k){var parts=g[k],nm=k.slice(k.indexOf('|')+1),t=k.slice(0,k.indexOf('|')),ends={},use=parts.map(function(){return true;});
+    parts.forEach(function(q,i){[key(q[0]),key(q[q.length-1])].forEach(function(e){(ends[e]=ends[e]||[]).push(i);});});
+    function grow(cur,atEnd){for(;;){var e=key(atEnd?cur[cur.length-1]:cur[0]),cand=(ends[e]||[]).filter(function(i){return use[i];});if(cand.length!==1)return cur;
+      var i=cand[0],q=parts[i];use[i]=false;var qf=key(q[0])===e;
+      if(atEnd)cur=cur.concat((qf?q:q.slice().reverse()).slice(1));else cur=(qf?q.slice().reverse():q).slice(0,-1).concat(cur);}}
+    for(var i=0;i<parts.length;i++){if(!use[i])continue;use[i]=false;var cur=grow(grow(parts[i],true),false);
+      out.push({type:'Feature',properties:{name:nm,t:t},geometry:{type:'LineString',coordinates:cur}});}});
+  return out;}
+var lblSig='';
+function setRaw(){var s=map.getSource('gf-trails-raw'),a=activeRaw();if(s)s.setData({type:'FeatureCollection',features:a});
+  var l=map.getSource('gf-trails-lbl'),sig=raw.length+'|'+Object.keys(active).filter(function(k){return active[k];}).join(',');
+  if(l&&sig!==lblSig){lblSig=sig;l.setData({type:'FeatureCollection',features:mergeForLabels(a)});}}
 function flush(){pendingFlush=false;var s=map.getSource('gf-trails-graded');if(!s)return;var a=[];for(var k in graded){var f=graded[k];if(f&&active[f.t])a=a.concat(f.s);}s.setData({type:'FeatureCollection',features:a});updatePanel();}
 function schedule(){if(map.getZoom()<MIN_GRADE_ZOOM){updatePanel();return;}var B=map.getBounds(),v=[B.getWest(),B.getSouth(),B.getEast(),B.getNorth()];
   queue=activeRaw().filter(function(f){if(graded[f.id])return false;var c=f.geometry.coordinates,x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;c.forEach(function(p){if(p[0]<x0)x0=p[0];if(p[0]>x1)x1=p[0];if(p[1]<y0)y0=p[1];if(p[1]>y1)y1=p[1];});return inView([x0,y0,x1,y1],v);});
@@ -65,11 +80,11 @@ function pump(){if(pumping||!queue.length)return;pumping=true;var f=queue.shift(
 /* ---------- layers ---------- */
 function ensureLayers(){if(map.getSource('gf-trails-raw'))return;
   map.addSource('gf-trails-raw',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
-  map.addSource('gf-trails-graded',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+  map.addSource('gf-trails-graded',{type:'geojson',data:{type:'FeatureCollection',features:[]}});map.addSource('gf-trails-lbl',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   map.addLayer({id:'gf-trails-base',type:'line',source:'gf-trails-raw',paint:{'line-color':'#868e96','line-width':['interpolate',['linear'],['zoom'],9,1,15,3],'line-opacity':.7}});
   map.addLayer({id:'gf-trails-graded',type:'line',source:'gf-trails-graded',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['match',['get','g'],0,COLORS[0],1,COLORS[1],2,COLORS[2],3,COLORS[3],'#adb5bd'],'line-width':['interpolate',['linear'],['zoom'],10,2,15,5]}});
   map.addLayer({id:'gf-trails-restricted',type:'line',source:'gf-trails-graded',filter:['==',['get','r'],1],paint:{'line-color':'#111','line-width':1.5,'line-dasharray':[2,2]}});
-  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-raw',minzoom:13,filter:['has','name'],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':300,'text-max-angle':35},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
+  map.addLayer({id:'gf-trails-label',type:'symbol',source:'gf-trails-lbl',minzoom:13,filter:['has','name'],layout:{'symbol-placement':'line','text-field':['get','name'],'text-font':['Open Sans Regular,Arial Unicode MS Regular'],'text-size':12,'symbol-spacing':250,'text-max-angle':180},paint:{'text-color':'#1b1b1b','text-halo-color':'#fff','text-halo-width':1.6}});
   map.on('click','gf-trails-graded',function(e){var p=e.features[0].properties;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML('<div class="tr-pop"><b>'+esc(p.name||'Unnamed track')+'</b><br>'+esc(TYPES[p.t].name)+' · section grade <b style="color:'+(COLORS[p.g]||'#666')+'">'+esc(p.gl)+'</b><br>Steepest pitch ≈ '+(p.slope==null?'n/a':p.slope+'%')+' (terrain, computed on this phone)'+(p.r==1?'<div class="hb-warn">Access restricted: no public '+(p.t==='walk'?'foot':'vehicle')+' access recorded</div>':'')+(p.park==1?'<div class="hb-note">Inside a protected area: information only. Check QPWS park alerts, permits and closures before going.</div>':'')+'<div class="hb-note">Source: '+esc(p.src)+'</div></div>').addTo(map);});
   map.on('moveend',function(){if(!anyActive())return;loadPacksInView().then(function(){setRaw();schedule();});});}
 function anyActive(){for(var k in active)if(active[k])return true;return false;}

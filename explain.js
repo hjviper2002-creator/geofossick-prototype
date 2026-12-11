@@ -1,10 +1,10 @@
-/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261211m).
+/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261211n).
    Content pack: data/explain.json + build_reasoning.js (window.GFExplain), both bundled and precached (offline).
    Four sections: 1 reasoning chain (from the cell's own data), 2 the science (keyed by material + rock suite),
    3 comparable examples (with source links), 4 supporting sources + data layers used.
    Uses app.js globals (HOT_BY_ID, hesc, closeHot). Text is built from bundled data only; links need a network. */
 (function () {
-  const V = '20261211m';
+  const V = '20261211n';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let EX = null, exPromise = null, panel = null, openId = null, lastFocus = null;
   const STATUS = {
@@ -15,7 +15,7 @@
   const stat = s => STATUS[s] || [String(s), 'mid'];
   function loadEx() {
     if (EX) return Promise.resolve(EX);
-    if (!exPromise) exPromise = fetch('data/explain.json?v=' + V).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => (EX = j));
+    if (!exPromise) exPromise = fetch('data/explain.json?v=' + V + 'n').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => (EX = j));
     exPromise.catch(() => { exPromise = null; });
     return exPromise;
   }
@@ -40,11 +40,32 @@
     if (lastFocus && lastFocus.focus) try { lastFocus.focus({ preventScroll: true }); } catch (e) {}
   }
   function badge(t, cls) { return '<span class="sm-tag sm-' + cls + '">' + esc(t) + '</span>'; }
+
+  // ---- v=n fixes (explain.js only; build_reasoning.js / .py untouched, so JS<->Python parity is unchanged) ----
+  // 1. Clues list: which reasoning steps are checks that FIRED. build_reasoning's s4 why_good keeps a step only if its text contains the word "clue",
+  //    which drops fired creek steps ("meets the creek rule ...") and fired LiDAR steps, and keeps unfired ones ("No clue fired ...", "did not count as a clue ...").
+  //    Mirror section 1's own count instead: the checks are rock type, mineral record, old workings, creek setting, LiDAR hollow, reported find.
+  function firedSteps(sm) {
+    return sm.s1_reasoning.steps.filter(s => {
+      const t = s.text || '';
+      switch (s.layer) {
+        case 'geology': return /one clue in favour/.test(t);
+        case 'minocc': return /counts as a clue/.test(t) && !/does not count as a clue/.test(t);
+        case 'workings': return true;
+        case 'hydrology': return /meets the creek rule/.test(t);
+        case 'lidar': case 'finds': return true;
+        default: return false;
+      }
+    });
+  }
+  // 2. Sources: dedupe by URL (normalised: lower case, no trailing slash / fragment), keeping the first occurrence and order.
+  const urlKey = u => String(u || '').trim().toLowerCase().replace(/#.*$/, '').replace(/\/+$/, '');
+  function dedupeSources(list) { const seen = new Set(), out = []; (list || []).forEach(s => { const k = urlKey(s.url) || ('id:' + s.id); if (!seen.has(k)) { seen.add(k); out.push(s); } }); return out; }
   function srcLink(id, ex) { const s = ex.sources[id]; if (!s) return ''; const part = s.status !== 'opened'; return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.title) + ' ↗</a>' + (part ? ' ' + badge('partly read', 'weak') : ''); }
 
   function render(p, sm, ex) {
     const hot = p.kind === 'hotspot', mat = p.material;
-    const S2 = sm.s2_science, S4 = sm.s4_support, srcs = S4.sources || [];
+    const S2 = sm.s2_science, S4 = sm.s4_support, srcs = dedupeSources(S4.sources || []);
     const partial = srcs.filter(s => s.status !== 'opened');
     const limits = [];
     limits.push('This is an <b>inferred lead</b> built from public data, not a recorded find and not proof. Mapped ground is not permission to fossick.');
@@ -82,7 +103,7 @@
         ((e.also || []).length ? '<br>Also: ' + e.also.map(a => srcLink(a, ex)).join('; ') : '') + '</div></div>').join('') + '</section>';
     // 4
     h += '<section id="sm-s4"><h3>4 · Supporting sources and data layers used</h3>' +
-      (S4.why_good && S4.why_good.length ? '<div class="sm-k">Clues that fired for this cell</div><ul>' + S4.why_good.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<div class="sm-k">Clues that fired</div><p class="sm-note">' + (hot ? 'No clue fired for this cell: it was ranked only on a permissive rock weight below the 0.6 clue threshold.' : 'Unworked cells have no recorded find; they are listed because their surroundings resemble productive ground (see step list in section 1).') + '</p>') +
+      (hot && firedSteps(sm).length ? '<div class="sm-k">Clues that fired for this cell</div><ul>' + firedSteps(sm).map(s => '<li>' + esc(s.text) + '</li>').join('') + '</ul>' : '<div class="sm-k">Clues that fired</div><p class="sm-note">' + (hot ? 'No clue fired for this cell: it was ranked only on a permissive rock weight below the 0.6 clue threshold.' : 'Unworked cells have no recorded find; they are listed because their surroundings resemble productive ground (see step list in section 1).') + '</p>') +
       '<div class="sm-k">Data layers used for this cell</div>' +
       S4.layers.map(L => '<details class="sm-lay"><summary>' + esc(L.label) + '</summary><p><b>What:</b> ' + esc(L.what) + '</p><p><b>Why it matters:</b> ' + esc(L.why) + '</p><p><b>Limits:</b> ' + esc(L.limits) + '</p></details>').join('') +
       '<div class="sm-k">Sources (' + srcs.length + ')</div><ul class="sm-srcs">' +

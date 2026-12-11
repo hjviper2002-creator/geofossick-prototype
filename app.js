@@ -148,6 +148,7 @@ async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw n
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible) return;
+  if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
   try {
@@ -221,7 +222,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261211w');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261211x');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -305,7 +306,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261211w').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261211x').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,

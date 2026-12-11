@@ -31,9 +31,9 @@
    },
    {
     "id": "headroom",
-    "name": "Headroom (Heritage and History items now; Sky replay frames later)",
+    "name": "Headroom (Heritage and History items; Sky caches: radar 1 MB cap, Sentinel-2 20 MB cap, SILO pack 1.1 MB)",
     "alloc_gb": 0.4,
-    "measured_bytes": 0
+    "measured_bytes": 1129812
    }
   ]
  },
@@ -298,17 +298,73 @@
    "id": "sky",
    "name": "Sky",
    "icon": "⛅",
-   "badge": "soon",
+   "badge": "live",
    "phase": 4,
-   "desc": "Weather, fire and flood in 3D, snapshot export, local threshold alerts.",
-   "data": "BoM rainfall and wind, stream gauges (3 h staleness), fire danger ratings with 4-day forecasts.",
+   "desc": "Weather and sky data. Live now: rain radar loop with a BoM comparison link, SILO rainfall replay, Sentinel-2 recent imagery and methane plumes. 3D viewer, snapshots and alerts come later in Phase 4.",
+   "data": "RainViewer radar (BoM data, personal use), SILO daily rainfall (CC BY 4.0), DEA Sentinel-2 (CC BY 4.0), UNEP MARS methane (CC BY-NC-SA 4.0).",
    "subs": [
+    {
+     "id": "radar",
+     "name": "Rain radar (live loop)",
+     "badge": "live",
+     "desc": "Last 2 hours of rain radar in 10-minute frames, played as a loop on the map, with a button to open the official BoM radar page for the nearest radar.",
+     "data": "RainViewer Weather Maps API (BoM radar data). Personal and educational use only.",
+     "gaps": [
+      "No forecast frames (RainViewer stopped nowcast on 1 Jan 2026)",
+      "Detail stops at zoom 7",
+      "Not cleared for the paid public build without a RainViewer agreement"
+     ],
+     "tools": [
+      {
+       "id": "sky-radar",
+       "name": "Open the radar loop"
+      }
+     ]
+    },
+    {
+     "id": "replay",
+     "name": "Rainfall replay (time machine)",
+     "badge": "live",
+     "desc": "Daily rainfall grids for the focus square and Stanthorpe from 1 Jan 2025, scrubbed day by day on the map.",
+     "data": "SILO daily rainfall, 0.05 deg grid, bundled pack (1.1 MB)",
+     "gaps": [
+      "Daily totals only (rain to 9 am), no hours",
+      "Pack is rebuilt by script; newer days need a rebuild"
+     ],
+     "tools": [
+      {
+       "id": "sky-silo",
+       "name": "Open the rainfall replay"
+      }
+     ]
+    },
+    {
+     "id": "sat",
+     "name": "Satellite: Sentinel-2 and methane",
+     "badge": "live",
+     "desc": "Recent Sentinel-2 natural colour passes (last 30 days) and satellite-detected methane plumes.",
+     "data": "DEA Sentinel-2 surface reflectance (Geoscience Australia), UNEP IMEO MARS",
+     "gaps": [
+      "Sentinel-1, Sentinel-3 and Sentinel-5P hidden: no keyless service with confirmed terms",
+      "No methane plumes detected inside the map area"
+     ],
+     "tools": [
+      {
+       "id": "sky-s2",
+       "name": "Sentinel-2 recent true colour"
+      },
+      {
+       "id": "sky-meth",
+       "name": "Methane plumes"
+      }
+     ]
+    },
     {
      "id": "viewer",
      "name": "3D weather, fire and flood viewer",
      "badge": "soon",
      "desc": "Base Sky view: rainfall, wind, gauges, fire danger layers. Needs its own spec.",
-     "data": "BoM, gauges, fire danger"
+     "data": "Radar, rainfall, gauges, fire danger"
     },
     {
      "id": "snapshot",

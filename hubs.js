@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261211z';
+var V='20261211za';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -46,8 +46,9 @@ function earthPackBytes(){var s=packState(),t=0;for(var k in s)t+=(s[k].bytes||0
 function heritagePackBytes(){var s=packState(),t=0;for(var k in s)t+=s[k].hbytes||0;return t;}
 function renderPacks(){var b=M.budget,tot=b.total_bytes;
   var body='<p class="hb-lead">Download an area to use it with no signal. Packs are kept in this browser\'s Cache Storage until you delete them. No account.</p><div class="pk-meter"><div id="pk-bar" style="width:0.5%"></div></div><div class="hb-data"><span id="pk-est">measuring storage…</span></div>'+
-   '<table class="pk-t"><tr><th>Allocation</th><th>Target</th><th>Measured</th></tr>'+b.split.map(function(s){var m=s.measured_bytes+(s.id==='earth'?earthPackBytes():s.id==='headroom'?heritagePackBytes():0);return '<tr><td>'+esc(s.name)+'</td><td>'+s.alloc_gb+' GB</td><td>'+(m?fmtB(m):'—')+'</td></tr>';}).join('')+'</table><div class="hb-note">Earth measured = bundled Earth data + downloaded area packs. Headroom measured = downloaded Heritage and History items (photos and records), which are counted against the 0.4 GB headroom, not Trail. '+esc(b.note)+'</div><h3>Area packs</h3><div id="pk-list">Loading…</div>';
+   '<table class="pk-t"><tr><th>Allocation</th><th>Target</th><th>Measured</th></tr>'+b.split.map(function(s){var m=s.measured_bytes+(s.id==='earth'?earthPackBytes():s.id==='headroom'?heritagePackBytes():0);return '<tr><td>'+esc(s.name)+'</td><td>'+s.alloc_gb+' GB</td><td>'+(m?fmtB(m):'—')+'</td></tr>';}).join('')+'</table><div class="hb-note pk-skyn" id="pk-sky">Sky caches: measuring…</div><div class="hb-note">Earth measured = bundled Earth data + downloaded area packs. Headroom measured = downloaded Heritage and History items (photos and records), which are counted against the 0.4 GB headroom, not Trail. '+esc(b.note)+'</div><h3>Area packs</h3><div id="pk-list">Loading…</div>';
   home.innerHTML=shell('Offline packs','home',body);home.dataset.view='packs';
+  skyBytes().then(function(x){var e=document.getElementById('pk-sky');if(e)e.innerHTML='Sky and satellite caches (headroom): radar loop '+fmtB(x[0])+' of 1 MB cap, Sentinel-2 tiles '+fmtB(x[1])+' of 20 MB cap, SILO rainfall pack 1.1 MB when opened, methane plumes under 1 KB. Rolling expiry: radar 24 h, satellite 30 days.'+(window.gfSrc?gfSrc(['rainviewer','silo','s2_dea','mars']):'');});
   usage().then(function(u){var e=document.getElementById('pk-est');if(e)e.textContent='Storage used by this site: '+fmtB(u)+' of 5 GB budget';var br=document.getElementById('pk-bar');if(br)br.style.width=Math.max(.5,u/tot*100).toFixed(2)+'%';});
   loadPacks().then(drawPacks);}
 function loadPacks(){return P?Promise.resolve(P):fetch('data/packs.json?v='+V).then(function(r){return r.json();}).then(function(j){P=j;return j;});}
@@ -58,6 +59,7 @@ function drawPacks(){var el=document.getElementById('pk-list');if(!el)return;var
      '<div class="hb-note"><b>Measured size: '+fmtB(p.bytes)+'</b>'+(s?' · downloaded '+fmtB(s.bytes)+' on '+new Date(s.t).toLocaleDateString():'')+'</div>'+
      (d?'<div class="pk-prog"><div style="width:'+(d.done/d.total*100).toFixed(1)+'%"></div></div><div class="hb-note">'+d.done+' / '+d.total+(d.err?' · '+d.err+' failed':'')+'</div>':'')+
      '<div class="ep-row"><button type="button" class="pk-dl" data-pk="'+p.id+'"'+(d?' disabled':'')+'>'+(s?'Re-download':'Download')+'</button>'+(s?'<button type="button" class="pk-del" data-pk="'+p.id+'">Delete</button>':'')+'</div><div class="pk-msg hb-warn" hidden></div>'+(window.gfSrc?gfSrc(['dem','amp_b','lidar','region_minocc','hotspot'].concat(p.trails?['qpws_tr','qroads','osm_tr']:[])):'')+'</div>';}).join('');}
+function skyBytes(){function one(n){return window.caches?caches.open(n).then(function(c){return c.keys().then(function(ks){return Promise.all(ks.map(function(k){return c.match(k).then(function(r){return r?r.clone().blob().then(function(b){return b.size;}):0;});}));});}).then(function(a){return a.reduce(function(x,y){return x+y;},0);}).catch(function(){return 0;}):Promise.resolve(0);}return Promise.all([one('gf-sky-v1'),one('gf-sat-v1')]);}
 function usage(){return (navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().then(function(e){return e.usage||0;}):measureCache()).catch(function(){return 0;});}
 function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);if(p.trails)u.push(new URL(p.trails.url+'?v='+V,location.href).href);return u.concat(herUrls(p));}
 function herUrls(p){if(!p.heritage)return [];return [p.heritage.url].concat(p.heritage.images).map(function(x){return new URL(x,location.href).href;});}
@@ -92,6 +94,7 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='minesmap'){collapseMenu();minesMap();}
   else if(t==='minesafety'){collapseMenu();minesMap(true);minesSafety();}
   else if(t==='heritage'){collapseMenu();loadHeritage();}
+  else if(/^sky-/.test(t)){collapseMenu();closePanel();if(window.gfSky)gfSky.open(t.slice(4));}
   else if(/^trail-/.test(t)){collapseMenu();closePanel();if(window.gfTrails){var ty=t.slice(6);if(map.getZoom()<11){var c=map.getCenter();map.jumpTo({center:c,zoom:11});}gfTrails.open([ty]);}}
   window.__hubTool=t;},60);}
 /* Heritage and History is lazy-loaded: its code and data are fetched only when the card is opened (keeps startup and the terrain viewer smooth). */

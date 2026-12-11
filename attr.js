@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261211z). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261211za). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -44,10 +44,18 @@ var S={
  qpws_tr:{n:'QPWS walking tracks, great walks and trail bike trails (bundled)',c:QLD,l:BY,u:CK+'protected-areas-of-queensland-series',asof:'2026-12-11',stale:90},
  qroads:{n:'Queensland roads and tracks, 4WD sub-class (layer 10, bundled)',c:QLD,l:BY,u:CK+'queensland-roads-and-tracks',asof:'2026-11-26',asofNote:'latest last_edited_date in the fetched features',stale:180},
  osm_tr:{n:'OpenStreetMap tracks and motorcycle-permitted paths (bundled)',c:'© OpenStreetMap contributors',l:ODBL,u:'https://www.openstreetmap.org/copyright',asof:'2026-12-11',stale:60},
+ rainviewer:{n:'RainViewer Weather Maps API: past radar frames, 10-minute composites (Australian radar data from the Bureau of Meteorology)',c:'Weather data by RainViewer (rainviewer.com)',l:{t:'RainViewer API terms: free for personal and educational use only; commercial use needs a RainViewer agreement',u:'https://www.rainviewer.com/api.html'},u:'https://www.rainviewer.com/',asof:BUILT,asofNote:'set to the newest frame when the radar loads',stale:1},
+ silo:{n:'SILO gridded daily rainfall (daily_rain, 0.05 deg), subset pack for the focus square and Stanthorpe',c:'SILO climate data, Queensland Government (Long Paddock); constructed from Bureau of Meteorology observations',l:BY,u:'https://www.longpaddock.qld.gov.au/silo/',asof:'2026-12-10',asofNote:'last day in the bundled pack',stale:3},
+ s2_dea:{n:'DEA Surface Reflectance (Sentinel-2), Geoscience Australia web map service (layer ga_s2m_ard_3)',c:'Contains modified Copernicus Sentinel data 2026, processed by Geoscience Australia (Digital Earth Australia). © Commonwealth of Australia (Geoscience Australia)',l:BY,u:'https://knowledge.dea.ga.gov.au/data/product/dea-surface-reflectance-sentinel-2c-msi/',asof:BUILT,asofNote:'set to the pass date when the layer loads',stale:21},
+ mars:{n:'UNEP IMEO Methane Alert and Response System (MARS) detected plumes, subset for the focus square and Stanthorpe',c:'UNEP International Methane Emissions Observatory (IMEO), Eye on Methane, https://methanedata.unep.org',l:{t:'CC BY-NC-SA 4.0 (non-commercial, share-alike)',u:'https://creativecommons.org/licenses/by-nc-sa/4.0/'},u:'https://methanedata.unep.org/download-dataset',asof:'2026-12-11',asofNote:'UNEP file updated 11 Dec 2026 1:03 pm AEST; newest plume worldwide 11 Nov 2026',stale:45},
  user:{n:'Your own records, saved only on this phone',c:'You',l:{t:'Your data (not shared)',u:''},u:'',own:1},
  demo:{n:'GeoFossick disturbance demo: invented example events (not real detections)',c:'GeoFossick (example data)',l:{t:'Example data, no external source',u:''},u:'',asof:'2026-12-11',asofNote:'invented for the demo'}
 };
-var GF_HIDDEN=[]; /* layers hidden for unconfirmed licence: none as of 2026-12-11 */
+var GF_HIDDEN=[ /* feeds hidden because a keyless endpoint or the exact licence/credit text could not be confirmed (checked 2026-12-11) */
+ {n:'Sentinel-5P NO2 and CH4',why:'No keyless tile service with confirmed terms. Copernicus Data Space needs a free account and OAuth token; the NASA GIBS TROPOMI NO2 tiles are keyless but their terms page could not be read to confirm the credit text; no keyless CH4 tiles found.'},
+ {n:'Sentinel-1 radar backscatter (DEA)',why:'Keyless DEA web map exists, but its product licence page could not be read to confirm the licence and credit text.'},
+ {n:'Sentinel-3',why:'No keyless tile service found; Copernicus Australasia DISCOVER and Copernicus Data Space are download portals or need an account.'},
+ {n:'BoM radar images',why:'Need a paid BoM data licence to show inside an app; GeoFossick links to the BoM radar page instead.'}];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function age(d){return Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/864e5);}
 function hm(d){return d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-digit'});}
@@ -61,6 +69,6 @@ function row(id,o){var s=S[id];if(!s)return '';
 function gfSrc(ids,o){ids=(Array.isArray(ids)?ids:[ids]).filter(function(i){return S[i];});if(!ids.length)return '';
   return '<details class="gf-attr"><summary>Source <span class="gf-chev" aria-hidden="true">▸</span></summary><div class="gf-attr-b">'+ids.map(function(i){return row(i,o);}).join('')+'</div></details>';}
 /* map layer id -> source ids */
-var LAYER={'ov-geology':'geology','ov-minocc':'minocc','ov-fossick':'fossick','ov-amp':'amp','ov-tenure':'tenure','ov-parks':'parks','ov-streams':'streams','ov-trails':'trails','ov-bh':'bh','ov-gamin':'gamin','ov-qfes':'qfes','ov-hotspot':'hotspot','ov-unworked':'unworked','srch-occ':'minocc_local'};
+var LAYER={'ov-geology':'geology','ov-minocc':'minocc','ov-fossick':'fossick','ov-amp':'amp','ov-tenure':'tenure','ov-parks':'parks','ov-streams':'streams','ov-trails':'trails','ov-bh':'bh','ov-gamin':'gamin','ov-qfes':'qfes','ov-hotspot':'hotspot','ov-unworked':'unworked','srch-occ':'minocc_local','sky-rv':'rainviewer','sky-silo':'silo','sky-s2':'s2_dea','sky-meth':'mars'};
 window.GF_SRC=S;window.GF_HIDDEN=GF_HIDDEN;window.gfSrc=gfSrc;window.gfSrcLayer=function(l){return LAYER[l]||String(l).replace(/^ov-/,'');};
 })();

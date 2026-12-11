@@ -386,6 +386,7 @@ for c in cells:
             else: label = 'shed'; chosen = None; conf = 'low'
         if chosen:
             sp = (chosen['x'], chosen['y'])
+            if kind == 'direct' and cand and chosen is not cand[0]: notes.append('the nearest occurrence (%s away) is not uphill of the cell, so the nearest occurrence that is at least 3 m higher is used as the source' % fdist(cand[0]['d']))
             if kind == 'creek':
                 al = along; path = [(xx, yy) for d, xx, yy in resample(tp)[1] if d <= al][::-1] + [(c['x'], c['y'])]
             elif kind == 'direct': path = [sp, (c['x'], c['y'])]

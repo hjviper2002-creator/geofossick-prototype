@@ -3,7 +3,7 @@
    fresh pulls online from SLQ Picture Queensland (open CKAN datastore, no key) and Trove API v3 (built-in key from heritage_config.js). */
 (function(){
 'use strict';
-var V='20261211y', H=null, MO=null, cur=null, ovOn=false, servedOffline=false;
+var V='20261211z', H=null, MO=null, cur=null, ovOn=false, servedOffline=false;
 var PQ='https://www.data.qld.gov.au/api/3/action/datastore_search?resource_id=8a327cf9-cff9-4b34-a461-6f883bdc3a48';
 var TROVE='https://api.trove.nla.gov.au/v3/result';
 var KIND={mine:'#c2410c',settlement:'#6741d9',plans:'#0b7285'};

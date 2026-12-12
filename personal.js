@@ -1,4 +1,4 @@
-/* GeoFossick personal store (v=20261212c). One local IndexedDB database, 'fossick-personal', on this phone only:
+/* GeoFossick personal store (v=20261212d). One local IndexedDB database, 'fossick-personal', on this phone only:
    finds, visits, stamps (worked ground) and routes. No network code in this file: nothing is sent anywhere,
    nothing goes to localStorage or the service worker cache. No listeners, no polling. */
 (function(){

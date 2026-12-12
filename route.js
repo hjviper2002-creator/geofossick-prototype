@@ -1,8 +1,8 @@
-/* GeoFossick route planner v1 (v=20261212c). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
+/* GeoFossick route planner v1 (v=20261212d). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
    No account, no network except fetching the bundled access_points.json. Start fix stays on the phone. */
 (function(){
 'use strict';
-var V='20261212c';
+var V='20261212d';
 var MAX_WAYPOINTS_PER_LINK=3;            // mobile Google Maps: 3 waypoints + destination per link
 var ROAD_FACTOR=1.4, SPEED_KMH=60;       // estimate only; road routing is left to Google
 var GPS_TIMEOUT_MS=15000;

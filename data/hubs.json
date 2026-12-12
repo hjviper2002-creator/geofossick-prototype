@@ -232,7 +232,7 @@
      "data": "QPWS walking tracks and great walks, terrain tiles",
      "gaps": [
       "Off-track pathfinding and Get Me Back not built yet (Phase 2)",
-      "National parks are information only"
+      "Protected land is passable with an observe-only label; Avoid zones block routing only; national parks never turn green"
      ],
      "tools": [
       {

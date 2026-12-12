@@ -319,7 +319,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 .gf-stale{color:#b35c00;font-weight:600}
 
 
-/* Sky panel (v=20261212c) */
+/* Sky panel (v=20261212d) */
 #sky-panel{position:absolute;left:8px;right:auto;bottom:8px;width:340px;max-height:60%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:7;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #sky-panel[hidden]{display:none}
 #sky-panel .sk-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -338,7 +338,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #sky-panel .gf-stale{color:#b35c00}
 @media (max-width:700px){#sky-panel{left:0;right:0;bottom:0;width:auto;max-height:46%;border-radius:12px 12px 0 0}}
 
-/* Safety panel (v=20261212c) */
+/* Safety panel (v=20261212d) */
 #safety-panel{position:absolute;left:8px;bottom:8px;width:360px;max-height:70%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:8;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #safety-panel[hidden]{display:none}
 #safety-panel .sf-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -362,7 +362,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #safety-panel .gf-stale{color:#b35c00;font-size:13px}
 @media (max-width:700px){#safety-panel{left:0;right:0;bottom:0;width:auto;max-height:52%;border-radius:12px 12px 0 0}}
 
-/* find log + route builder (v=20261212c) */
+/* find log + route builder (v=20261212d) */
 .gf-ci-fab{position:fixed;left:10px;bottom:118px;z-index:4;display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:22px;border:0;background:#2f9e44;color:#fff;font-size:14px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 body.earth-open .gf-ci-fab,body.home-open .gf-ci-fab{display:none}
 .fl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.fl-tabs button{border:1px solid #ccc;border-radius:16px;padding:6px 10px;background:#fff}.fl-tabs button.on{background:#2b8a3e;color:#fff;border-color:#2b8a3e}
@@ -375,8 +375,19 @@ body.earth-open .gf-ci-fab,body.home-open .gf-ci-fab{display:none}
 .rb-big{font-size:17px;font-weight:700}.rb-legs li{margin-bottom:6px}
 @media (max-width:700px){#earth-panel:has(.rb-root){top:auto;bottom:0;left:0;right:0;width:auto;max-height:44%;border-radius:12px 12px 0 0}}
 
-/* find-log contrast (v=20261212c): #earth-panel button outranked the .fl-* colours; greens darkened to #237a36 for WCAG AA (5.37:1 with white) */
+/* find-log contrast (v=20261212d): #earth-panel button outranked the .fl-* colours; greens darkened to #237a36 for WCAG AA (5.37:1 with white) */
 #earth-panel .fl-tabs button.on{background:#237a36;color:#fff;border-color:#237a36}
 #earth-panel .fl-save .fl-yes{background:#237a36;color:#fff;border:0}
 #earth-panel .fl-save .fl-no{background:#495057;color:#fff;border:0}
 #earth-panel .fl-save button:disabled{opacity:.45}
+
+/* 12 Dec 2026 land access change: protected = amber outline label, Avoid = red/black hatch */
+.gf-protect{border:2px solid #f08c00;background:#fff4e6;color:#5c3b00;border-radius:6px;padding:6px 8px;margin:4px 0;font-size:13px;line-height:1.35}
+.gf-protect.gf-private{border-color:#e8590c}.gf-protect.gf-lease{border-color:#d9480f}
+.gf-avoid{border:2px solid #111;background:repeating-linear-gradient(135deg,#ffe3e3 0 8px,#ffc9c9 8px 16px);color:#7d0000;border-radius:6px;padding:6px 8px;margin:4px 0;font-size:13px;font-weight:600}
+.av-pop .av-lab{margin:6px 0 2px;padding:4px 6px;background:#c92a2a;color:#fff;font-weight:700;border-radius:4px;font-size:12px}
+#av-legend{position:fixed;left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);z-index:5;background:rgba(255,255,255,.94);border-radius:8px;padding:4px 8px;font:600 11px/1.6 sans-serif;color:#222;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;max-width:70vw}
+.av-sw{display:inline-block;width:14px;height:12px;vertical-align:-2px;margin:0 3px 0 6px;border-radius:2px}
+.av-sw-avoid{border:1.5px solid #111;background:repeating-linear-gradient(135deg,#c92a2a 0 3px,#ffc9c9 3px 6px)}
+.av-sw-prot{border:2px solid #f08c00;background:#fff4e6}
+.rb-legs li.rb-blocked{background:#fff5f5}

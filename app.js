@@ -41,6 +41,7 @@ const OVERLAYS = [
     url: arcExport(QG + 'Economy/CurrentQldResourceAuthorities/MapServer', '40,80,100,120'), svc: QG + 'Economy/CurrentQldResourceAuthorities/MapServer', idLayers: '40,80,100,120', attr: ATTR_QLD },
   { id: 'parks', name: 'Protected areas & forests (QPWS)', kind: 'export', opacity: .5, minzoom: 7,
     url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '10'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '10', attr: ATTR_QLD },
+  { id: 'avoid', name: 'Avoid zones: no-go for routing (Defence, prohibited areas, open mine shafts)', kind: 'avoid', layers: ['av-fill', 'av-line', 'av-line2'], attr: 'Geoscience Australia; State of Queensland (CC BY 4.0)' },
   { id: 'streams', name: 'Watercourses (QLD hydrography)', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
   { id: 'trails', name: 'QPWS walking tracks', kind: 'export', opacity: .9, minzoom: 11,
@@ -61,7 +62,7 @@ const OVERLAYS = [
 const CATS = [
   ['hot', 'Hotspots', true, ['hotspot', 'unworked']],
   ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp']],
-  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks']],
+  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid']],
   ['water', 'Water & tracks', false, ['streams', 'trails']],
   ['ref', 'Reference', true, ['roads', 'towns']],
   ['haz', 'Hazards', false, ['qfes']],
@@ -142,12 +143,12 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261212d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
-  if (!o.visible) return;
+  if (!o.visible || o.kind === 'avoid') return;
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -222,7 +223,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261212c');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261212d');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -231,6 +232,7 @@ async function loadHot() {
 function addOverlays() {
   OVERLAYS.forEach(o => {
     o.visible = !!o.on; const v = o.on ? 'visible' : 'none';
+    if (o.kind === 'avoid') return; /* added on first toggle by avoid.js; routing block only, never filters predictions */
     if (o.kind === 'export' || o.kind === 'tile') {
       map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: o.tileSize || 512, maxzoom: 19, attribution: o.attr });
       map.addLayer({ id: 'ov-' + o.id, type: 'raster', source: 'ov-' + o.id, minzoom: o.minzoom || 0, layout: { visibility: v }, paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 150 } });
@@ -306,7 +308,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261212c').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261212d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -318,7 +320,8 @@ const BASE_TXT = { sat: 'Satellite photo (Esri World Imagery).', qaer: 'Queensla
 const OV_TXT = {
   amp: 'Recorded abandoned mine openings and workings. Treat every opening as dangerous.',
   tenure: 'Current mining and exploration tenures. Fossicking on these may need the holder\'s permission: check first.',
-  parks: 'Info only. Fossicking is not allowed in national parks; other estates have their own rules.',
+  parks: 'Always visible and passable for routing. Observe and identify only: removing specimens is prohibited. National parks never turn green.',
+  avoid: 'Hard no-go for routing only (red and black hatch). Hotspots and predictions inside are still shown. Official sources only.',
   streams: 'Watercourses and waterbodies (Queensland hydrography).',
   trails: 'QPWS walking tracks.',
 };
@@ -342,6 +345,7 @@ function keyEntries() {
     fossick: () => ['Designated fossicking areas', [[KS.fill('#2f9e44', '#1b6b2d'), 'Fossicking area, designated fossicking land or general permission area. A fossicking licence is still needed.']]],
     roads: () => ['Roads', [[KS.sym('═'), 'Road and street lines with road names (Esri reference overlay).']]],
     towns: () => ['Townships', [[KS.sym('Aa'), 'Town, locality and place names (Esri reference overlay).']]],
+    avoid: () => ['Avoid zones (no-go for routing)', [[KS.sym('⛔'), 'Red and black hatch: official Defence and prohibited areas, Abandoned Mines Program priority sites and open or unknown unremediated mine openings. Routes never go into or through them.'], [KS.fill('#fff4e6', '#f08c00'), 'Amber outline (Permits, Route builder): protected land, leases, private land. Visible and passable; observe only, no specimen removal.']], 'Avoid blocks routing only: hotspots and predictions inside are still shown.'],
     qfes: () => ['QFES bushfire warnings', [[KS.fill('#e03131', '#c92a2a'), 'Current bushfire warning area.']], stat.qfes === 'err' ? 'Not available right now (on the hosted test it needs the local server).' : ''],
   };
   for (const c of CATS) for (const id of c[3]) {
@@ -358,7 +362,7 @@ function keyEntries() {
   }
   return E;
 }
-function keySrc(k) { if (!window.gfSrc) return ''; const ids = k === 'base' ? (baseId === 'none' ? [] : [baseId]) : k === 'srch' ? ['minocc_local', 'hotspot', 'unworked'] : k === '3d' ? ['dem'] : k === 'dst' ? ['demo'] : [k]; return ids.length ? gfSrc(ids) : '<span class="gf-nosrc" hidden></span>'; }
+function keySrc(k) { if (!window.gfSrc) return ''; const ids = k === 'base' ? (baseId === 'none' ? [] : [baseId]) : k === 'srch' ? ['minocc_local', 'hotspot', 'unworked'] : k === '3d' ? ['dem'] : k === 'dst' ? ['demo'] : k === 'avoid' ? ['avoid_ga', 'avoid_lu', 'avoid_amp', 'avoid_amp_b'] : [k]; return ids.length ? gfSrc(ids) : '<span class="gf-nosrc" hidden></span>'; }
 function renderKey() {
   const E = keyEntries();
   keySheet.innerHTML = '<button type="button" class="x" aria-label="Close map key">&times;</button><div class="kbody"><h3>Map key</h3><div class="small">Only the layers that are switched on (' + E.length + ').</div>' + E.map(e => {

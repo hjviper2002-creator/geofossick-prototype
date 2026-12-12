@@ -511,3 +511,5 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 #panel .row.below-zoom{opacity:1}#panel .row.below-zoom .n{color:#5d5346}#panel .row.below-zoom input{opacity:.6}
 .zh{color:#6b3a00}
 .gf-stale,#sky-panel .gf-stale,#safety-panel .gf-stale,#trail-legend .tr-stale{color:#8a4300!important}
+/* the margin keeps the legend's room when Avoid is off, so toggling Avoid never resizes the map view */
+#gf-margin #av-legend[hidden]{display:block;visibility:hidden}

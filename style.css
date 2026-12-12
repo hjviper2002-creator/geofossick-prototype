@@ -507,3 +507,7 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 .hs-note,.sm-lim{background:#F7DFA0;color:var(--ink)}
 #panel{max-height:calc(100% - var(--gf-mg) - 16px)}
 @media (max-width:700px){body:not(.panel-collapsed) .gf-ci-fab{display:none}}
+/* zoom-greyed rows stay legible on paper (no opacity fade): AA text, hint in dark amber */
+#panel .row.below-zoom{opacity:1}#panel .row.below-zoom .n{color:#5d5346}#panel .row.below-zoom input{opacity:.6}
+.zh{color:#6b3a00}
+.gf-stale,#sky-panel .gf-stale,#safety-panel .gf-stale,#trail-legend .tr-stale{color:#8a4300!important}

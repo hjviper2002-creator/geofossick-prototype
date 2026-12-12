@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261212d';
+var V='20261213a';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -26,11 +26,13 @@ function toMap(){if((location.hash||'')!=='#map')location.hash='map';else hide()
 /* ---------- views ---------- */
 function shell(title,back,body){return '<div class="hb-top">'+(back!=null?'<button type="button" class="hb-back" data-go="'+back+'" aria-label="Back">‹</button>':'<span class="hb-logo">◆</span>')+
   '<h1>'+esc(title)+'</h1><button type="button" class="hb-map" data-act="map" aria-label="Open map">Map</button></div><div class="hb-body">'+body+'</div>';}
-function card(o,attrs,extra){var dis=o.badge==='shelved';return '<'+(dis?'div':'button type="button"')+' class="hb-card'+(dis?' hb-dis':'')+'" '+(dis?'aria-disabled="true"':attrs)+'>'+
+function card(o,attrs,extra,no){var dis=o.badge==='shelved';return '<'+(dis?'div':'button type="button"')+' class="hb-card'+(no?' hb-ix':'')+(dis?' hb-dis':'')+'" '+(dis?'aria-disabled="true"':attrs)+'>'+(no?'<span class="hb-no" aria-hidden="true">'+no+'</span>':'')+
   '<div class="hb-ct">'+(o.icon?'<span class="hb-ic">'+o.icon+'</span>':'')+'<b>'+esc(o.name)+'</b>'+badge(o.badge)+'</div><div class="hb-desc">'+esc(o.desc)+'</div><div class="hb-data"><i>Data:</i> '+esc(o.data)+'</div>'+(extra||'')+'</'+(dis?'div':'button')+'>';}
-function renderHome(){home.innerHTML=shell('GeoFossick',null,'<p class="hb-lead">Choose a hub. Everything works offline once loaded; no account needed.</p><div class="hb-grid">'+
-  M.hubs.map(function(h){return card(h,'data-go="hub/'+h.id+'"',h.phase?'<div class="hb-ph">Phase '+h.phase+'</div>':'');}).join('')+'</div>'+
-  '<button type="button" class="hb-packs" data-go="packs">Offline packs and 5 GB budget</button>');home.dataset.view='home';}
+var ROMAN=['I','II','III','IV','V','VI','VII','VIII'];
+function renderHome(){home.innerHTML=shell('GeoFossick',null,'<p class="hb-sub">Sheet index · SE Queensland</p><p class="hb-lead">Choose a hub. Everything works offline once loaded; no account needed.</p><div class="hb-grid hb-index">'+
+  M.hubs.map(function(h,i){return card(h,'data-go="hub/'+h.id+'"',h.phase?'<div class="hb-ph">Phase '+h.phase+'</div>':'',ROMAN[i]);}).join('')+'</div>'+
+  '<div class="hb-key"><b>Land access key</b><span><i class="av-sw av-sw-prot"></i>Protected / private: observe only</span><span><i class="av-sw av-sw-avoid"></i>Avoid: no-go for routing</span></div>'+
+  '<button type="button" class="hb-packs" data-go="packs">Offline packs and 5 GB budget</button>')+'<div class="hb-dock"><button type="button" class="hb-open" data-act="map">Open map</button></div>';home.dataset.view='home';}
 function renderHub(h){var body='<p class="hb-lead">'+esc(h.desc)+'</p>'+badge(h.badge)+'<div class="hb-grid">'+h.subs.map(function(s){
     var live=h.badge==='live'||s.badge==='live';return card(s,'data-go="hub/'+h.id+'/'+s.id+'"',s.gaps?'<ul class="hb-gaps">'+s.gaps.map(function(g){return '<li>'+esc(g)+'</li>';}).join('')+'</ul>':'');}).join('')+'</div>';
   if(h.badge!=='live')body+='<p class="hb-soon">'+esc(h.name)+' is planned for Phase '+h.phase+'. '+(h.subs.some(function(x){return x.badge==='live';})?'Cards marked Live work now; the others are placeholders.':'These cards are placeholders.')+'</p>';

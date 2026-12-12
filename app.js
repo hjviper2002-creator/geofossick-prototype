@@ -40,7 +40,7 @@ const OVERLAYS = [
   { id: 'tenure', name: 'Mining tenure (EPM / MDL / claims / ML)', kind: 'export', opacity: .6, minzoom: 8,
     url: arcExport(QG + 'Economy/CurrentQldResourceAuthorities/MapServer', '40,80,100,120'), svc: QG + 'Economy/CurrentQldResourceAuthorities/MapServer', idLayers: '40,80,100,120', attr: ATTR_QLD },
   { id: 'parks', name: 'Protected areas & forests (QPWS)', kind: 'export', opacity: .5, minzoom: 7,
-    url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '10'), svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '10', attr: ATTR_QLD },
+    url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '10', '&dynamicLayers=%5B%7B%22id%22%3A10%2C%22source%22%3A%7B%22type%22%3A%22mapLayer%22%2C%22mapLayerId%22%3A10%7D%2C%22drawingInfo%22%3A%7B%22renderer%22%3A%7B%22type%22%3A%22simple%22%2C%22symbol%22%3A%7B%22type%22%3A%22esriSFS%22%2C%22style%22%3A%22esriSFSSolid%22%2C%22color%22%3A%5B255%2C176%2C0%2C64%5D%2C%22outline%22%3A%7B%22type%22%3A%22esriSLS%22%2C%22style%22%3A%22esriSLSSolid%22%2C%22color%22%3A%5B217%2C123%2C0%2C255%5D%2C%22width%22%3A1.5%7D%7D%7D%2C%22showLabels%22%3Atrue%7D%7D%5D'), /* amber renderer: protected land is never drawn green */ svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '10', attr: ATTR_QLD },
   { id: 'avoid', name: 'Avoid zones: no-go for routing (Defence, prohibited areas, open mine shafts)', kind: 'avoid', layers: ['av-fill', 'av-line', 'av-line2'], attr: 'Geoscience Australia; State of Queensland (CC BY 4.0)' },
   { id: 'streams', name: 'Watercourses (QLD hydrography)', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
@@ -73,8 +73,17 @@ const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
 const map = window.map = new maplibregl.Map({
   container: 'map', center: REGIONS[4][1], zoom: REGIONS[4][2], maxPitch: 80,
   style: { version: 8, sources: {}, glyphs: 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf', layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#e9e4d8' } }] },
-  attributionControl: { compact: true },
+  attributionControl: false,
 });
+// Survey Sheet (v=20261213a): credits live in the margin under the map frame, one line + Source toggle, never over the map
+(() => { const ac = new maplibregl.AttributionControl({ compact: false }); map.addControl(ac, 'bottom-left');
+  const slot = document.getElementById('gf-mg-attr'), mg = document.getElementById('gf-margin');
+  const move = () => { const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib'); if (el && slot && el.parentNode !== slot) { slot.appendChild(el); } };
+  move(); map.once('load', move);
+  if (slot && !slot.querySelector('.gf-mg-src')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'gf-mg-src'; b.setAttribute('aria-expanded', 'false'); b.innerHTML = 'Source <span aria-hidden="true">▸</span>';
+    b.onclick = () => { const o = slot.classList.toggle('open'); b.setAttribute('aria-expanded', String(o)); b.innerHTML = 'Source <span aria-hidden="true">' + (o ? '▾' : '▸') + '</span>'; }; slot.appendChild(b); }
+  if (mg && window.ResizeObserver) { let last = 0; new ResizeObserver(() => { const h = Math.ceil(mg.getBoundingClientRect().height) + 4; if (h !== last) { last = h; document.documentElement.style.setProperty('--gf-mg', h + 'px'); requestAnimationFrame(() => map.resize()); } }).observe(mg); }
+})();
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }), 'top-right');
@@ -143,7 +152,7 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261212d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261213a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -223,7 +232,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261212d');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261213a');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -308,7 +317,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261212d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261213a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -326,6 +335,7 @@ const OV_TXT = {
   trails: 'QPWS walking tracks.',
 };
 function legRows(id) {
+  if (id === 'parks') return [[KS.sw ? KS.sw() : '<i class="ks ks-prot"></i>', 'National parks, conservation parks, State forests and reserves (amber: observe and identify only)']];
   const L = LEG && LEG[id]; if (!L) return [[KS.sym('?'), 'Symbol key not loaded yet.']];
   return L.map(e => [KS.img(e.img), hesc(e.group === e.label || id === 'parks' || !e.label ? e.label || e.group : e.group + ': ' + e.label)]);
 }

@@ -170,7 +170,7 @@
     st.evs = ev; st.polys = po; prev = pr;
     map.addSource('dst-pin', { type: 'geojson', data: F(po.features.map(f => ({ type: 'Feature', geometry: { type: 'Point', coordinates: cen(f.geometry) }, properties: f.properties }))) });
     setup(); map.getSource('dst-poly').setData(po); panel(); rebuild(); pv(); pulse();
-    const wm = document.createElement('div'); wm.id = 'dst-wm'; wm.textContent = 'DISTURBANCE DEMO: EXAMPLE DATA, NOT REAL DETECTIONS'; document.body.appendChild(wm);
+    const wm = document.createElement('div'); wm.id = 'dst-wm'; wm.textContent = 'DISTURBANCE DEMO: EXAMPLE DATA, NOT REAL DETECTIONS'; (document.getElementById('gf-mg-legend') || document.body).appendChild(wm);
     const sh = document.createElement('div'); sh.id = 'dst-sheet'; document.body.appendChild(sh);
     window.__dst = { st, rebuild, openSheet, draw }; window.__dstReady = true;
   }

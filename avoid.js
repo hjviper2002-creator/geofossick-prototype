@@ -1,11 +1,11 @@
-/* GeoFossick Avoid layer and land-access labels (v=20261212d). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
+/* GeoFossick Avoid layer and land-access labels (v=20261213a). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
    Avoid = official hard no-go zones (Defence / prohibited areas, Defence land use, Abandoned Mines Program priority sites, mine-openings areas, open or unknown unremediated shafts).
    Avoid is a ROUTING BLOCK ONLY: routes are refused through it. It never filters, masks or clips hotspots, probability surfaces, explain/reasoning or any prediction.
    Protected land (parks, State forests, reserves, leases, private freehold) stays visible, labelled, observe only, and passable for routing with a non-dismissible label.
    Data loads only when a layer or the route builder is opened (bundled file). No polling, no timers. */
 (function(){
 'use strict';
-var V='20261212d',AV=null,P=null,shown=false,bound=false;
+var V='20261213a',AV=null,P=null,shown=false,bound=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function src(ids){return window.gfSrc?gfSrc(ids):'';}
 function bbox(g){var b=[999,999,-999,-999],polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;polys.forEach(function(pl){pl[0].forEach(function(c){if(c[0]<b[0])b[0]=c[0];if(c[1]<b[1])b[1]=c[1];if(c[0]>b[2])b[2]=c[0];if(c[1]>b[3])b[3]=c[1];});});return b;}
@@ -29,7 +29,7 @@ function show(on){if(on===undefined)on=true;return load().then(function(g){shown
     map.addLayer({id:'av-line2',type:'line',source:'av-zones',paint:{'line-color':'#e03131','line-width':['interpolate',['linear'],['zoom'],8,0.8,14,1.5],'line-dasharray':[2,2]}});
     if(!bound){bound=true;map.on('click','av-fill',function(e){if(window.gfRB&&gfRB.eatClick&&gfRB.eatClick())return;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML(popupHtml(e.features[0].properties)).addTo(map);});}}
   ['av-fill','av-line','av-line2'].forEach(function(l){map.setLayoutProperty(l,'visibility',on?'visible':'none');});legend();window.__avShown=shown;return g;});}
-function legend(){var el=document.getElementById('av-legend');if(!el){el=document.createElement('div');el.id='av-legend';document.body.appendChild(el);}
+function legend(){var el=document.getElementById('av-legend');if(!el){el=document.createElement('div');el.id='av-legend';(document.getElementById('gf-mg-legend')||document.body).appendChild(el);}
   el.hidden=!shown;el.innerHTML='<span class="av-sw av-sw-avoid"></span> Avoid: no-go for routing <span class="av-sw av-sw-prot"></span> Protected / private: observe only';}
 /* non-dismissible labels (no close control, re-rendered with every panel draw) */
 var PROT_TXT='Observe and identify only. Removing rocks, minerals, fossils, plants or any specimen is prohibited.';

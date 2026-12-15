@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261213a';
+var V='20261216a';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -109,6 +109,10 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
+/* Search this area (v=20261216a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
+function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true">⌖</span><span>Search this area</span>';
+  b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);}
 var herP=null;function loadScript(src){return new Promise(function(ok,no){var e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e);});}
 var sfP=null;function loadSafety(v){sfP=sfP||loadScript('safety.js?v='+V);return sfP.then(function(){gfSafety.open(v);}).catch(function(e){openPanel('Safety and planning','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
 function loadHeritage(){herP=herP||loadScript('heritage_config.js?v='+V).catch(function(){}).then(function(){return loadScript('heritage.js?v='+V);});
@@ -126,6 +130,8 @@ function gridGeo(g){var la=g.c[1],lo=g.c[0],dy=1/110540,dx=1/(111320*Math.cos(la
 function drawGrid(){if(!GRID)return;var d=gridGeo(GRID);if(map.getSource('gf-grid'))map.getSource('gf-grid').setData(d);else{map.addSource('gf-grid',{type:'geojson',data:d});
   map.addLayer({id:'gf-grid',type:'line',source:'gf-grid',paint:{'line-color':['case',['==',['get','i'],-1],'#ffd43b',['get','cov'],'#37b24d','#ffffff'],'line-width':['case',['get','cov'],4,2],'line-opacity':.9}});}
   var L=document.getElementById('grid-lanes');if(L){L.innerHTML='<div class="hb-note">'+GRID.cov.length+' of '+GRID.n+' lanes covered</div><div class="gl">'+Array.from({length:GRID.n},function(_,i){return '<button type="button" class="gl-l'+(GRID.cov.indexOf(i)>=0?' on':'')+'" data-lane="'+i+'">'+(i+1)+'</button>';}).join('')+'</div>';}}
+/* hand-off from Search this area: centre a new 40 m detector grid on a gold cell */
+function layGridAt(c){map.jumpTo({center:c,zoom:Math.max(map.getZoom(),18.5)});gridTool();GRID={id:Date.now().toString(36),c:[c[0],c[1]],size:40,sp:2,n:20,cov:[],t:Date.now()};saveGrid();drawGrid();window.__gridAt=GRID.c;return GRID;}
 function saveGrid(){var gs=ls('gfDetGrids',[]);var k=gs.findIndex(function(g){return g.id===GRID.id;});if(k>=0)gs[k]=GRID;else gs.push(GRID);lsSet('gfDetGrids',gs);}
 function findLog(){var L=ls('gfFindLog',[]);
   openPanel('Find log','<div class="hb-note">Tags for weight and material. Saved on this phone; not shown on the map. Location = map centre unless you tap “Use GPS”.</div>'+
@@ -179,7 +185,7 @@ function init(){home=document.createElement('div');home.id='gf-home';home.setAtt
   window.addEventListener('hashchange',route);
   if(!/^#map/.test(location.hash||''))show();
   Promise.all([fetch('data/hubs.json?v='+V).then(function(r){return r.json();}),fetch('data/ground_cells.json?v='+V).then(function(r){return r.json();}),fetch('data/region.json?v='+V).then(function(r){return r.json();}).catch(function(){return null;})]).then(function(a){M=a[0];G=a[1];window.gfGround=G;window.gfRegion=a[2];route();window.__hubsReady=true;}).catch(function(e){console.warn('hubs data',e);});}
-ciFab();
-window.gfHubs={loadFind:loadFind,loadRB:loadRB,loadSafety:loadSafety,openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
+ciFab();areaFab();
+window.gfHubs={layGridAt:layGridAt,loadArea:loadArea,loadFind:loadFind,loadRB:loadRB,loadSafety:loadSafety,openPanel:openPanel,closePanel:closePanel,ensureLayer:ensureLayer,loadHeritage:loadHeritage,go:go,toMap:toMap,canDownload:canDownload,measureCache:measureCache,runTool:runTool,downloadPack:downloadPack,deletePack:deletePack,loadPacks:loadPacks};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

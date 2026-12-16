@@ -90,20 +90,46 @@
    ],
    "valid_px": 1003284,
    "tier_px": {
-    "10m": 127,
-    "90m_s2": 989490,
+    "10m": 132,
+    "90m_s2": 989739,
     "90m_ls": 1022
    },
-   "fallback_px": 12645,
+   "fallback_px": 12391,
    "masked_burnt_px": 32715,
    "masked_cleared_px": 24676,
-   "anom_px": 290610,
-   "chronic_px": 60258,
-   "transient_px": 230352,
-   "strong_px": 152640,
+   "anom_px": 290637,
+   "chronic_px": 60261,
+   "transient_px": 230376,
+   "strong_px": 152657,
    "zones": 2062,
    "zones_chronic": 265,
    "neighbour_kept": 65
+  },
+  "tenterfield": {
+   "scene": "2026-09-20",
+   "season": "SON 2026",
+   "prev_bits": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "valid_px": 2512938,
+   "tier_px": {
+    "10m": 403686,
+    "90m_s2": 2081720,
+    "90m_ls": 26968
+   },
+   "fallback_px": 564,
+   "masked_burnt_px": 113571,
+   "masked_cleared_px": 0,
+   "anom_px": 881002,
+   "chronic_px": 325386,
+   "transient_px": 555616,
+   "strong_px": 551306,
+   "zones": 3624,
+   "zones_chronic": 694,
+   "neighbour_kept": 86
   }
  }
 }

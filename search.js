@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261216c';
+  const V = '20261216d';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -50,8 +50,10 @@
   ];
   const PRIMARY = {}; GROUPS.forEach(g => g.items.forEach(i => { if (!PRIMARY[i]) PRIMARY[i] = g; }));
   // approximate area boxes (lon/lat) for grouping results
-  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['other', 'Other (surrounding areas)']];
+  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['other', 'Other (surrounding areas)']];
   function areaOf(lon, lat) {
+    if (window.gfNSW && window.gfNSW.inCorridor([lon, lat])) return 'nsw'; /* 20261216d: NSW side via the Tenterfield LGA polygon */
+    if (lat <= -28.95) return 'nsw'; /* fallback: approximate border latitude near Wallangarra */
     if (lat <= -28.2) return 'stan';
     if (lat >= -26.33 && lat <= -25.9 && lon >= 152.4 && lon < 152.85) return 'gym';
     if (lat < -26.33 && lat >= -26.68 && lon >= 152.4 && lon < 152.82) return 'mary';

@@ -1,4 +1,4 @@
-/* GeoFossick long-press route builder (v=20261216c). Loaded lazily when opened.
+/* GeoFossick long-press route builder (v=20261216d). Loaded lazily when opened.
    While the builder is on, press and hold the map for 1 s to drop the next waypoint (1 = start). A tap, a pan or a pinch cancels the hold.
    Legs are straight lines until the real pathfinder exists. 12 Dec 2026 land access change: protected land (QPWS parks, State forests, reserves), leases and private land are PASSABLE with a
    non-dismissible observe-only label (no specimen removal); Avoid zones (avoid.js, official Defence / prohibited / abandoned-mine hazard data) are HARD no-go: a waypoint inside one is refused,
@@ -66,6 +66,8 @@ function checkTenure(){if(!R||R.pts.length<2||!navigator.onLine){if(R&&R.pts.len
     var u=QG+'PlanningCadastre/LandParcelPropertyFramework/MapServer/13/query?f=json&where=1%3D1&returnGeometry=false&outFields=tenure,lotplan,feat_name&geometryType=esriGeometryPolyline&inSR=4326&spatialRel=esriSpatialRelIntersects&geometry='+encodeURIComponent(JSON.stringify({paths:[[a,b]],spatialReference:{wkid:4326}}));
     fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){var o={priv:[],lease:[],prot:[]};(j.features||[]).forEach(function(f){var t=f.attributes.tenure||'',n=f.attributes.feat_name||f.attributes.lotplan||'';
       if(t==='Freehold')o.priv.push(f.attributes.lotplan);else if(t==='Lands Lease')o.lease.push(f.attributes.lotplan);else if(/National Park|State Forest|Reserve|Timber|Forest/.test(t))o.prot.push(t+(n?' '+n:''));});
+      /* 20261216d: NSW cadastre publishes no tenure, so a leg touching the NSW corridor carries the private land / lease label (permission needed) */
+      if(window.gfNSW&&(gfNSW.inCorridor(a)||gfNSW.inCorridor(b)))o.priv.push('NSW land outside the NPWS estate and State forests (tenure not published)');
       o.priv=o.priv.filter(function(x,i,s){return s.indexOf(x)===i;});o.lease=o.lease.filter(function(x,i,s){return s.indexOf(x)===i;});ten.by[tk]=o;ten.err=null;ten.at=new Date();legScan();draw();render();window.__rbTenure=(window.__rbTenure||0)+1;})
      .catch(function(e){ten.err=String(e&&e.message||e);render();});});}
 function checkParks(){clearTimeout(pk);legScan();if(!R||R.pts.length<2)return;pk=setTimeout(function(){checkTenure();
@@ -73,7 +75,7 @@ function checkParks(){clearTimeout(pk);legScan();if(!R||R.pts.length<2)return;pk
   if(parks.key===key&&parks.gj){legScan();render();return;}
   if(!navigator.onLine){parks.err='offline';parks.gj=null;legScan();render();return;}
   var u=QG+'Environment/ParksTerrestrialProtectedAreas/MapServer/10/query?f=geojson&where=1%3D1&geometry='+bb.map(function(x,i){return (x+(i<2?-0.002:0.002)).toFixed(4);}).join(',')+'&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=estatename,esttype&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0002';
-  fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(g){parks={key:key,gj:g,err:null,at:new Date()};legScan();draw();render();window.__rbParks=legs.reduce(function(s,l){return s+l.parks.length;},0);})
+  fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(g){return (window.gfNSW?gfNSW.parks(bb):Promise.resolve([])).then(function(n){g.features=(g.features||[]).concat(n);return g;});}).then(function(g){parks={key:key,gj:g,err:null,at:new Date()};legScan();draw();render();window.__rbParks=legs.reduce(function(s,l){return s+l.parks.length;},0);})
    .catch(function(e){parks.err=String(e&&e.message||e);parks.gj=null;legScan();render();});},600);}
 /* ---------- navigation (GPS watched only while navigating) ---------- */
 function start(){if(!R||R.pts.length<2){msg('Add at least 2 waypoints first (hold the map 1 s).');return;}legScan();if(legs.some(function(l){return l.avoid.length;})){msg('⛔ Refused: a leg crosses an Avoid zone. Move a waypoint or add one to go around the hatched area.');render();return;}if(!navigator.geolocation){msg('No GPS on this device.');return;}
@@ -119,7 +121,7 @@ function open(){var el=panelEl();if(!el)return;active=true;bind();document.body.
   if(!el.__rbBound){el.__rbBound=1;el.addEventListener('click',function(e){if(e.target.closest('.rb-x')){if(!nav){active=false;document.body.classList.remove('rb-on');}return;}onClick(e);});}
   var av=(window.gfAvoid?Promise.resolve():loadAv()).then(function(){return gfAvoid.show(true);}).catch(function(e){console.warn('avoid',e);});
   return Promise.all([listSaved(),av]).then(function(){if(!R&&saved.length)R=JSON.parse(JSON.stringify(saved[0]));legScan();draw();checkParks();render();});}
-function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261216c';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
+function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261216d';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
 window.gfRB={open:open,active:function(){return isOn();},eatClick:eatClick,addPt:addPt,undo:undo,clear:clearAll,delPt:delPt,start:start,end:end,
   points:function(){return R?R.pts.slice():[];},legs:function(){return legs;},nav:function(){return nav;},HOLD_MS:HOLD_MS,ARRIVE_M:ARRIVE_M,
   refresh:function(){legScan();draw();render();},useForRehearse:function(){return !!window.__gfRBRehearse&&!!R&&R.pts.length>0;},off:function(){active=false;document.body.classList.remove('rb-on');}};

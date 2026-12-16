@@ -1,10 +1,10 @@
-/* GeoFossick Favourite lists (v=20261216c). Personal and display only: saved spots never feed scores or the composite probability surfaces.
+/* GeoFossick Favourite lists (v=20261216d). Personal and display only: saved spots never feed scores or the composite probability surfaces.
    Stored on this phone in IndexedDB 'fossick-personal' (stores favlists and favspots, via personal.js), next to the find log and saved searches; works offline.
    Each spot keeps a snapshot (name, type, coordinates, score, source ids, data-as-of) from the moment it was saved, and is flagged if the source has changed since.
    Opening a list plots its spots with the same numbered pins (areamap.js), fits the map, and keeps a synced list with tap-to-sheet. No network code, no polling. */
 (function(){
 'use strict';
-var V='20261216c',panel=null,cur=null,SEL=null,confirmDel=null;
+var V='20261216d',panel=null,cur=null,SEL=null,confirmDel=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function script(s){return new Promise(function(ok,no){var e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=function(){no(new Error('could not load '+s));};document.head.appendChild(e);});}
 function P(){return window.gfPersonal?Promise.resolve(window.gfPersonal):script('personal.js?v='+V).then(function(){return window.gfPersonal;});}

@@ -1,15 +1,17 @@
-/* GeoFossick hotspot LIST side panel (v=20261216c).
+/* GeoFossick hotspot LIST side panel (v=20261216d).
    Lists all ranked hotspot + unworked cells grouped by area (areaOf reused from search.js via window.gfAreaOf).
    Labels come from data/hotspot_list.json (built by scripts/build_list_labels.py from names in the data). Offline: bundled data only.
    Uses app.js globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hesc) and search.js globals (gfSearch, gfAreaOf, gfAreas). */
 (function () {
-  const V = '20261216c';
+  const V = '20261216d';
   const esc = s => (typeof hesc === 'function' ? hesc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['other', 'Other (surrounding areas)']];
+  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['other', 'Other (surrounding areas)']];
   function areaOf(lon, lat) {
     if (typeof window.gfAreaOf === 'function') return window.gfAreaOf(lon, lat);
+    if (window.gfNSW && window.gfNSW.inCorridor([lon, lat])) return 'nsw'; /* 20261216d: NSW side via the Tenterfield LGA polygon */
+    if (lat <= -28.95) return 'nsw'; /* fallback: approximate border latitude near Wallangarra */
     if (lat <= -28.2) return 'stan';
     if (lat >= -26.33 && lat <= -25.9 && lon >= 152.4 && lon < 152.85) return 'gym';
     if (lat < -26.33 && lat >= -26.68 && lon >= 152.4 && lon < 152.82) return 'mary';

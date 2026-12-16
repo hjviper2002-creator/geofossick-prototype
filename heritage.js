@@ -3,7 +3,7 @@
    fresh pulls online from SLQ Picture Queensland (open CKAN datastore, no key) and Trove API v3 (built-in key from heritage_config.js). */
 (function(){
 'use strict';
-var V='20261216c', H=null, MO=null, cur=null, ovOn=false, servedOffline=false;
+var V='20261216d', H=null, MO=null, cur=null, ovOn=false, servedOffline=false;
 var PQ='https://www.data.qld.gov.au/api/3/action/datastore_search?resource_id=8a327cf9-cff9-4b34-a461-6f883bdc3a48';
 var TROVE='https://api.trove.nla.gov.au/v3/result';
 var KIND={mine:'#c2410c',settlement:'#6741d9',plans:'#0b7285'};
@@ -30,7 +30,10 @@ function siteAttr(s){var seen={},rows=[];
 function narrate(site){return null;}
 /* ---------- load ---------- */
 function load(){if(H)return Promise.resolve(H);
-  return fetch('data/heritage.json?v='+V).then(function(r){return r.json();}).then(function(j){H=j;servedOffline=!navigator.onLine;
+  return Promise.all([fetch('data/heritage.json?v='+V).then(function(r){return r.json();}),fetch('data/nsw/heritage_nsw.json?v='+V).then(function(r){return r.ok?r.json():null;}).catch(function(){return null;})]).then(function(a){var j=a[0];
+    /* 20261216d: NSW State Heritage Register items in the NSW corridor (Heritage NSW, CC BY), shown as register listings with a link (no photos bundled) */
+    if(a[1]&&a[1].sites)a[1].sites.forEach(function(x){if(j.sites.some(function(s){return s.id===x.id;}))return;j.sites.push({id:x.id,name:x.name,kind:'settlement',place:x.place,lat:x.lat,lon:x.lon,state:'NSW',loc_note:'NSW State Heritage Register centroid',items:[{type:'register',title:x.listing+(x.listed?' (listed '+x.listed+')':''),address:x.address,url:x.url,source:'NSW State Heritage Register (Heritage NSW)',licence:'CC BY (data.nsw.gov.au)',asof:x.asof,cached:false}]});});
+    H=j;servedOffline=!navigator.onLine;
     if(!servedOffline)try{localStorage.setItem('gfHeritageFetched',String(Date.now()));}catch(e){}window.gfHeritageData=j;return j;});}
 function staleInfo(){var as=H.data_as_of,age=ageDays(as),stale=servedOffline||age>H.stale_days;
   return {as:as,age:age,stale:stale,why:servedOffline?'served offline from the cache/packs':age>H.stale_days?'older than '+H.stale_days+' days':''};}
@@ -53,9 +56,10 @@ function list(){var t=H.sites.slice().sort(function(a,b){return (a.kind!=='mine'
    '<div class="hb-note">Link-outs: <a href="https://qimagery.information.qld.gov.au/" target="_blank" rel="noopener">QImagery</a> (historical air photos, old cadastral maps and road reserves), <a href="https://www.archivessearch.qld.gov.au/series/S17667" target="_blank" rel="noopener">QSA survey plans</a>, local historical societies (Gympie Gold Mining &amp; Historical Museum, Stanthorpe Heritage Museum).</div>');}
 function itemHtml(i){var lic='<div class="hz-lic">Licence: '+esc(i.licence)+(i.cached?' · cached offline':' · link only')+'</div>';
   if(i.type==='newspaper')return '<div class="hz-item hz-news"><div class="hz-rep">'+reported(i)+'</div><b>'+esc(i.title)+'</b><div class="hz-snip">'+esc(i.snippet||'')+'</div><div class="hz-single">Single source: not corroborated.</div>'+attr('<a class="hz-src" href="'+esc(i.url)+'" target="_blank" rel="noopener">Source: '+esc(i.source)+' ›</a>'+lic)+'</div>';
+  if(i.type==='register')return '<div class="hz-item hz-reg"><b>'+esc(i.title)+'</b>'+(i.address?'<div class="hz-snip">'+esc(i.address)+'</div>':'')+(window.gfSrc?gfSrc(['nsw_shr'],{date:i.asof}):'')+attr('<a class="hz-src" href="'+esc(i.url)+'" target="_blank" rel="noopener">Source: '+esc(i.source)+' ›</a>'+lic)+'</div>';
   return '';}
 function openSite(id){var s=H.sites.find(function(x){return x.id===id;});if(!s)return;cur=s;window.__heritageSite=id;
-  var photos=s.items.filter(function(i){return i.type==='photo';}),news=s.items.filter(function(i){return i.type==='newspaper';}),n=narrate(s);
+  var photos=s.items.filter(function(i){return i.type==='photo';}),news=s.items.filter(function(i){return i.type==='newspaper'||i.type==='register';}),n=narrate(s);
   var gal=photos.length?'<div class="hz-gal">'+photos.map(function(i){return '<figure>'+(i.img?'<img loading="lazy" decoding="async" src="'+esc(i.img)+'" alt="'+esc(i.title)+'">':'<div class="hz-noimg">No cached image</div>')+'<figcaption>'+esc(i.title)+attr('<a class="hz-src" href="'+esc(i.url)+'" target="_blank" rel="noopener">Source: '+esc(i.source)+' ›</a><span class="hz-lic">Licence: '+esc(i.licence)+'</span>'+(i.cached?'<span class="hz-lic">cached offline</span>':'<span class="hz-lic">link only</span>'))+'</figcaption></figure>';}).join('')+'</div>':'<div class="hb-note">No photos for this site yet.</div>';
   var mo=s.kind==='mine'?(s.minocc?'<button type="button" class="hz-mo" data-hz="minocc">Earth: mineral occurrence '+esc(s.minocc.name)+' (site '+s.minocc.site_no+', '+s.minocc.km+' km, '+esc(s.minocc.match)+') ›</button>':'<div class="hz-nomatch hb-warn">Earth cross-link: no confident match in MinOcc (name + within '+H.link_km+' km).</div>'):'';
   var ov=s.overlay?'<div class="ep-row"><button type="button" class="hz-ov" data-hz="ov" aria-pressed="'+ovOn+'">'+(ovOn?'Hide':'Show')+' overlay: '+esc(s.overlay.title)+'</button></div><div class="hb-note">'+esc(s.overlay.note)+' Needs signal (not cached).'+attr(credit('Queensland TimeSeries aerial orthophoto (earliest open capture)',null,s.overlay.licence))+'</div>':'<div class="hb-note">No georeferenced overlay exists for this site yet.</div>';

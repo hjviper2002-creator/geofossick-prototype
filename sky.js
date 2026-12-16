@@ -1,11 +1,11 @@
-/* GeoFossick Sky and satellite feeds (v=20261216c). Batch one data layer. Spec: specs/SKY_RADAR_FEEDS.md.
+/* GeoFossick Sky and satellite feeds (v=20261216d). Batch one data layer. Spec: specs/SKY_RADAR_FEEDS.md.
    Nothing here fetches until a layer or Sky card is opened. No polling: the radar loop animates only cached frames while playing; new frames load on open or on "Refresh".
    Every layer carries the attr.js "Source" chevron (source, licence, data as of). */
 (function(){
 'use strict';
-var V='20261216c';
+var V='20261216d';
 var RV='https://api.rainviewer.com/public/weather-maps.json';
-var BOM=[{n:'Gympie (Mt Kanigan)',id:'IDR083',c:[152.577,-25.957]},{n:'Brisbane (Mt Stapylton)',id:'IDR663',c:[153.240,-27.718]},{n:'Brisbane (Marburg)',id:'IDR503',c:[152.539,-27.608]},{n:'Toowoomba (also covers Stanthorpe/Warwick)',id:'IDR1083',c:[151.783,-27.276]}];
+var BOM=[{n:'Gympie (Mt Kanigan)',id:'IDR083',c:[152.577,-25.957]},{n:'Brisbane (Mt Stapylton)',id:'IDR663',c:[153.240,-27.718]},{n:'Brisbane (Marburg)',id:'IDR503',c:[152.539,-27.608]},{n:'Toowoomba (also covers Stanthorpe/Warwick)',id:'IDR1083',c:[151.783,-27.276]},{n:'Grafton (NSW corridor; BoM: primary radar for north-east NSW, useful west to about Glen Innes; light showers often missed beyond 100 km)',id:'IDR283',c:[152.97,-29.62]}];
 var st={radar:false,silo:false,s2:false,meth:false},R={frames:[],i:0,play:false,timer:null,at:null,offline:false},S={meta:null,data:null,i:0,play:false,timer:null},
     S2={dates:[],date:null,cc:{}},MT=null,panel=null,mode=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -13,7 +13,7 @@ function aest(t){return new Date(t*1000).toLocaleString('en-AU',{timeZone:'Austr
 function src(id,o){return window.gfSrc?gfSrc(id,o):'';}
 function setAsof(id,a){if(window.GF_SRC&&GF_SRC[id]){GF_SRC[id].asof=a.asof;if(a.note!=null)GF_SRC[id].asofNote=a.note;if(a.warn!==undefined)GF_SRC[id].warn=a.warn;}}
 function km(a,b){return Math.hypot((a[0]-b[0])*Math.cos(b[1]*Math.PI/180),a[1]-b[1])*111.2;}
-function nearestBom(){var c=window.map?map.getCenter():{lng:152.95,lat:-26.65},p=[c.lng,c.lat];if(p[1]<-28.2)return BOM[3];return BOM.slice().sort(function(a,b){return km(a.c,p)-km(b.c,p);})[0];}
+function nearestBom(){var c=window.map?map.getCenter():{lng:152.95,lat:-26.65},p=[c.lng,c.lat];if(p[1]<-28.88)return BOM[4];if(p[1]<-28.2)return BOM[3];return BOM.slice().sort(function(a,b){return km(a.c,p)-km(b.c,p);})[0];}
 function bomUrl(r){return 'https://www.bom.gov.au/products/'+r.id+'.loop.shtml';}
 /* ---------- panel ---------- */
 function ensurePanel(){if(panel)return panel;panel=document.createElement('div');panel.id='sky-panel';panel.hidden=true;document.body.appendChild(panel);

@@ -30,6 +30,8 @@ for i in range(3):      # rows north->south
         if lf < 0.03: continue
         areas.append({'id': 'r%d%d' % (i, j), 'name': NAMES[i][j], 'bbox': [round(v, 4) for v in b], 'land_frac': round(lf, 2), 'in_square': True})
 areas.append({'id': 'stanthorpe', 'name': 'Stanthorpe / Granite Belt (outside the square)', 'bbox': ST, 'land_frac': 1.0, 'in_square': False})
+NC = (R.get('nsw_corridor') or {}).get('bounds')  # 20261216d: NSW corridor, Tenterfield Shire LGA module
+if NC: areas.append({'id': 'nsw_tenterfield', 'name': 'Tenterfield / NSW corridor (NSW)', 'bbox': NC, 'land_frac': 1.0, 'in_square': False})
 def tiles(b, use_mask):
     out = []
     for z in range(Z0, Z1 + 1):
@@ -75,6 +77,21 @@ for a in areas:
                 'vector': {'url': vp, 'bytes': vb, 'mines': sum(1 for f in vec['features'] if f['properties']['k'] == 'amp'), 'lidar': sum(1 for f in vec['features'] if f['properties']['k'] == 'lidar'),
                            'minocc': sum(1 for f in vec['features'] if f['properties']['k'] == 'minocc'), 'cells': len(vec['cells'])},
                 'bytes': db + vb})
+# 20261216d: keep the trail and heritage entries other builders add (build_trails index, build_heritage), and count trails in the pack bytes
+try:
+    OLD = {q['id']: q for q in json.load(open(os.path.join(ROOT, 'data/packs.json')))['packs']}
+except Exception:
+    OLD = {}
+try:
+    TI = {q['id']: q for q in json.load(open(os.path.join(ROOT, 'data/trails/index.json')))['packs']}
+except Exception:
+    TI = {}
+for p in out:
+    t = TI.get(p['id'])
+    if t and os.path.exists(os.path.join(ROOT, t['url'])):
+        p['trails'] = {'url': t['url'], 'bytes': os.path.getsize(os.path.join(ROOT, t['url'])), 'counts': t['counts']}
+        p['bytes'] += p['trails']['bytes']
+    if OLD.get(p['id'], {}).get('heritage'): p['heritage'] = OLD[p['id']]['heritage']
 M = {'schema': 'geofossick.packs/1', 'built': datetime.date.today().isoformat(), 'cache_name': 'gf-packs-v1',
      'dem_source': {'name': 'AWS Terrain Tiles (Terrarium), Registry of Open Data on AWS', 'url': 'https://registry.opendata.aws/terrain-tiles/', 'licence': 'Open data; attribution per source (SRTM/NASA public domain, Geoscience Australia CC BY 4.0, etc.)'},
      'note': 'DEM ~30 m (z8-z12). Hillshade, slope shading and 3D terrain are rendered on the phone from these tiles. 1 m LiDAR rasters are not packed (too large for GitHub Pages; see report).',

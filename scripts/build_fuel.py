@@ -13,5 +13,5 @@ for e in d['elements']:
     F.append({'type': 'Feature', 'geometry': {'type': 'Point', 'coordinates': [round(lon, 5), round(lat, 5)]},
               'properties': {'id': e['type'][0] + str(e['id']), 'name': t.get('name') or t.get('brand') or 'Fuel', 'brand': t.get('brand', ''),
                              'diesel': t.get('fuel:diesel', ''), 'lpg': t.get('fuel:lpg', ''), 'hours': t.get('opening_hours', '')}})
-json.dump({'type': 'FeatureCollection', 'meta': {'source': 'OpenStreetMap amenity=fuel via Overpass', 'osm_base': ts, 'n': len(F), 'bbox': [151.4, -29.0, 154.46, -25.25]}, 'features': F}, open(out, 'w'), separators=(',', ':'))
+json.dump({'type': 'FeatureCollection', 'meta': {'source': 'OpenStreetMap amenity=fuel via Overpass', 'osm_base': ts, 'n': len(F), 'bbox': [151.4, -29.15, 154.46, -25.25]}, 'features': F}, open(out, 'w'), separators=(',', ':'))
 print(len(F), ts)

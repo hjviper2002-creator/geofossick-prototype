@@ -15,14 +15,15 @@
     "id": "earth",
     "name": "Earth",
     "alloc_gb": 1.3,
-    "measured_bytes": 112369317,
-    "note": "Includes (20261216b) bundled fossil localities (GSQ, PBDB, GBIF; data/fossils.geojson), GSQ veins (data/veins.geojson) and vegetation-stress index tiles plus anomalies for the four focus areas (data/vegstress, 109409330 bytes total for these three). Search-area geometry saved per search in IndexedDB is capped at 2.5 MB each. Also (20261216b) GSQ boreholes, lava flow groups, the Gympie mine-plan index (no PDFs) and the empty forum-finds hook: 646738 bytes. 20261216c: the vegetation seasonal baseline (data/vegstress/baseline, 92320394 bytes, 1,948 tiles) is included in that total; its tiles load only when a search needs them and are then cached for offline use."
+    "measured_bytes": 157915223,
+    "note": "Includes (20261216b) bundled fossil localities (GSQ, PBDB, GBIF; data/fossils.geojson), GSQ veins (data/veins.geojson) and vegetation-stress index tiles plus anomalies for the four focus areas (data/vegstress, 109409330 bytes total for these three). Search-area geometry saved per search in IndexedDB is capped at 2.5 MB each. Also (20261216b) GSQ boreholes, lava flow groups, the Gympie mine-plan index (no PDFs) and the empty forum-finds hook: 646738 bytes. 20261216c: the vegetation seasonal baseline (data/vegstress/baseline, 92320394 bytes, 1,948 tiles) is included in that total; its tiles load only when a search needs them and are then cached for offline use. 20261216d NSW corridor: +45545906 bytes measured (NSW bundles data/nsw + nsw.js 1,079,173; NSW MinOcc/boreholes/workings/lava records appended; Tenterfield vegetation-stress tile 8,004,364; NSW vegetation baseline 586 tiles, 34.0 MB, on demand). Baseline total now 126358968 bytes."
    },
    {
     "id": "trail",
     "name": "Trail",
     "alloc_gb": 1.6,
-    "measured_bytes": 29877546
+    "measured_bytes": 30517320,
+    "note": "20261216d: +639774 bytes (NSW corridor trail pack nsw_tenterfield + index); its 5.09 MB DEM tiles are fetched into the pack cache only when the pack is downloaded."
    },
    {
     "id": "find",
@@ -35,7 +36,7 @@
     "id": "headroom",
     "name": "Headroom (Heritage and History items; Sky caches: radar 1 MB cap, Sentinel-2 20 MB cap, SILO pack 1.1 MB)",
     "alloc_gb": 0.4,
-    "measured_bytes": 1129812
+    "measured_bytes": 1184022
    }
   ]
  },

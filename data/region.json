@@ -109,5 +109,32 @@
    "url": "local analysis",
    "licence": "derived from CC BY 4.0 data"
   }
- ]
+ ],
+ "nsw_corridor": {
+  "bounds": [
+   151.6,
+   -29.12,
+   152.3,
+   -28.6
+  ],
+  "lga": {
+   "id": "nsw_tenterfield",
+   "name": "Tenterfield Shire (NSW)",
+   "bbox": [
+    151.3655,
+    -29.4275,
+    152.6314,
+    -28.2491
+   ],
+   "km2": null,
+   "url": "data/nsw/tenterfield_lga.geojson",
+   "asof": "2026-11-12"
+  },
+  "town": [
+   152.016,
+   -29.049
+  ],
+  "module": "data/nsw/region_nsw.json",
+  "built": "2026-12-16"
+ }
 }

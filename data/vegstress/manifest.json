@@ -20,17 +20,31 @@
   },
   "woody": {
    "name": "SLATS 2024 woody vegetation extent (Environment/SLATS layer 256, class Woody)",
-   "licence": "CC BY 4.0, © State of Queensland",
+   "licence": "CC BY 4.0, \u00a9 State of Queensland",
    "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/256"
   },
   "change": {
    "name": "SLATS 2023-2024 woody vegetation change (layer 257, clearing classes)",
-   "licence": "CC BY 4.0, © State of Queensland",
+   "licence": "CC BY 4.0, \u00a9 State of Queensland",
    "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/257"
   },
   "geology": {
    "name": "GSQ Detailed geology (GeologyDetailed layer 15)",
-   "licence": "CC BY 4.0, © State of Queensland"
+   "licence": "CC BY 4.0, \u00a9 State of Queensland"
+  },
+  "woody_nsw": {
+   "name": "NSW State Vegetation Type Map (SVTM Extant) vegetation formations, 5 m (woody: rainforests, wet/dry sclerophyll forests, grassy and semi-arid woodlands, forested wetlands)",
+   "licence": "CC BY 4.0, \u00a9 State of New South Wales (DCCEEW)",
+   "url": "https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map",
+   "asof": "2026-10-01"
+  },
+  "geology_nsw": {
+   "name": "NSW Seamless Geology rock units (bundled copy, fetched 2026-12-16)",
+   "licence": "CC BY 4.0, \u00a9 State of New South Wales (NSW Resources)"
+  },
+  "clearing_nsw": {
+   "name": "No NSW clearing series is wired: cleared land is not masked in the NSW corridor (SVTM non-woody classes still drop out as non-woody)",
+   "licence": null
   }
  },
  "areas": {
@@ -176,6 +190,49 @@
     "255": 1003284
    },
    "anomalies": 1019,
+   "age_days": 87
+  },
+  "tenterfield": {
+   "bb": [
+    151.9,
+    -29.1,
+    152.3,
+    -28.65
+   ],
+   "w": 2000,
+   "h": 2250,
+   "png": "data/vegstress/tenterfield.png",
+   "bytes": 8004364,
+   "scene": "2026-09-20",
+   "scene_ids": [
+    "41c42607-6ca5-4962-89f1-d28ad92cc1b7",
+    "3169921e-4318-4f45-8c99-e06645164123",
+    "5cfd410e-67dc-494e-b440-cc0daf79ecfb",
+    "f9281c3c-6f82-451e-a741-0c26eafeb215"
+   ],
+   "collections": [
+    "ga_s2bm_ard_3"
+   ],
+   "clear_frac": 0.9988,
+   "pre_scene": "2025-09-22",
+   "dnbr": true,
+   "woody_polys": null,
+   "woody_px": 2601059,
+   "woody_src": "nsw_svtm",
+   "change_polys": null,
+   "clearing_masked": false,
+   "geology_src": "nsw_geol",
+   "state": "NSW",
+   "geology_units": 42,
+   "classes": {
+    "0": 910837,
+    "10": 133,
+    "20": 2371,
+    "30": 812968,
+    "50": 260753,
+    "255": 2512938
+   },
+   "anomalies": 1917,
    "age_days": 87
   }
  },

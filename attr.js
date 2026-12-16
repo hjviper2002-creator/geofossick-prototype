@@ -1,13 +1,14 @@
-/* GeoFossick universal attribution (v=20261216c). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261216d). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
 'use strict';
 var QLD='© State of Queensland (Department of Natural Resources and Mines, Manufacturing and Regional and Rural Development) 2026';
-var BY={t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},BYNC={t:'CC BY-NC 4.0 (non-commercial)',u:'https://creativecommons.org/licenses/by-nc/4.0/'},
+var BY={t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},BYG={t:'CC BY (data.nsw.gov.au: Creative Commons Attribution; version not stated on the record)',u:'https://creativecommons.org/licenses/by/4.0/'},BYNC={t:'CC BY-NC 4.0 (non-commercial)',u:'https://creativecommons.org/licenses/by-nc/4.0/'},
     ESRI={t:'Esri terms of use: display with attribution, no offline caching or redistribution',u:'https://www.esri.com/en-us/legal/terms/full-master-agreement'},
     ODBL={t:'ODbL 1.0',u:'https://opendatacommons.org/licenses/odbl/1-0/'},OWN={t:'GeoFossick derived product (inputs credited here)',u:''};
 var CK='https://www.data.qld.gov.au/dataset/';
+var NSWR='© State of New South Wales (NSW Resources, Geological Survey of NSW)',NSWS='© Spatial Services, NSW Department of Customer Service';
 var BUILT='2026-12-11',T0=new Date();
 /* live:1 = fetched from the provider's service when shown; asof = date of the bundled copy (asofNote explains it); stale = days before a warning */
 var S={
@@ -81,7 +82,25 @@ var S={
  avoid_amp:{n:'Abandoned Mines Program: priority program sites (layer 14, status Priority = high or extreme risk) and mine openings areas (layer 110), bundled',c:QLD,l:BY,u:'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/AbandonedMines/MapServer',asof:'2026-12-12',stale:180},
  avoid_amp_b:{n:'Abandoned Mines Program mine openings (layer 45): open/exposed or unknown-collapse, not remediated, with a 15 m GeoFossick stay-back margin',c:QLD+'; margin added by GeoFossick (not an official distance)',l:BY,u:'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/AbandonedMines/MapServer',asof:'2026-12-11',stale:180},
  dcdb_tenure:{n:'Queensland Digital Cadastral Database tenure (LandParcelPropertyFramework layer 13, updated nightly)',c:QLD,l:BY,u:'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/PlanningCadastre/LandParcelPropertyFramework/MapServer/13',live:1},
- demo:{n:'GeoFossick disturbance demo: invented example events (not real detections)',c:'GeoFossick (example data)',l:{t:'Example data, no external source',u:''},u:'',asof:'2026-12-11',asofNote:'invented for the demo'}
+ demo:{n:'GeoFossick disturbance demo: invented example events (not real detections)',c:'GeoFossick (example data)',l:{t:'Example data, no external source',u:''},u:'',asof:'2026-12-11',asofNote:'invented for the demo'},
+ /* 20261216d NSW corridor (Wallangarra-Tenterfield). Licences checked 16 Dec 2026: data.nsw.gov.au catalogue licence 'Creative Commons Attribution' on every record below; GSNSW geoserver AccessConstraints 'CC-BY-4.0 International Attribution'; nsw.gov.au copyright page CC BY 4.0. */
+ nsw_geol:{n:'NSW Seamless Geology (rock units, faults), Geological Survey of NSW',c:NSWR,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-seamless-geology',asof:'2026-12-16',asofNote:'bundled copy fetched 16 Dec 2026 for Search this area; map layer is live; catalogue updated 3 Oct 2026'},
+ nsw_minocc:{n:'NSW Mineral Occurrences (GSNSW, WFS mineral-occurrence:mineral_occurrence)',c:NSWR,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-mineral-occurrences',asof:'2026-12-16',asofNote:'fetched 16 Dec 2026; catalogue updated 2 Oct 2026; NSW publishes no per-record update date'},
+ nsw_drill:{n:'NSW Drillholes - Mineral and Core Library (GSNSW)',c:NSWR,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-drillholes-mineral',asof:'2026-12-16',asofNote:'fetched 16 Dec 2026; no lithology, assay, dip or azimuth in the open WFS'},
+ nsw_titles:{n:'NSW exploration and mining titles, granted and applications (GSNSW)',c:NSWR,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-mining-titles',live:1,warn:'Title layer listed EL9619 with expiry 29 Nov 2026 on 16 Dec 2026: confirm current status in MinView.'},
+ nsw_tenure:{n:'NSW protected land: NPWS managed land and Forestry Corporation dedicated State forests',c:'© State of New South Wales (DCCEEW); © Forestry Corporation of NSW',l:BYG,u:'https://data.nsw.gov.au/data/dataset/npws-all-managed-land',asof:'2026-12-16',asofNote:'NPWS layer version date 30 Sep 2026; State forests fetched 16 Dec 2026'},
+ nsw_npws:{n:'NPWS managed land (DCCEEW, Tenure/NPWS_AllManagedLand)',c:'© State of New South Wales (Department of Climate Change, Energy, the Environment and Water)',l:BYG,u:'https://data.nsw.gov.au/data/dataset/npws-all-managed-land',asof:'2026-09-30',stale:120},
+ nsw_sf:{n:'NSW Dedicated State Forests (Forestry Corporation of NSW)',c:'© Forestry Corporation of NSW',l:BYG,u:'https://data.nsw.gov.au/data/dataset/state-forest',asof:'2026-12-16',asofNote:'fetched 16 Dec 2026; catalogue record updated 7 May 2026'},
+ nsw_lga:{n:'NSW Administrative Boundaries: Local Government Area (Tenterfield Shire)',c:NSWS,l:BY,u:'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Administrative_Boundaries/MapServer/1',asof:'2026-11-12',stale:180},
+ nsw_hydro:{n:'NSW Hydrography: hydrolines and waterfalls (Spatial Services)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-hydrography',live:1,warn:'Newest hydroline edit in the corridor is 21 Apr 2020. No stream order, depth or flow in this layer.'},
+ nsw_poi:{n:'NSW Points of Interest (Spatial Services)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-points-of-interest-poi',asof:'2021-05-31',asofNote:'newest POI edit in the corridor',stale:365},
+ nsw_shr:{n:'NSW State Heritage Register centroids and curtilages (Heritage NSW)',c:'© State of New South Wales (Heritage NSW, DCCEEW)',l:BYG,u:'https://data.nsw.gov.au/data/dataset/state-heritage-register-centroids9b5f6',asof:'2026-11-30'},
+ nsw_topo:{n:'NSW Topographic map tiles (Spatial Services NSW_Topo_Map)',c:NSWS,l:BY,u:'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Topo_Map/MapServer',live:1},
+ nsw_img:{n:'NSW imagery tiles (Spatial Services NSW_Imagery, best available imagery)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-imagery',live:1},
+ nsw_svtm:{n:'NSW State Vegetation Type Map (SVTM Extant) formations, 5 m: woody canopy mask for vegetation stress in the NSW corridor',c:'© State of New South Wales (DCCEEW)',l:{t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},u:'https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map',asof:'2026-10-01',asofNote:'SEED catalogue record date'},
+ nsw_firehist:{n:'NPWS Fire History - Wildfires and Prescribed Burns (fire mask for vegetation stress, NSW corridor)',c:'© State of New South Wales (DCCEEW)',l:{t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},u:'https://datasets.seed.nsw.gov.au/dataset/fire-history-wildfires-and-prescribed-burns-1e8b6',asof:'2026-12-07',asofNote:'SEED catalogue record date; fetched 16 Dec 2026'},
+ nsw_fesm:{n:'Fire Extent and Severity Mapping (FESM) 2016-17 to 2025-26 (fire mask, NSW corridor)',c:'© State of New South Wales (DCCEEW)',l:{t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},u:'https://datasets.seed.nsw.gov.au/dataset/fire-extent-and-severity-mapping-fesm',asof:'2026-10-14',asofNote:'SEED catalogue record date; no NSW clearing series is wired, so clearing is not masked in NSW'},
+ nsw_tenure_rule:{n:'GeoFossick land-access rule for NSW: the open NSW cadastre (Spatial Services) publishes no tenure field, so land outside the NPWS estate and State forests is treated as private land or a lease',c:'GeoFossick (rule, not data)',l:OWN,derived:1},
 };
 var GF_HIDDEN=[ /* feeds hidden because a keyless endpoint or the exact licence/credit text could not be confirmed (checked 2026-12-11) */
  {n:'Sentinel-5P NO2 and CH4',why:'No keyless tile service with confirmed terms. Copernicus Data Space needs a free account and OAuth token; the NASA GIBS TROPOMI NO2 tiles are keyless but their terms page could not be read to confirm the credit text; no keyless CH4 tiles found.'},
@@ -89,6 +108,10 @@ var GF_HIDDEN=[ /* feeds hidden because a keyless endpoint or the exact licence/
  {n:'Sentinel-3',why:'No keyless tile service found; Copernicus Australasia DISCOVER and Copernicus Data Space are download portals or need an account.'},
  {n:'Defence UXO map (uxo-map.defence.gov.au) and Defence estate maps',why:'defence.gov.au material is all rights reserved (personal, non-commercial use only; no use on other websites without written permission). Not shown; GeoFossick links to the Defence UXO map instead.'},
  {n:'Defence Aviation Area Regulations and ANEF (data.gov.au)',why:'Openly licensed (CC BY 3.0 AU) but they are airspace height and noise controls, not ground access prohibitions, so they are not Avoid zones.'},
+ {n:'NSW Land Tenure (DPIRD, Dec 2024, CC BY)',why:'Licence confirmed on data.nsw.gov.au, but the statewide download returned HTTP 403 on 16 Dec 2026, so it is not bundled. NSW tenure falls back to NPWS estate + State forests, with every other parcel treated as private land or a lease.'},
+ {n:'NSW Fossicking Districts (GSNSW, CC BY)',why:'Official layer exists (only Inverell Shire touches the corridor edge). Not drawn, because GeoFossick does not state or imply NSW fossicking rules; check NSW Resources.'},
+ {n:'ELVIS / NSW LiDAR coverage index',why:'The ELVIS index endpoint answered HTTP 401 and the NSW spatial portal was down on 16 Dec 2026, so NSW LiDAR capture coverage is not shown.'},
+ {n:'NSW Legacy Mines Program derelict mine sites and NSW mine subsidence districts',why:'No open spatial dataset with a confirmed licence was found on data.nsw.gov.au or SEED (searched 16 Dec 2026).'},
  {n:'BoM radar images',why:'Need a paid BoM data licence to show inside an app; GeoFossick links to the BoM radar page instead.'}];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function age(d){return Math.floor((Date.now()-new Date(d+'T00:00:00').getTime())/864e5);}

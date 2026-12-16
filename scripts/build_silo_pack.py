@@ -8,7 +8,7 @@ Usage: python3 scripts/build_silo_pack.py OUTDIR file1.nc [file2.nc ...]   (need
 import sys, json, gzip, os, datetime
 import numpy as np, netCDF4
 out = sys.argv[1]; files = sorted(sys.argv[2:])
-W, E, S, N = 151.40, 154.00, -29.00, -25.25
+W, E, S, N = 151.40, 154.00, -29.15, -25.25  # 20261216d: + NSW corridor
 days = []; grids = []
 for f in files:
     ds = netCDF4.Dataset(f)

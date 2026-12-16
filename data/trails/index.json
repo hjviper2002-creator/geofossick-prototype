@@ -1,13 +1,13 @@
 {
  "schema": "geofossick.trails/1",
- "built": "2026-12-11",
+ "built": "2026-12-16",
  "sources": [
   {
    "id": "qpws",
    "name": "QPWS Terrestrial protected areas: walking track (5), great walk (6), trail bike trail (9)",
    "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/ParksTerrestrialProtectedAreas/MapServer",
    "licence": "CC BY 4.0, State of Queensland",
-   "as_of": "2026-12-11",
+   "as_of": "2026-12-16",
    "as_of_basis": "fetched (service has no edit date)"
   },
   {
@@ -21,9 +21,9 @@
   {
    "id": "osm",
    "name": "OpenStreetMap highway=track and motorcycle-permitted paths",
-   "url": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+   "url": "https://overpass-api.de/api/interpreter",
    "licence": "ODbL, OpenStreetMap contributors",
-   "as_of": "2026-12-11",
+   "as_of": "2026-12-16",
    "as_of_basis": "Overpass timestamp_osm_base"
   }
  ],
@@ -218,6 +218,29 @@
      "km": 1.9
     }
    }
+  },
+  {
+   "id": "nsw_tenterfield",
+   "bbox": [
+    151.6,
+    -29.12,
+    152.3,
+    -28.6
+   ],
+   "url": "data/trails/nsw_tenterfield.json",
+   "bytes": 639455,
+   "counts": {
+    "walk": {
+     "tracks": 67,
+     "named": 46,
+     "km": 61.1
+    },
+    "4wd": {
+     "tracks": 615,
+     "named": 314,
+     "km": 806.0
+    }
+   }
   }
  ],
  "totals": {
@@ -240,12 +263,12 @@
    }
   },
   "4wd": {
-   "tracks": 61073,
-   "named": 49131,
-   "km": 27920.7,
+   "tracks": 61192,
+   "named": 49187,
+   "km": 28112.9,
    "by_src": {
     "QLD roads and tracks (4WD)": 45728,
-    "OpenStreetMap": 15345
+    "OpenStreetMap": 15464
    }
   }
  }

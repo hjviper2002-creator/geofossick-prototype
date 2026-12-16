@@ -8,8 +8,13 @@ const REGIONS = [
   ['Mary Valley',               [152.67, -26.43], 11],
   ['Stanthorpe / Granite Belt', [151.93, -28.65], 10.5],
   ['SE Queensland (all)',       [152.5, -27.3], 7],
+  ['Tenterfield / NSW corridor', [152.0, -28.93], 10.5], /* 20261216d: about 50 km south of Stanthorpe into NSW */
 ];
 const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
+/* 20261216d NSW corridor sources (licences checked 16 Dec 2026: data.nsw.gov.au catalogue 'Creative Commons Attribution'; GSNSW services AccessConstraints CC-BY-4.0) */
+const SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/', PGW = 'https://public-gs.geoscience.nsw.gov.au/geoserver/ows', SGW = 'https://gs-seamless.geoscience.nsw.gov.au/geoserver/ows';
+const ATTR_NSW = '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW), CC BY 4.0', ATTR_SIX = '© Spatial Services, NSW Department of Customer Service, CC BY 4.0';
+const wmsT = (base, layers) => base + '?service=WMS&version=1.3.0&request=GetMap&layers=' + layers + '&styles=&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=512&height=512&format=image/png&transparent=true';
 const ras = (tiles, o = {}) => ({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: o.attr || '' });
 const BASES = {
   sat:   { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
@@ -17,6 +22,8 @@ const BASES = {
   qtopo: { name: 'QLD Topographic basemap', src: ras(QG + 'Basemaps/QldMap_Topo/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
   qrel:  { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
   otm:   { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
+  nsw_topo: { name: 'NSW Topographic map (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: ATTR_SIX }) },
+  nsw_img:  { name: 'NSW imagery (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: 20, attr: ATTR_SIX }) },
   hill:  { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: 'Sources: Esri, Vantor, Airbus DS, USGS, NGA, NASA, CGIAR and others' }) },
   dem:   { name: 'Terrain shading (live from DEM tiles)', hillshade: true },
   none:  { name: 'None (plain background)', none: true },
@@ -57,13 +64,25 @@ const OVERLAYS = [
     paint: { 'circle-radius': 4, 'circle-color': '#7048e8', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' }, attr: 'Geoscience Australia, CC BY 4.0' },
   { id: 'towns', name: 'Townships (town & place names)', kind: 'tile', tileSize: 256, opacity: 1, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', attr: 'Esri, HERE, Garmin, (c) OpenStreetMap contributors, and the GIS user community' },
   { id: 'qfes', name: 'QFES bushfire warnings (needs local server, off on hosted test)', kind: 'qfes', attr: 'Queensland Fire Department / QFES' },
+  /* ---- 20261216d NSW corridor (GSQ stops at the border) ---- */
+  { id: 'nsw_geol', name: 'NSW Seamless Geology (GSNSW)', kind: 'tile', tileSize: 512, opacity: .45, minzoom: 8, url: wmsT(SGW, 'geology:rock_units_nsw'), attr: ATTR_NSW },
+  { id: 'nsw_minocc', name: 'NSW mineral occurrences (GSNSW)', kind: 'wfs', minzoom: 9, url: PGW, typeName: 'mineral-occurrence:mineral_occurrence',
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 15, 8], 'circle-color': '#e8590c', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#2b2b2b' }, attr: ATTR_NSW },
+  { id: 'nsw_drill', name: 'NSW mineral drillholes (GSNSW)', kind: 'wfs', minzoom: 10, url: PGW, typeName: 'drilling:drilling_drillholes_minerals',
+    paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#2b2b2b' }, attr: ATTR_NSW },
+  { id: 'nsw_titles', name: 'NSW exploration & mining titles (GSNSW)', kind: 'tile', tileSize: 512, opacity: .6, minzoom: 8, url: wmsT(PGW, 'mining-and-exploration:titles_title_granted,mining-and-exploration:titles_title_applications'), attr: ATTR_NSW },
+  { id: 'nsw_tenure', name: 'NSW protected land: NPWS estate & State forests (amber)', kind: 'gj', style: 'tenure', url: 'data/nsw/tenure_nsw.geojson', attr: ATTR_NSW },
+  { id: 'nsw_lga', name: 'Tenterfield Shire (NSW download region)', kind: 'gj', style: 'outline', url: 'data/nsw/tenterfield_lga.geojson', attr: ATTR_SIX },
+  { id: 'nsw_hydro', name: 'NSW watercourses & waterfalls (Spatial Services)', kind: 'export', opacity: .9, minzoom: 11,
+    url: arcExport(SIXP + 'NSW_Hydrography/MapServer', '1,3'), svc: SIXP + 'NSW_Hydrography/MapServer', idLayers: '1,3', attr: ATTR_SIX },
+  { id: 'nsw_poi', name: 'NSW points of interest (lookouts, camping, waterfalls)', kind: 'gj', style: 'poi', url: 'data/nsw/poi_nsw.geojson', attr: ATTR_SIX },
 ];
 // layer-menu categories: [id, title, open by default, overlay ids in menu order]
 const CATS = [
   ['hot', 'Hotspots', true, ['hotspot', 'unworked']],
-  ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp']],
-  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid']],
-  ['water', 'Water & tracks', false, ['streams', 'trails']],
+  ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp', 'nsw_geol', 'nsw_minocc', 'nsw_drill']],
+  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid', 'nsw_tenure', 'nsw_titles', 'nsw_lga']],
+  ['water', 'Water & tracks', false, ['streams', 'trails', 'nsw_hydro', 'nsw_poi']],
   ['ref', 'Reference', true, ['roads', 'towns']],
   ['haz', 'Hazards', false, ['qfes']],
 ];
@@ -152,12 +171,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216c'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
+  if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
+    try { const gj = await fetchJSON(o.url + '?v=20261216d'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -237,7 +258,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261216c');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261216d');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -262,6 +283,20 @@ function addOverlays() {
       map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'fill-color': col, 'fill-opacity': .32 } });
       map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'line-color': col, 'line-width': 2 } });
       o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line'];
+    } else if (o.kind === 'gj') { /* 20261216d: protected land amber (never green), outline, POI */
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      if (o.style === 'tenure') {
+        map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'fill-color': '#ffb000', 'fill-opacity': .25 } });
+        map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': 1.5 } });
+        map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 9, layout: { visibility: v, 'text-field': ['concat', ['get', 'n'], '\n', ['get', 't'], ' · observe and identify only'], 'text-size': 11, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+        o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line', 'ov-' + o.id + '-lbl'];
+      } else if (o.style === 'outline') {
+        map.addLayer({ id: 'ov-' + o.id, type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#5c4b8a', 'line-width': 2, 'line-dasharray': [3, 2] } });
+      } else {
+        map.addLayer({ id: 'ov-' + o.id, type: 'circle', source: 'ov-' + o.id, minzoom: 9, layout: { visibility: v }, paint: { 'circle-radius': 4, 'circle-color': '#0b7285', 'circle-stroke-width': 1, 'circle-stroke-color': '#fff' } });
+        map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 11, layout: { visibility: v, 'text-field': ['get', 'n'], 'text-size': 11, 'text-offset': [0, 1], 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#0b4f5c', 'text-halo-color': '#fff', 'text-halo-width': 1.2 } });
+        o.layers = ['ov-' + o.id, 'ov-' + o.id + '-lbl'];
+      }
     } else if (o.kind === 'qfes') {
       map.addSource('ov-qfes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
       map.addLayer({ id: 'ov-qfes', type: 'fill', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'fill-color': '#e03131', 'fill-opacity': .35 } });
@@ -303,10 +338,12 @@ map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault
 map.on('click', () => { if ((window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 async function showInfo(e) {
   const hits = [];
-  const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
+  const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs' || o.kind === 'gj') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
   hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '<button type="button" class="ar-act" data-favhot="' + p.id + '" data-c="' + e.lngLat.lng.toFixed(6) + ',' + e.lngLat.lat.toFixed(6) + '">☆ Save cell ' + p.id + '</button></div>'));
-  fs.slice(0, 5).forEach(f => hits.push(`<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
+  fs.sort((a, b) => (b.layer.id === 'ov-nsw_tenure') - (a.layer.id === 'ov-nsw_tenure')); /* protected label always shown first */
+  fs.slice(0, 5).forEach(f => hits.push(f.layer.id === 'ov-nsw_tenure' ? '<div class="gf-item"><b>' + hesc(f.properties.n) + '</b> (' + hesc(f.properties.t) + ', NSW)<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' + (window.gfSrc ? gfSrc(f.properties.src || 'nsw_tenure', { date: f.properties.asof }) : '') + '</div>'
+    : `<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
   const c = map.getCanvas(), b = map.getBounds();
   for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {
     try {
@@ -324,7 +361,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261216c').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261216d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -363,6 +400,11 @@ function keyEntries() {
     roads: () => ['Roads', [[KS.sym('═'), 'Road and street lines with road names (Esri reference overlay).']]],
     towns: () => ['Townships', [[KS.sym('Aa'), 'Town, locality and place names (Esri reference overlay).']]],
     avoid: () => ['Avoid zones (no-go for routing)', [[KS.sym('⛔'), 'Red and black hatch: official Defence and prohibited areas, Abandoned Mines Program priority sites and open or unknown unremediated mine openings. Routes never go into or through them.'], [KS.fill('#fff4e6', '#f08c00'), 'Amber outline (Permits, Route builder): protected land, leases, private land. Visible and passable; observe only, no specimen removal.']], 'Avoid blocks routing only: hotspots and predictions inside are still shown.'],
+    nsw_tenure: () => ['NSW protected land (NPWS estate, State forests)', [[KS.fill('#ffb000', '#d97b00', .25), 'Amber: national parks, nature reserves, State conservation areas and State forests. Observe and identify only, specimen removal prohibited. Passable for routing; never green.']]],
+    nsw_lga: () => ['Tenterfield Shire (NSW)', [[KS.sym('┄'), 'Dashed purple: the Tenterfield Shire LGA boundary used for the NSW download region.']]],
+    nsw_poi: () => ['NSW points of interest', [[KS.dot('#0b7285'), 'Lookouts, camping and picnic areas, rest areas, waterfalls, historic sites, quarries, peaks (NSW Spatial Services).']]],
+    nsw_minocc: () => ['NSW mineral occurrences (GSNSW)', [[KS.dot('#e8590c'), 'Recorded NSW mineral occurrence (dark ring). Press and hold for details.']]],
+    nsw_drill: () => ['NSW mineral drillholes (GSNSW)', [[KS.dot('#1971c2'), 'NSW mineral drillhole (dark ring).']]],
     qfes: () => ['QFES bushfire warnings', [[KS.fill('#e03131', '#c92a2a'), 'Current bushfire warning area.']], stat.qfes === 'err' ? 'Not available right now (on the hosted test it needs the local server).' : ''],
   };
   for (const c of CATS) for (const id of c[3]) {
@@ -411,7 +453,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261216c'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261216d'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

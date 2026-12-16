@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261216c';
+var V='20261216d';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -109,7 +109,7 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261216c): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20261216d): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true">⌖</span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);
@@ -160,7 +160,7 @@ function minesMap(quiet){var d=window.__minesData;var add=function(gj){window.__
   if(d)add(d);else fetch('data/historic_mines.geojson?v='+V).then(function(r){return r.json();}).then(add);}
 function legendHtml(gj){var c={open:0,col:0,unk:0,lid:0};gj.features.forEach(function(f){var p=f.properties;if(p.k==='lidar')c.lid++;else if(p.collapse==='Open/Exposed')c.open++;else if(p.collapse==='Collapsed/Infilled')c.col++;else c.unk++;});
   return '<div class="mn-leg"><div><i class="mk" style="background:#e03131"></i>Open/exposed: '+c.open+'</div><div><i class="mk" style="background:#f08c00"></i>Collapsed/infilled: '+c.col+'</div><div><i class="mk" style="background:#868e96"></i>Status unknown: '+c.unk+'</div><div><i class="mk" style="border:2px solid #9c36b5"></i>LiDAR candidates (not confirmed): '+c.lid+'</div><div><i class="mk" style="background:#e0313133;border:1px dashed #e03131"></i>Stay-back '+G.meta.stay_back_m+' m (placeholder, zoom 14+)</div></div>'+
-   '<div class="hb-note">Mine points cover the whole focus square plus Stanthorpe. LiDAR candidates exist only where depression detection has been run (Gympie 1 m windows); the purple outline is where LiDAR exists ('+(window.gfRegion?Math.round(gfRegion.lidar.frac_of_land*100)+'% of the square\'s land':'')+'). No candidates are shown where LiDAR has not been processed. Source: '+esc(gj.meta&&gj.meta.source)+'.</div>';}
+   '<div class="hb-note">Mine points cover the whole focus square plus Stanthorpe and the NSW corridor (NSW workings come from GSNSW mineral occurrence work descriptions; NSW publishes no open collapse status, so they show "Not recorded" and are never Avoid zones). LiDAR candidates exist only where depression detection has been run (Gympie 1 m windows); the purple outline is where LiDAR exists ('+(window.gfRegion?Math.round(gfRegion.lidar.frac_of_land*100)+'% of the square\'s land':'')+'). No candidates are shown where LiDAR has not been processed. Source: '+esc(gj.meta&&gj.meta.source)+'.</div>';}
 function minesSafety(){var gj=window.__minesData;openPanel('Collapse status and stay-back guide','<ul class="mn-guide"><li><b>Open/exposed</b>: an unprotected opening. Never approach the collar.</li><li><b>Collapsed/infilled</b>: may still subside; ground near it can be hollow.</li><li><b>Unknown</b>: treat as open.</li><li><b>LiDAR candidate</b>: a depression in the terrain model that may be a shaft. Candidate, not confirmed.</li></ul><div class="hb-warn">Stay-back distance '+G.meta.stay_back_m+' m is a placeholder until a Department figure is found.</div>'+(gj?legendHtml(gj):''),['amp_b','lidar','lidcov']);}
 /* ---------- events ---------- */
 function onHome(e){var pk=e.target.closest('.pk-dl,.pk-del');if(pk){if(pk.classList.contains('pk-dl'))downloadPack(pk.dataset.pk);else deletePack(pk.dataset.pk);return;}var b=e.target.closest('[data-go],[data-act],[data-tool]');if(!b||b.getAttribute('aria-disabled'))return;

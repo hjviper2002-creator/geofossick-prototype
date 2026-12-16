@@ -1,11 +1,11 @@
-/* GeoFossick safety and planning stack (batch two, v=20261216c). Lazy-loaded from the Trail hub "Safety and planning" card.
+/* GeoFossick safety and planning stack (batch two, v=20261216d). Lazy-loaded from the Trail hub "Safety and planning" card.
    On-device only: hiker and vehicle profiles, permits (localStorage), medical alerts (AES-GCM in IndexedDB, never sent, never cached by the service worker).
    No polling: data loads only when a button is tapped. Routing starts from the current GPS fix. Pathfinder default: Strict. National parks never turn green.
    12 Dec 2026 land access change: protected land, leases and private land are passable with a non-dismissible observe-only label (no specimen removal);
    Avoid zones (avoid.js) are hard no-go for routing only and never filter predictions. */
 (function(){
 'use strict';
-var V='20261216c',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261216d',LS='gfSafety',QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/{x}/{y}.png';
 var OVERPASS='https://maps.mail.ru/osm/tools/overpass/api/interpreter';
 var CAN=null,CANP=null;
@@ -106,7 +106,7 @@ function seg(p1,p2,p3,p4){var d=(p4[1]-p3[1])*(p2[0]-p1[0])-(p4[0]-p3[0])*(p2[1]
 function loadParks(){if(!RT)return Promise.resolve();var b=RT.line.reduce(function(a,p){return [Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[0]),Math.max(a[3],p[1])];},[999,999,-999,-999]);
   return queryParks(b).then(function(g){PARKS=g;compute();draw();});}
 function queryParks(b){var u=QG+'Environment/ParksTerrestrialProtectedAreas/MapServer/10/query?f=geojson&where=1%3D1&geometry='+b.map(function(x){return x.toFixed(4);}).join(',')+'&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=*&outSR=4326&geometryPrecision=5&maxAllowableOffset=0.0005';
-  return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+  return fetch(u).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(g){return (window.gfNSW?gfNSW.parks(b):Promise.resolve([])).then(function(n){g.features=(g.features||[]).concat(n);return g;});});}
 function rehearseHtml(){var h='<div class="sf-row"><label><input type="radio" name="sftr" data-tr="walk"'+(P.travel==='walk'?' checked':'')+'> Walk</label><label><input type="radio" name="sftr" data-tr="drive"'+(P.travel==='drive'?' checked':'')+'> Drive ('+esc(P.vehicle.name)+')</label></div>'+
   '<div class="ep-row"><button type="button" data-a="build">Plan from my GPS</button><button type="button" data-a="anchor">Anchor at map centre</button>'+(P.anchors.length?'<button type="button" data-a="clranc">Clear anchors ('+P.anchors.length+')</button>':'')+'</div><div class="hb-note" id="sf-msg"></div>';
   if(!RT)return h+'<div class="hb-note">Start = your current GPS position. Stops = today\'s Route planner stops, then your anchors. Legs are straight lines between stops (no road or track routing yet); terrain from the AWS Terrarium DEM.</div>'+src(['dem','safety_model']);

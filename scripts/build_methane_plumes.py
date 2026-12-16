@@ -6,7 +6,7 @@ Licence: CC BY-NC-SA 4.0 (UNEP IMEO, Eye on Methane FAQ). Non-commercial: privat
 Usage: python3 scripts/build_methane_plumes.py plumes_csv.zip OUT.geojson LAST_MODIFIED"""
 import sys, zipfile, csv, io, json
 zp, out, lm = sys.argv[1], sys.argv[2], sys.argv[3]
-W, E, S, N = 151.40, 154.46, -29.00, -25.25
+W, E, S, N = 151.40, 154.46, -29.15, -25.25  # 20261216d: + NSW corridor
 z = zipfile.ZipFile(zp)
 name = [n for n in z.namelist() if n.endswith('plumes.csv')][0]
 rows = list(csv.DictReader(io.TextIOWrapper(z.open(name), encoding='utf-8-sig')))

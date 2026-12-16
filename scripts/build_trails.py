@@ -13,7 +13,7 @@ REG = json.load(open(os.path.join(ROOT, 'data/region.json'))); PK = json.load(op
 SQ = REG['bounds']; ST = REG['stanthorpe']['bounds']
 QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/'
 PARKS = QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer'; RT = QG + 'Transportation/RoadsAndTracks/MapServer/10'
-OVP = 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+OVP = os.environ.get('GF_OVP', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter')  # 20261216d: mirror selectable (maps.mail.ru timed out)
 def http(u, data=None, name=None):
     p = os.path.join(CACHE, name) if name else None
     if p and os.path.exists(p) and '--fresh' not in sys.argv: return json.load(open(p))

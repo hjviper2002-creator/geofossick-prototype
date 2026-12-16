@@ -1,1 +1,3631 @@
-{"schema":"geofossick.vegbaseline/1","built":"2026-12-16 (AEST)","sources":{"sentinel2":{"collections":["ga_s2am_ard_3","ga_s2bm_ard_3","ga_s2cm_ard_3"],"stac":"https://explorer.dea.ga.gov.au/stac","data":"https://dea-public-data.s3.ap-southeast-2.amazonaws.com/","licence":"CC BY 4.0","attribution":"Geoscience Australia, Digital Earth Australia","bands":"nbart_red (B4), nbart_red_edge_1 (B5), nbart_nir_1 (B8), nbart_nir_2 (B8A), cloud/shadow mask oa_fmask==1"},"landsat":{"collections":["ga_ls5t_ard_3","ga_ls7e_ard_3","ga_ls8c_ard_3","ga_ls9c_ard_3"],"stac":"https://explorer.dea.ga.gov.au/stac","licence":"CC BY 4.0","bands":"nbart_red, nbart_nir; NDVI only (Landsat has no red-edge)","archive_start_source":"https://explorer.dea.ga.gov.au/stac/collections/ga_ls5t_ard_3 (temporal extent starts 1986-08-15)"},"fire_mask":{"name":"QLD Fire scar mapping (Landsat 1987-2016, Landsat+S2 2016, S2 annual 2017-2026 current)","url":"https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/FireScarMapping/MapServer","licence":"CC BY 4.0","note":"annual polygons; \"current\" layer = 2026 to date of query"},"clearing_mask":{"name":"SLATS woody vegetation clearing 1988-2018 periods + woody vegetation change 2018-2024 (woody_chg = Clearing)","url":"https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer","licence":"CC BY 4.0"},"woody":{"name":"SLATS 2024 woody vegetation extent (woody_extent_2024 = 1)","licence":"CC BY 4.0"},"qimagery":"NOT used: data.qld lists Queensland Imagery ortho basemap as CC BY-NC 4.0; licence not confirmed for app use -> link-only"},"earliest_scene_per_area":{"sunshine_coast":{"ls":[["1987-05-22","1987-05-22","1987-07-16"],5004],"s2":[["2015-10-19","2015-10-23","2015-10-23"],2278]},"noosa":{"ls":[["1987-05-22","1987-05-22","1987-07-16"],4989],"s2":[["2015-10-19","2015-10-23","2015-10-23"],3789]},"gympie":{"ls":[["1987-05-22","1987-05-22","1987-07-16"],5187],"s2":[["2015-10-19","2015-10-23","2015-10-23"],5343]},"southern_downs":{"ls":[["1986-08-21","1987-05-22","1987-05-22"],5942],"s2":[["2015-10-19","2015-10-19","2015-10-23"],5379]}},"date_range":{"baseline_end":"SON 2026 (through 2026-11-30)","recent_10m_window":"2023-12-01..2026-11-30"},"scene_counts":{"north_grid_ls":{"scenes_selected":1352,"scenes_failed":0,"season_years":159,"first_season":"MAM 1987","last_season":"SON 2026"},"north_grid_s2":{"scenes_selected":537,"scenes_failed":0,"season_years":45,"first_season":"SON 2015","last_season":"SON 2026"},"sdowns_grid_ls":{"scenes_selected":1529,"scenes_failed":0,"season_years":159,"first_season":"MAM 1987","last_season":"SON 2026"},"sdowns_grid_s2":{"scenes_selected":540,"scenes_failed":0,"season_years":45,"first_season":"SON 2015","last_season":"SON 2026"},"corridor_10m_s2":{"scenes_selected":432,"tasks":4925,"fails":0,"scene_block_obs_used":4485,"K":3}},"runtime_s":{"north_coarse":1945,"sdowns_coarse":1726,"corridor_10m":1250},"sampling":"90 m tier: per season-year and DEA tile, the 2 lowest-cloud scenes (LS7 post-2003 penalised +40 for SLC-off). 10 m tier: per season-year and MGRS tile, the 3 lowest-cloud scenes. Archive not downloaded in full.","sizes_MB_per_area":{"gympie":{"90m_ls_ndvi":7.07,"90m_s2_ndre":6.66,"90m_s2_ndvi":7.07,"90m_masks":0.5,"10m_s2_ndvi":15.31,"10m_s2_ndre":10.4,"10m_masks":0.22,"total_MB":47.23},"noosa":{"90m_ls_ndvi":0.48,"90m_s2_ndre":0.46,"90m_s2_ndvi":0.46,"90m_masks":0.03,"total_MB":1.43},"sunshine_coast":{"90m_ls_ndvi":2.51,"90m_s2_ndre":2.44,"90m_s2_ndvi":2.51,"90m_masks":0.18,"10m_s2_ndvi":8.62,"10m_s2_ndre":5.97,"10m_masks":0.09,"total_MB":22.31},"southern_downs":{"90m_s2_ndvi":7.03,"90m_s2_ndre":6.42,"90m_ls_ndvi":7.06,"90m_masks":0.41,"10m_s2_ndvi":0.24,"10m_s2_ndre":0.16,"10m_masks":0.01,"total_MB":21.32}},"grand_total_MB":92.29,"files":1948,"area_assignment":"each tile is attributed to the LGA holding most of its pixels; Noosa shares border tiles with Gympie/Sunshine Coast, so its labelled total is small although 6 x 90 m tiles cover it","tiles":[{"id":"north_r000_c000","tier":"90m","bbox":[151.75,-25.9804,151.9804,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c001","tier":"90m","bbox":[151.9804,-25.9804,152.2108,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c002","tier":"90m","bbox":[152.2108,-25.9804,152.4412,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c003","tier":"90m","bbox":[152.4412,-25.9804,152.6716,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c004","tier":"90m","bbox":[152.6716,-25.9804,152.902,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c005","tier":"90m","bbox":[152.902,-25.9804,153.1324,-25.75],"area":"gympie","px":[256,256]},{"id":"north_r000_c006","tier":"90m","bbox":[153.1324,-25.9804,153.1999,-25.75],"area":"gympie","px":[75,256]},{"id":"north_r001_c000","tier":"90m","bbox":[151.75,-26.2108,151.9804,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c001","tier":"90m","bbox":[151.9804,-26.2108,152.2108,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c002","tier":"90m","bbox":[152.2108,-26.2108,152.4412,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c003","tier":"90m","bbox":[152.4412,-26.2108,152.6716,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c004","tier":"90m","bbox":[152.6716,-26.2108,152.902,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c005","tier":"90m","bbox":[152.902,-26.2108,153.1324,-25.9804],"area":"gympie","px":[256,256]},{"id":"north_r001_c006","tier":"90m","bbox":[153.1324,-26.2108,153.1999,-25.9804],"area":"gympie","px":[75,256]},{"id":"north_r002_c001","tier":"90m","bbox":[151.9804,-26.4412,152.2108,-26.2108],"area":"gympie","px":[256,256]},{"id":"north_r002_c002","tier":"90m","bbox":[152.2108,-26.4412,152.4412,-26.2108],"area":"gympie","px":[256,256]},{"id":"north_r002_c003","tier":"90m","bbox":[152.4412,-26.4412,152.6716,-26.2108],"area":"gympie","px":[256,256]},{"id":"north_r002_c004","tier":"90m","bbox":[152.6716,-26.4412,152.902,-26.2108],"area":"gympie","px":[256,256]},{"id":"north_r002_c005","tier":"90m","bbox":[152.902,-26.4412,153.1324,-26.2108],"area":"noosa","px":[256,256]},{"id":"north_r003_c001","tier":"90m","bbox":[151.9804,-26.6716,152.2108,-26.4412],"area":"gympie","px":[256,256]},{"id":"north_r003_c002","tier":"90m","bbox":[152.2108,-26.6716,152.4412,-26.4412],"area":"gympie","px":[256,256]},{"id":"north_r003_c003","tier":"90m","bbox":[152.4412,-26.6716,152.6716,-26.4412],"area":"gympie","px":[256,256]},{"id":"north_r003_c004","tier":"90m","bbox":[152.6716,-26.6716,152.902,-26.4412],"area":"sunshine_coast","px":[256,256]},{"id":"north_r003_c005","tier":"90m","bbox":[152.902,-26.6716,153.1324,-26.4412],"area":"sunshine_coast","px":[256,256]},{"id":"north_r004_c003","tier":"90m","bbox":[152.4412,-26.902,152.6716,-26.6716],"area":"sunshine_coast","px":[256,256]},{"id":"north_r004_c004","tier":"90m","bbox":[152.6716,-26.902,152.902,-26.6716],"area":"sunshine_coast","px":[256,256]},{"id":"north_r004_c005","tier":"90m","bbox":[152.902,-26.902,153.1324,-26.6716],"area":"sunshine_coast","px":[256,256]},{"id":"north_r004_c006","tier":"90m","bbox":[153.1324,-26.902,153.1999,-26.6716],"area":"sunshine_coast","px":[75,256]},{"id":"north_r005_c004","tier":"90m","bbox":[152.6716,-26.9902,152.902,-26.902],"area":"sunshine_coast","px":[256,98]},{"id":"north_r005_c005","tier":"90m","bbox":[152.902,-26.9902,153.1324,-26.902],"area":"sunshine_coast","px":[256,98]},{"id":"north_r005_c006","tier":"90m","bbox":[153.1324,-26.9902,153.1999,-26.902],"area":"sunshine_coast","px":[75,98]},{"id":"sdowns_r000_c000","tier":"90m","bbox":[151.35,-28.1604,151.5804,-27.93],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r000_c001","tier":"90m","bbox":[151.5804,-28.1604,151.8108,-27.93],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r000_c002","tier":"90m","bbox":[151.8108,-28.1604,152.0412,-27.93],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r000_c003","tier":"90m","bbox":[152.0412,-28.1604,152.2716,-27.93],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r000_c004","tier":"90m","bbox":[152.2716,-28.1604,152.5002,-27.93],"area":"southern_downs","px":[254,256]},{"id":"sdowns_r001_c000","tier":"90m","bbox":[151.35,-28.3908,151.5804,-28.1604],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r001_c001","tier":"90m","bbox":[151.5804,-28.3908,151.8108,-28.1604],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r001_c002","tier":"90m","bbox":[151.8108,-28.3908,152.0412,-28.1604],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r001_c003","tier":"90m","bbox":[152.0412,-28.3908,152.2716,-28.1604],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r001_c004","tier":"90m","bbox":[152.2716,-28.3908,152.5002,-28.1604],"area":"southern_downs","px":[254,256]},{"id":"sdowns_r002_c000","tier":"90m","bbox":[151.35,-28.6212,151.5804,-28.3908],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r002_c001","tier":"90m","bbox":[151.5804,-28.6212,151.8108,-28.3908],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r002_c002","tier":"90m","bbox":[151.8108,-28.6212,152.0412,-28.3908],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r002_c003","tier":"90m","bbox":[152.0412,-28.6212,152.2716,-28.3908],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r002_c004","tier":"90m","bbox":[152.2716,-28.6212,152.5002,-28.3908],"area":"southern_downs","px":[254,256]},{"id":"sdowns_r003_c000","tier":"90m","bbox":[151.35,-28.8516,151.5804,-28.6212],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r003_c001","tier":"90m","bbox":[151.5804,-28.8516,151.8108,-28.6212],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r003_c002","tier":"90m","bbox":[151.8108,-28.8516,152.0412,-28.6212],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r003_c003","tier":"90m","bbox":[152.0412,-28.8516,152.2716,-28.6212],"area":"southern_downs","px":[256,256]},{"id":"sdowns_r004_c000","tier":"90m","bbox":[151.35,-29.0703,151.5804,-28.8516],"area":"southern_downs","px":[256,243]},{"id":"sdowns_r004_c001","tier":"90m","bbox":[151.5804,-29.0703,151.8108,-28.8516],"area":"southern_downs","px":[256,243]},{"id":"sdowns_r004_c002","tier":"90m","bbox":[151.8108,-29.0703,152.0412,-28.8516],"area":"southern_downs","px":[256,243]},{"id":"c_151.60_-28.80","tier":"10m","bbox":[151.6,-28.8,151.65,-28.75],"area":"southern_downs","px":[500,500]},{"id":"c_151.65_-28.90","tier":"10m","bbox":[151.65,-28.9,151.70000000000002,-28.849999999999998],"area":"southern_downs","px":[500,500]},{"id":"c_151.70_-28.85","tier":"10m","bbox":[151.7,-28.85,151.75,-28.8],"area":"southern_downs","px":[500,500]},{"id":"c_151.70_-28.90","tier":"10m","bbox":[151.7,-28.9,151.75,-28.849999999999998],"area":"southern_downs","px":[500,500]},{"id":"c_151.75_-28.65","tier":"10m","bbox":[151.75,-28.65,151.8,-28.599999999999998],"area":"southern_downs","px":[500,500]},{"id":"c_152.05_-28.70","tier":"10m","bbox":[152.05,-28.7,152.10000000000002,-28.65],"area":"southern_downs","px":[500,500]},{"id":"c_152.10_-26.15","tier":"10m","bbox":[152.1,-26.15,152.15,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.10_-28.40","tier":"10m","bbox":[152.1,-28.4,152.15,-28.349999999999998],"area":"southern_downs","px":[500,500]},{"id":"c_152.15_-26.00","tier":"10m","bbox":[152.15,-26.0,152.20000000000002,-25.95],"area":"gympie","px":[500,500]},{"id":"c_152.15_-26.05","tier":"10m","bbox":[152.15,-26.05,152.20000000000002,-26.0],"area":"gympie","px":[500,500]},{"id":"c_152.15_-26.10","tier":"10m","bbox":[152.15,-26.1,152.20000000000002,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.15_-26.15","tier":"10m","bbox":[152.15,-26.15,152.20000000000002,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.15_-26.20","tier":"10m","bbox":[152.15,-26.2,152.20000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.05","tier":"10m","bbox":[152.2,-26.05,152.25,-26.0],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.10","tier":"10m","bbox":[152.2,-26.1,152.25,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.15","tier":"10m","bbox":[152.2,-26.15,152.25,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.20","tier":"10m","bbox":[152.2,-26.2,152.25,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.25","tier":"10m","bbox":[152.2,-26.25,152.25,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.20_-26.50","tier":"10m","bbox":[152.2,-26.5,152.25,-26.45],"area":"gympie","px":[500,500]},{"id":"c_152.25_-26.10","tier":"10m","bbox":[152.25,-26.1,152.3,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.25_-26.20","tier":"10m","bbox":[152.25,-26.2,152.3,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.25_-26.25","tier":"10m","bbox":[152.25,-26.25,152.3,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.30_-26.10","tier":"10m","bbox":[152.3,-26.1,152.35000000000002,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.30_-26.20","tier":"10m","bbox":[152.3,-26.2,152.35000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.00","tier":"10m","bbox":[152.35,-26.0,152.4,-25.95],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.05","tier":"10m","bbox":[152.35,-26.05,152.4,-26.0],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.10","tier":"10m","bbox":[152.35,-26.1,152.4,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.15","tier":"10m","bbox":[152.35,-26.15,152.4,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.20","tier":"10m","bbox":[152.35,-26.2,152.4,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.35_-26.25","tier":"10m","bbox":[152.35,-26.25,152.4,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.00","tier":"10m","bbox":[152.4,-26.0,152.45000000000002,-25.95],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.05","tier":"10m","bbox":[152.4,-26.05,152.45000000000002,-26.0],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.10","tier":"10m","bbox":[152.4,-26.1,152.45000000000002,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.15","tier":"10m","bbox":[152.4,-26.15,152.45000000000002,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.20","tier":"10m","bbox":[152.4,-26.2,152.45000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.40_-26.25","tier":"10m","bbox":[152.4,-26.25,152.45000000000002,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.45_-26.00","tier":"10m","bbox":[152.45,-26.0,152.5,-25.95],"area":"gympie","px":[500,500]},{"id":"c_152.45_-26.05","tier":"10m","bbox":[152.45,-26.05,152.5,-26.0],"area":"gympie","px":[500,500]},{"id":"c_152.45_-26.15","tier":"10m","bbox":[152.45,-26.15,152.5,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.45_-26.20","tier":"10m","bbox":[152.45,-26.2,152.5,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.45_-26.25","tier":"10m","bbox":[152.45,-26.25,152.5,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.50_-26.15","tier":"10m","bbox":[152.5,-26.15,152.55,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.50_-26.20","tier":"10m","bbox":[152.5,-26.2,152.55,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.50_-26.25","tier":"10m","bbox":[152.5,-26.25,152.55,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.50_-26.30","tier":"10m","bbox":[152.5,-26.3,152.55,-26.25],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.15","tier":"10m","bbox":[152.55,-26.15,152.60000000000002,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.20","tier":"10m","bbox":[152.55,-26.2,152.60000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.30","tier":"10m","bbox":[152.55,-26.3,152.60000000000002,-26.25],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.35","tier":"10m","bbox":[152.55,-26.35,152.60000000000002,-26.3],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.45","tier":"10m","bbox":[152.55,-26.45,152.60000000000002,-26.4],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.50","tier":"10m","bbox":[152.55,-26.5,152.60000000000002,-26.45],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.55","tier":"10m","bbox":[152.55,-26.55,152.60000000000002,-26.5],"area":"gympie","px":[500,500]},{"id":"c_152.55_-26.60","tier":"10m","bbox":[152.55,-26.6,152.60000000000002,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.55_-26.65","tier":"10m","bbox":[152.55,-26.65,152.60000000000002,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.55_-26.70","tier":"10m","bbox":[152.55,-26.7,152.60000000000002,-26.65],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.60_-26.15","tier":"10m","bbox":[152.6,-26.15,152.65,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.20","tier":"10m","bbox":[152.6,-26.2,152.65,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.25","tier":"10m","bbox":[152.6,-26.25,152.65,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.30","tier":"10m","bbox":[152.6,-26.3,152.65,-26.25],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.35","tier":"10m","bbox":[152.6,-26.35,152.65,-26.3],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.45","tier":"10m","bbox":[152.6,-26.45,152.65,-26.4],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.50","tier":"10m","bbox":[152.6,-26.5,152.65,-26.45],"area":"gympie","px":[500,500]},{"id":"c_152.60_-26.60","tier":"10m","bbox":[152.6,-26.6,152.65,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.60_-26.65","tier":"10m","bbox":[152.6,-26.65,152.65,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.60_-26.70","tier":"10m","bbox":[152.6,-26.7,152.65,-26.65],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.65_-26.10","tier":"10m","bbox":[152.65,-26.1,152.70000000000002,-26.05],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.15","tier":"10m","bbox":[152.65,-26.15,152.70000000000002,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.20","tier":"10m","bbox":[152.65,-26.2,152.70000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.25","tier":"10m","bbox":[152.65,-26.25,152.70000000000002,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.30","tier":"10m","bbox":[152.65,-26.3,152.70000000000002,-26.25],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.35","tier":"10m","bbox":[152.65,-26.35,152.70000000000002,-26.3],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.40","tier":"10m","bbox":[152.65,-26.4,152.70000000000002,-26.349999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.45","tier":"10m","bbox":[152.65,-26.45,152.70000000000002,-26.4],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.50","tier":"10m","bbox":[152.65,-26.5,152.70000000000002,-26.45],"area":"gympie","px":[500,500]},{"id":"c_152.65_-26.65","tier":"10m","bbox":[152.65,-26.65,152.70000000000002,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.65_-26.70","tier":"10m","bbox":[152.65,-26.7,152.70000000000002,-26.65],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.70_-26.20","tier":"10m","bbox":[152.7,-26.2,152.75,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.35","tier":"10m","bbox":[152.7,-26.35,152.75,-26.3],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.40","tier":"10m","bbox":[152.7,-26.4,152.75,-26.349999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.45","tier":"10m","bbox":[152.7,-26.45,152.75,-26.4],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.50","tier":"10m","bbox":[152.7,-26.5,152.75,-26.45],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.55","tier":"10m","bbox":[152.7,-26.55,152.75,-26.5],"area":"gympie","px":[500,500]},{"id":"c_152.70_-26.80","tier":"10m","bbox":[152.7,-26.8,152.75,-26.75],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.75_-26.15","tier":"10m","bbox":[152.75,-26.15,152.8,-26.099999999999998],"area":"gympie","px":[500,500]},{"id":"c_152.75_-26.20","tier":"10m","bbox":[152.75,-26.2,152.8,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.75_-26.25","tier":"10m","bbox":[152.75,-26.25,152.8,-26.2],"area":"gympie","px":[500,500]},{"id":"c_152.75_-26.50","tier":"10m","bbox":[152.75,-26.5,152.8,-26.45],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.75_-26.55","tier":"10m","bbox":[152.75,-26.55,152.8,-26.5],"area":"gympie","px":[500,500]},{"id":"c_152.75_-26.60","tier":"10m","bbox":[152.75,-26.6,152.8,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.75_-26.80","tier":"10m","bbox":[152.75,-26.8,152.8,-26.75],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.80_-26.20","tier":"10m","bbox":[152.8,-26.2,152.85000000000002,-26.15],"area":"gympie","px":[500,500]},{"id":"c_152.80_-26.50","tier":"10m","bbox":[152.8,-26.5,152.85000000000002,-26.45],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.80_-26.60","tier":"10m","bbox":[152.8,-26.6,152.85000000000002,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.80_-26.80","tier":"10m","bbox":[152.8,-26.8,152.85000000000002,-26.75],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.80_-26.85","tier":"10m","bbox":[152.8,-26.85,152.85000000000002,-26.8],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.85_-26.60","tier":"10m","bbox":[152.85,-26.6,152.9,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.85_-26.65","tier":"10m","bbox":[152.85,-26.65,152.9,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.85_-26.85","tier":"10m","bbox":[152.85,-26.85,152.9,-26.8],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.90_-26.60","tier":"10m","bbox":[152.9,-26.6,152.95000000000002,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.90_-26.65","tier":"10m","bbox":[152.9,-26.65,152.95000000000002,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.95_-26.55","tier":"10m","bbox":[152.95,-26.55,153.0,-26.5],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.95_-26.60","tier":"10m","bbox":[152.95,-26.6,153.0,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.95_-26.65","tier":"10m","bbox":[152.95,-26.65,153.0,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_152.95_-26.70","tier":"10m","bbox":[152.95,-26.7,153.0,-26.65],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.00_-26.60","tier":"10m","bbox":[153.0,-26.6,153.05,-26.55],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.00_-26.65","tier":"10m","bbox":[153.0,-26.65,153.05,-26.599999999999998],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.00_-26.70","tier":"10m","bbox":[153.0,-26.7,153.05,-26.65],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.00_-26.75","tier":"10m","bbox":[153.0,-26.75,153.05,-26.7],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.00_-26.80","tier":"10m","bbox":[153.0,-26.8,153.05,-26.75],"area":"sunshine_coast","px":[500,500]},{"id":"c_153.05_-26.70","tier":"10m","bbox":[153.05,-26.7,153.10000000000002,-26.65],"area":"sunshine_coast","px":[500,500]}],"encoding":"value = (byte-1)/254*2-1 for NDVI/NDRE; byte 0 = no data. RGBA stats tiles: R=median, G=p10, B=p90, A=number of years (90 m) or scenes (10 m) used. flags tiles: R=low byte, G=high byte of a 12-bit mask, bit0=DJF 2024 ... bit11=SON 2026, set when that season median < p10. mask tiles: R=last burnt year-1900 (QLD fire scars), G=SLATS clearing period end year-1900, B=255 if woody (SLATS 2024 extent)."}
+{
+ "schema": "geofossick.vegbaseline/1",
+ "built": "2026-12-16 (AEST)",
+ "sources": {
+  "sentinel2": {
+   "collections": [
+    "ga_s2am_ard_3",
+    "ga_s2bm_ard_3",
+    "ga_s2cm_ard_3"
+   ],
+   "stac": "https://explorer.dea.ga.gov.au/stac",
+   "data": "https://dea-public-data.s3.ap-southeast-2.amazonaws.com/",
+   "licence": "CC BY 4.0",
+   "attribution": "Geoscience Australia, Digital Earth Australia",
+   "bands": "nbart_red (B4), nbart_red_edge_1 (B5), nbart_nir_1 (B8), nbart_nir_2 (B8A), cloud/shadow mask oa_fmask==1"
+  },
+  "landsat": {
+   "collections": [
+    "ga_ls5t_ard_3",
+    "ga_ls7e_ard_3",
+    "ga_ls8c_ard_3",
+    "ga_ls9c_ard_3"
+   ],
+   "stac": "https://explorer.dea.ga.gov.au/stac",
+   "licence": "CC BY 4.0",
+   "bands": "nbart_red, nbart_nir; NDVI only (Landsat has no red-edge)",
+   "archive_start_source": "https://explorer.dea.ga.gov.au/stac/collections/ga_ls5t_ard_3 (temporal extent starts 1986-08-15)"
+  },
+  "fire_mask": {
+   "name": "QLD Fire scar mapping (Landsat 1987-2016, Landsat+S2 2016, S2 annual 2017-2026 current)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/FireScarMapping/MapServer",
+   "licence": "CC BY 4.0",
+   "note": "annual polygons; \"current\" layer = 2026 to date of query"
+  },
+  "clearing_mask": {
+   "name": "SLATS woody vegetation clearing 1988-2018 periods + woody vegetation change 2018-2024 (woody_chg = Clearing)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer",
+   "licence": "CC BY 4.0"
+  },
+  "woody": {
+   "name": "SLATS 2024 woody vegetation extent (woody_extent_2024 = 1)",
+   "licence": "CC BY 4.0"
+  },
+  "qimagery": "NOT used: data.qld lists Queensland Imagery ortho basemap as CC BY-NC 4.0; licence not confirmed for app use -> link-only",
+  "nsw_masks": {
+   "woody": "NSW State Vegetation Type Map (SVTM Extant) formations, CC BY 4.0, DCCEEW (SEED nsw-state-vegetation-type-map, catalogue 2026-10-01)",
+   "fire": "NPWS Fire History - Wildfires and Prescribed Burns (SEED, CC BY 4.0, catalogue 2026-12-07) + Fire Extent and Severity Mapping 2016-17..2025-26 (CC BY 4.0); a season Y1-Y2 counts as Y2 (and masks both years)",
+   "clearing": "none: no open NSW clearing series is wired, so the G channel is 0 in NSW tiles and cleared land is not masked there",
+   "state": "NSW (tiles with area tenterfield_nsw)"
+  }
+ },
+ "earliest_scene_per_area": {
+  "sunshine_coast": {
+   "ls": [
+    [
+     "1987-05-22",
+     "1987-05-22",
+     "1987-07-16"
+    ],
+    5004
+   ],
+   "s2": [
+    [
+     "2015-10-19",
+     "2015-10-23",
+     "2015-10-23"
+    ],
+    2278
+   ]
+  },
+  "noosa": {
+   "ls": [
+    [
+     "1987-05-22",
+     "1987-05-22",
+     "1987-07-16"
+    ],
+    4989
+   ],
+   "s2": [
+    [
+     "2015-10-19",
+     "2015-10-23",
+     "2015-10-23"
+    ],
+    3789
+   ]
+  },
+  "gympie": {
+   "ls": [
+    [
+     "1987-05-22",
+     "1987-05-22",
+     "1987-07-16"
+    ],
+    5187
+   ],
+   "s2": [
+    [
+     "2015-10-19",
+     "2015-10-23",
+     "2015-10-23"
+    ],
+    5343
+   ]
+  },
+  "southern_downs": {
+   "ls": [
+    [
+     "1986-08-21",
+     "1987-05-22",
+     "1987-05-22"
+    ],
+    5942
+   ],
+   "s2": [
+    [
+     "2015-10-19",
+     "2015-10-19",
+     "2015-10-23"
+    ],
+    5379
+   ]
+  },
+  "tenterfield_nsw": {
+   "ls": [
+    [
+     "1987-05-22",
+     "1987-07-16",
+     "1987-09-11"
+    ],
+    2534
+   ],
+   "s2": [
+    [
+     "2015-10-19",
+     "2015-10-23",
+     "2015-10-23"
+    ],
+    3771
+   ]
+  }
+ },
+ "date_range": {
+  "baseline_end": "SON 2026 (through 2026-11-30)",
+  "recent_10m_window": "2023-12-01..2026-11-30"
+ },
+ "scene_counts": {
+  "north_grid_ls": {
+   "scenes_selected": 1352,
+   "scenes_failed": 0,
+   "season_years": 159,
+   "first_season": "MAM 1987",
+   "last_season": "SON 2026"
+  },
+  "north_grid_s2": {
+   "scenes_selected": 537,
+   "scenes_failed": 0,
+   "season_years": 45,
+   "first_season": "SON 2015",
+   "last_season": "SON 2026"
+  },
+  "sdowns_grid_ls": {
+   "scenes_selected": 1529,
+   "scenes_failed": 0,
+   "season_years": 159,
+   "first_season": "MAM 1987",
+   "last_season": "SON 2026"
+  },
+  "sdowns_grid_s2": {
+   "scenes_selected": 540,
+   "scenes_failed": 0,
+   "season_years": 45,
+   "first_season": "SON 2015",
+   "last_season": "SON 2026"
+  },
+  "corridor_10m_s2": {
+   "scenes_selected": 432,
+   "tasks": 4925,
+   "fails": 0,
+   "scene_block_obs_used": 4485,
+   "K": 3
+  },
+  "nswtent_grid": {
+   "ls": {
+    "collections": [
+     "ga_ls5t_ard_3",
+     "ga_ls7e_ard_3",
+     "ga_ls8c_ard_3",
+     "ga_ls9c_ard_3"
+    ],
+    "scenes_selected": 627,
+    "scenes_failed": 0,
+    "season_years": 159,
+    "first_season": "MAM 1987",
+    "last_season": "SON 2026",
+    "earliest_scene": "1987-05-22T23:06:32.121013Z",
+    "indices": {
+     "ndvi": {
+      "DJF": {
+       "years": 39,
+       "first": 1988,
+       "last": 2026
+      },
+      "MAM": {
+       "years": 40,
+       "first": 1987,
+       "last": 2026
+      },
+      "JJA": {
+       "years": 40,
+       "first": 1987,
+       "last": 2026
+      },
+      "SON": {
+       "years": 40,
+       "first": 1987,
+       "last": 2026
+      }
+     }
+    }
+   },
+   "s2": {
+    "collections": [
+     "ga_s2am_ard_3",
+     "ga_s2bm_ard_3",
+     "ga_s2cm_ard_3"
+    ],
+    "scenes_selected": 360,
+    "scenes_failed": 0,
+    "season_years": 45,
+    "first_season": "SON 2015",
+    "last_season": "SON 2026",
+    "earliest_scene": "2015-10-19T23:53:08.457000Z",
+    "indices": {
+     "ndvi": {
+      "DJF": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "MAM": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "JJA": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "SON": {
+       "years": 12,
+       "first": 2015,
+       "last": 2026
+      }
+     },
+     "ndre": {
+      "DJF": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "MAM": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "JJA": {
+       "years": 11,
+       "first": 2016,
+       "last": 2026
+      },
+      "SON": {
+       "years": 12,
+       "first": 2015,
+       "last": 2026
+      }
+     }
+    }
+   }
+  },
+  "nsw_forest_10m_s2": {
+   "scenes_selected": 144,
+   "tasks": 2130,
+   "fails": 0,
+   "scene_block_obs_used": 1735
+  }
+ },
+ "runtime_s": {
+  "north_coarse": 1945,
+  "sdowns_coarse": 1726,
+  "corridor_10m": 1250,
+  "nswtent_coarse": 849,
+  "nsw_forest_10m": 587
+ },
+ "sampling": "90 m tier: per season-year and DEA tile, the 2 lowest-cloud scenes (LS7 post-2003 penalised +40 for SLC-off). 10 m tier: per season-year and MGRS tile, the 3 lowest-cloud scenes. Archive not downloaded in full.",
+ "sizes_MB_per_area": {
+  "gympie": {
+   "90m_ls_ndvi": 7.07,
+   "90m_s2_ndre": 6.66,
+   "90m_s2_ndvi": 7.07,
+   "90m_masks": 0.5,
+   "10m_s2_ndvi": 15.31,
+   "10m_s2_ndre": 10.4,
+   "10m_masks": 0.22,
+   "total_MB": 47.23
+  },
+  "noosa": {
+   "90m_ls_ndvi": 0.48,
+   "90m_s2_ndre": 0.46,
+   "90m_s2_ndvi": 0.46,
+   "90m_masks": 0.03,
+   "total_MB": 1.43
+  },
+  "sunshine_coast": {
+   "90m_ls_ndvi": 2.51,
+   "90m_s2_ndre": 2.44,
+   "90m_s2_ndvi": 2.51,
+   "90m_masks": 0.18,
+   "10m_s2_ndvi": 8.62,
+   "10m_s2_ndre": 5.97,
+   "10m_masks": 0.09,
+   "total_MB": 22.31
+  },
+  "southern_downs": {
+   "90m_s2_ndvi": 7.03,
+   "90m_s2_ndre": 6.42,
+   "90m_ls_ndvi": 7.06,
+   "90m_masks": 0.41,
+   "10m_s2_ndvi": 0.24,
+   "10m_s2_ndre": 0.16,
+   "10m_masks": 0.01,
+   "total_MB": 21.32
+  },
+  "tenterfield_nsw": {
+   "90m_s2_ndre": 2.35,
+   "90m_ls_ndvi": 2.39,
+   "90m_s2_ndvi": 2.54,
+   "90m_masks": 0.07,
+   "10m_s2_ndvi": 16.44,
+   "10m_s2_ndre": 10.09,
+   "10m_masks": 0.13,
+   "total_MB": 34.01
+  }
+ },
+ "grand_total_MB": 126.3,
+ "files": 2534,
+ "area_assignment": "each tile is attributed to the LGA holding most of its pixels; Noosa shares border tiles with Gympie/Sunshine Coast, so its labelled total is small although 6 x 90 m tiles cover it | NSW: tiles with area tenterfield_nsw cover only the Tenterfield LGA inside the corridor box [151.60,-29.13,152.31,-28.60]; 10 m NSW blocks cover the State forests there (no hotspot or vein corridors exist in NSW)",
+ "tiles": [
+  {
+   "id": "north_r000_c000",
+   "tier": "90m",
+   "bbox": [
+    151.75,
+    -25.9804,
+    151.9804,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c001",
+   "tier": "90m",
+   "bbox": [
+    151.9804,
+    -25.9804,
+    152.2108,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c002",
+   "tier": "90m",
+   "bbox": [
+    152.2108,
+    -25.9804,
+    152.4412,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c003",
+   "tier": "90m",
+   "bbox": [
+    152.4412,
+    -25.9804,
+    152.6716,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -25.9804,
+    152.902,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -25.9804,
+    153.1324,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r000_c006",
+   "tier": "90m",
+   "bbox": [
+    153.1324,
+    -25.9804,
+    153.1999,
+    -25.75
+   ],
+   "area": "gympie",
+   "px": [
+    75,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c000",
+   "tier": "90m",
+   "bbox": [
+    151.75,
+    -26.2108,
+    151.9804,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c001",
+   "tier": "90m",
+   "bbox": [
+    151.9804,
+    -26.2108,
+    152.2108,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c002",
+   "tier": "90m",
+   "bbox": [
+    152.2108,
+    -26.2108,
+    152.4412,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c003",
+   "tier": "90m",
+   "bbox": [
+    152.4412,
+    -26.2108,
+    152.6716,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -26.2108,
+    152.902,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -26.2108,
+    153.1324,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r001_c006",
+   "tier": "90m",
+   "bbox": [
+    153.1324,
+    -26.2108,
+    153.1999,
+    -25.9804
+   ],
+   "area": "gympie",
+   "px": [
+    75,
+    256
+   ]
+  },
+  {
+   "id": "north_r002_c001",
+   "tier": "90m",
+   "bbox": [
+    151.9804,
+    -26.4412,
+    152.2108,
+    -26.2108
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r002_c002",
+   "tier": "90m",
+   "bbox": [
+    152.2108,
+    -26.4412,
+    152.4412,
+    -26.2108
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r002_c003",
+   "tier": "90m",
+   "bbox": [
+    152.4412,
+    -26.4412,
+    152.6716,
+    -26.2108
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r002_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -26.4412,
+    152.902,
+    -26.2108
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r002_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -26.4412,
+    153.1324,
+    -26.2108
+   ],
+   "area": "noosa",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r003_c001",
+   "tier": "90m",
+   "bbox": [
+    151.9804,
+    -26.6716,
+    152.2108,
+    -26.4412
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r003_c002",
+   "tier": "90m",
+   "bbox": [
+    152.2108,
+    -26.6716,
+    152.4412,
+    -26.4412
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r003_c003",
+   "tier": "90m",
+   "bbox": [
+    152.4412,
+    -26.6716,
+    152.6716,
+    -26.4412
+   ],
+   "area": "gympie",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r003_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -26.6716,
+    152.902,
+    -26.4412
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r003_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -26.6716,
+    153.1324,
+    -26.4412
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r004_c003",
+   "tier": "90m",
+   "bbox": [
+    152.4412,
+    -26.902,
+    152.6716,
+    -26.6716
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r004_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -26.902,
+    152.902,
+    -26.6716
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r004_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -26.902,
+    153.1324,
+    -26.6716
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "north_r004_c006",
+   "tier": "90m",
+   "bbox": [
+    153.1324,
+    -26.902,
+    153.1999,
+    -26.6716
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    75,
+    256
+   ]
+  },
+  {
+   "id": "north_r005_c004",
+   "tier": "90m",
+   "bbox": [
+    152.6716,
+    -26.9902,
+    152.902,
+    -26.902
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    98
+   ]
+  },
+  {
+   "id": "north_r005_c005",
+   "tier": "90m",
+   "bbox": [
+    152.902,
+    -26.9902,
+    153.1324,
+    -26.902
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    256,
+    98
+   ]
+  },
+  {
+   "id": "north_r005_c006",
+   "tier": "90m",
+   "bbox": [
+    153.1324,
+    -26.9902,
+    153.1999,
+    -26.902
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    75,
+    98
+   ]
+  },
+  {
+   "id": "sdowns_r000_c000",
+   "tier": "90m",
+   "bbox": [
+    151.35,
+    -28.1604,
+    151.5804,
+    -27.93
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r000_c001",
+   "tier": "90m",
+   "bbox": [
+    151.5804,
+    -28.1604,
+    151.8108,
+    -27.93
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r000_c002",
+   "tier": "90m",
+   "bbox": [
+    151.8108,
+    -28.1604,
+    152.0412,
+    -27.93
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r000_c003",
+   "tier": "90m",
+   "bbox": [
+    152.0412,
+    -28.1604,
+    152.2716,
+    -27.93
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r000_c004",
+   "tier": "90m",
+   "bbox": [
+    152.2716,
+    -28.1604,
+    152.5002,
+    -27.93
+   ],
+   "area": "southern_downs",
+   "px": [
+    254,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r001_c000",
+   "tier": "90m",
+   "bbox": [
+    151.35,
+    -28.3908,
+    151.5804,
+    -28.1604
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r001_c001",
+   "tier": "90m",
+   "bbox": [
+    151.5804,
+    -28.3908,
+    151.8108,
+    -28.1604
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r001_c002",
+   "tier": "90m",
+   "bbox": [
+    151.8108,
+    -28.3908,
+    152.0412,
+    -28.1604
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r001_c003",
+   "tier": "90m",
+   "bbox": [
+    152.0412,
+    -28.3908,
+    152.2716,
+    -28.1604
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r001_c004",
+   "tier": "90m",
+   "bbox": [
+    152.2716,
+    -28.3908,
+    152.5002,
+    -28.1604
+   ],
+   "area": "southern_downs",
+   "px": [
+    254,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r002_c000",
+   "tier": "90m",
+   "bbox": [
+    151.35,
+    -28.6212,
+    151.5804,
+    -28.3908
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r002_c001",
+   "tier": "90m",
+   "bbox": [
+    151.5804,
+    -28.6212,
+    151.8108,
+    -28.3908
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r002_c002",
+   "tier": "90m",
+   "bbox": [
+    151.8108,
+    -28.6212,
+    152.0412,
+    -28.3908
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r002_c003",
+   "tier": "90m",
+   "bbox": [
+    152.0412,
+    -28.6212,
+    152.2716,
+    -28.3908
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r002_c004",
+   "tier": "90m",
+   "bbox": [
+    152.2716,
+    -28.6212,
+    152.5002,
+    -28.3908
+   ],
+   "area": "southern_downs",
+   "px": [
+    254,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r003_c000",
+   "tier": "90m",
+   "bbox": [
+    151.35,
+    -28.8516,
+    151.5804,
+    -28.6212
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r003_c001",
+   "tier": "90m",
+   "bbox": [
+    151.5804,
+    -28.8516,
+    151.8108,
+    -28.6212
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r003_c002",
+   "tier": "90m",
+   "bbox": [
+    151.8108,
+    -28.8516,
+    152.0412,
+    -28.6212
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r003_c003",
+   "tier": "90m",
+   "bbox": [
+    152.0412,
+    -28.8516,
+    152.2716,
+    -28.6212
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    256
+   ]
+  },
+  {
+   "id": "sdowns_r004_c000",
+   "tier": "90m",
+   "bbox": [
+    151.35,
+    -29.0703,
+    151.5804,
+    -28.8516
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    243
+   ]
+  },
+  {
+   "id": "sdowns_r004_c001",
+   "tier": "90m",
+   "bbox": [
+    151.5804,
+    -29.0703,
+    151.8108,
+    -28.8516
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    243
+   ]
+  },
+  {
+   "id": "sdowns_r004_c002",
+   "tier": "90m",
+   "bbox": [
+    151.8108,
+    -29.0703,
+    152.0412,
+    -28.8516
+   ],
+   "area": "southern_downs",
+   "px": [
+    256,
+    243
+   ]
+  },
+  {
+   "id": "c_151.60_-28.80",
+   "tier": "10m",
+   "bbox": [
+    151.6,
+    -28.8,
+    151.65,
+    -28.75
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_151.65_-28.90",
+   "tier": "10m",
+   "bbox": [
+    151.65,
+    -28.9,
+    151.70000000000002,
+    -28.849999999999998
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_151.70_-28.85",
+   "tier": "10m",
+   "bbox": [
+    151.7,
+    -28.85,
+    151.75,
+    -28.8
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_151.70_-28.90",
+   "tier": "10m",
+   "bbox": [
+    151.7,
+    -28.9,
+    151.75,
+    -28.849999999999998
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_151.75_-28.65",
+   "tier": "10m",
+   "bbox": [
+    151.75,
+    -28.65,
+    151.8,
+    -28.599999999999998
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.05_-28.70",
+   "tier": "10m",
+   "bbox": [
+    152.05,
+    -28.7,
+    152.10000000000002,
+    -28.65
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.10_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.1,
+    -26.15,
+    152.15,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.10_-28.40",
+   "tier": "10m",
+   "bbox": [
+    152.1,
+    -28.4,
+    152.15,
+    -28.349999999999998
+   ],
+   "area": "southern_downs",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.15_-26.00",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -26.0,
+    152.20000000000002,
+    -25.95
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.15_-26.05",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -26.05,
+    152.20000000000002,
+    -26.0
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.15_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -26.1,
+    152.20000000000002,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.15_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -26.15,
+    152.20000000000002,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.15_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -26.2,
+    152.20000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.05",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.05,
+    152.25,
+    -26.0
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.1,
+    152.25,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.15,
+    152.25,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.2,
+    152.25,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.25,
+    152.25,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.20_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -26.5,
+    152.25,
+    -26.45
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.25_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -26.1,
+    152.3,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.25_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -26.2,
+    152.3,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.25_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -26.25,
+    152.3,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.30_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -26.1,
+    152.35000000000002,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.30_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -26.2,
+    152.35000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.00",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.0,
+    152.4,
+    -25.95
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.05",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.05,
+    152.4,
+    -26.0
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.1,
+    152.4,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.15,
+    152.4,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.2,
+    152.4,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.35_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.35,
+    -26.25,
+    152.4,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.00",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.0,
+    152.45000000000002,
+    -25.95
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.05",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.05,
+    152.45000000000002,
+    -26.0
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.1,
+    152.45000000000002,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.15,
+    152.45000000000002,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.2,
+    152.45000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.40_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.4,
+    -26.25,
+    152.45000000000002,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.45_-26.00",
+   "tier": "10m",
+   "bbox": [
+    152.45,
+    -26.0,
+    152.5,
+    -25.95
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.45_-26.05",
+   "tier": "10m",
+   "bbox": [
+    152.45,
+    -26.05,
+    152.5,
+    -26.0
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.45_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.45,
+    -26.15,
+    152.5,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.45_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.45,
+    -26.2,
+    152.5,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.45_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.45,
+    -26.25,
+    152.5,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.50_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.5,
+    -26.15,
+    152.55,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.50_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.5,
+    -26.2,
+    152.55,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.50_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.5,
+    -26.25,
+    152.55,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.50_-26.30",
+   "tier": "10m",
+   "bbox": [
+    152.5,
+    -26.3,
+    152.55,
+    -26.25
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.15,
+    152.60000000000002,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.2,
+    152.60000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.30",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.3,
+    152.60000000000002,
+    -26.25
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.35",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.35,
+    152.60000000000002,
+    -26.3
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.45",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.45,
+    152.60000000000002,
+    -26.4
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.5,
+    152.60000000000002,
+    -26.45
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.55",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.55,
+    152.60000000000002,
+    -26.5
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.6,
+    152.60000000000002,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.65,
+    152.60000000000002,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.55_-26.70",
+   "tier": "10m",
+   "bbox": [
+    152.55,
+    -26.7,
+    152.60000000000002,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.15,
+    152.65,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.2,
+    152.65,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.25,
+    152.65,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.30",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.3,
+    152.65,
+    -26.25
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.35",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.35,
+    152.65,
+    -26.3
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.45",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.45,
+    152.65,
+    -26.4
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.5,
+    152.65,
+    -26.45
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.6,
+    152.65,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.65,
+    152.65,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.60_-26.70",
+   "tier": "10m",
+   "bbox": [
+    152.6,
+    -26.7,
+    152.65,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.10",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.1,
+    152.70000000000002,
+    -26.05
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.15,
+    152.70000000000002,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.2,
+    152.70000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.25,
+    152.70000000000002,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.30",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.3,
+    152.70000000000002,
+    -26.25
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.35",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.35,
+    152.70000000000002,
+    -26.3
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.40",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.4,
+    152.70000000000002,
+    -26.349999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.45",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.45,
+    152.70000000000002,
+    -26.4
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.5,
+    152.70000000000002,
+    -26.45
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.65,
+    152.70000000000002,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.65_-26.70",
+   "tier": "10m",
+   "bbox": [
+    152.65,
+    -26.7,
+    152.70000000000002,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.2,
+    152.75,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.35",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.35,
+    152.75,
+    -26.3
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.40",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.4,
+    152.75,
+    -26.349999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.45",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.45,
+    152.75,
+    -26.4
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.5,
+    152.75,
+    -26.45
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.55",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.55,
+    152.75,
+    -26.5
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.70_-26.80",
+   "tier": "10m",
+   "bbox": [
+    152.7,
+    -26.8,
+    152.75,
+    -26.75
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.15",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.15,
+    152.8,
+    -26.099999999999998
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.2,
+    152.8,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.25",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.25,
+    152.8,
+    -26.2
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.5,
+    152.8,
+    -26.45
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.55",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.55,
+    152.8,
+    -26.5
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.6,
+    152.8,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.75_-26.80",
+   "tier": "10m",
+   "bbox": [
+    152.75,
+    -26.8,
+    152.8,
+    -26.75
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.80_-26.20",
+   "tier": "10m",
+   "bbox": [
+    152.8,
+    -26.2,
+    152.85000000000002,
+    -26.15
+   ],
+   "area": "gympie",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.80_-26.50",
+   "tier": "10m",
+   "bbox": [
+    152.8,
+    -26.5,
+    152.85000000000002,
+    -26.45
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.80_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.8,
+    -26.6,
+    152.85000000000002,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.80_-26.80",
+   "tier": "10m",
+   "bbox": [
+    152.8,
+    -26.8,
+    152.85000000000002,
+    -26.75
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.80_-26.85",
+   "tier": "10m",
+   "bbox": [
+    152.8,
+    -26.85,
+    152.85000000000002,
+    -26.8
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.85_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.85,
+    -26.6,
+    152.9,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.85_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.85,
+    -26.65,
+    152.9,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.85_-26.85",
+   "tier": "10m",
+   "bbox": [
+    152.85,
+    -26.85,
+    152.9,
+    -26.8
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.90_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.9,
+    -26.6,
+    152.95000000000002,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.90_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.9,
+    -26.65,
+    152.95000000000002,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.95_-26.55",
+   "tier": "10m",
+   "bbox": [
+    152.95,
+    -26.55,
+    153.0,
+    -26.5
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.95_-26.60",
+   "tier": "10m",
+   "bbox": [
+    152.95,
+    -26.6,
+    153.0,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.95_-26.65",
+   "tier": "10m",
+   "bbox": [
+    152.95,
+    -26.65,
+    153.0,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_152.95_-26.70",
+   "tier": "10m",
+   "bbox": [
+    152.95,
+    -26.7,
+    153.0,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.00_-26.60",
+   "tier": "10m",
+   "bbox": [
+    153.0,
+    -26.6,
+    153.05,
+    -26.55
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.00_-26.65",
+   "tier": "10m",
+   "bbox": [
+    153.0,
+    -26.65,
+    153.05,
+    -26.599999999999998
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.00_-26.70",
+   "tier": "10m",
+   "bbox": [
+    153.0,
+    -26.7,
+    153.05,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.00_-26.75",
+   "tier": "10m",
+   "bbox": [
+    153.0,
+    -26.75,
+    153.05,
+    -26.7
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.00_-26.80",
+   "tier": "10m",
+   "bbox": [
+    153.0,
+    -26.8,
+    153.05,
+    -26.75
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "c_153.05_-26.70",
+   "tier": "10m",
+   "bbox": [
+    153.05,
+    -26.7,
+    153.10000000000002,
+    -26.65
+   ],
+   "area": "sunshine_coast",
+   "px": [
+    500,
+    500
+   ]
+  },
+  {
+   "id": "nswtent_r000_c001",
+   "tier": "90m",
+   "bbox": [
+    151.8304,
+    -28.8304,
+    152.0608,
+    -28.6
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r000_c002",
+   "tier": "90m",
+   "bbox": [
+    152.0608,
+    -28.8304,
+    152.2912,
+    -28.6
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r000_c003",
+   "tier": "90m",
+   "bbox": [
+    152.2912,
+    -28.8304,
+    152.3101,
+    -28.6
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    21,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r001_c000",
+   "tier": "90m",
+   "bbox": [
+    151.6,
+    -29.0608,
+    151.8304,
+    -28.8304
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r001_c001",
+   "tier": "90m",
+   "bbox": [
+    151.8304,
+    -29.0608,
+    152.0608,
+    -28.8304
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r001_c002",
+   "tier": "90m",
+   "bbox": [
+    152.0608,
+    -29.0608,
+    152.2912,
+    -28.8304
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r001_c003",
+   "tier": "90m",
+   "bbox": [
+    152.2912,
+    -29.0608,
+    152.3101,
+    -28.8304
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    21,
+    256
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r002_c000",
+   "tier": "90m",
+   "bbox": [
+    151.6,
+    -29.1301,
+    151.8304,
+    -29.0608
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    77
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r002_c001",
+   "tier": "90m",
+   "bbox": [
+    151.8304,
+    -29.1301,
+    152.0608,
+    -29.0608
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    77
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r002_c002",
+   "tier": "90m",
+   "bbox": [
+    152.0608,
+    -29.1301,
+    152.2912,
+    -29.0608
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    256,
+    77
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "nswtent_r002_c003",
+   "tier": "90m",
+   "bbox": [
+    152.2912,
+    -29.1301,
+    152.3101,
+    -29.0608
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    21,
+    77
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.75_-28.95",
+   "tier": "10m",
+   "bbox": [
+    151.75,
+    -28.95,
+    151.8,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.75_-29.00",
+   "tier": "10m",
+   "bbox": [
+    151.75,
+    -29.0,
+    151.8,
+    -28.95
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.75_-29.05",
+   "tier": "10m",
+   "bbox": [
+    151.75,
+    -29.05,
+    151.8,
+    -29.0
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.80_-28.95",
+   "tier": "10m",
+   "bbox": [
+    151.8,
+    -28.95,
+    151.85,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.80_-29.00",
+   "tier": "10m",
+   "bbox": [
+    151.8,
+    -29.0,
+    151.85,
+    -28.95
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_151.80_-29.05",
+   "tier": "10m",
+   "bbox": [
+    151.8,
+    -29.05,
+    151.85,
+    -29.0
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.05_-28.70",
+   "tier": "10m",
+   "bbox": [
+    152.05,
+    -28.7,
+    152.1,
+    -28.65
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.05_-28.75",
+   "tier": "10m",
+   "bbox": [
+    152.05,
+    -28.75,
+    152.1,
+    -28.7
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.05_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.05,
+    -28.95,
+    152.1,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.10_-28.70",
+   "tier": "10m",
+   "bbox": [
+    152.1,
+    -28.7,
+    152.15,
+    -28.65
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.10_-28.90",
+   "tier": "10m",
+   "bbox": [
+    152.1,
+    -28.9,
+    152.15,
+    -28.85
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.10_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.1,
+    -28.95,
+    152.15,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.65",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.65,
+    152.2,
+    -28.6
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.70",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.7,
+    152.2,
+    -28.65
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.80",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.8,
+    152.2,
+    -28.75
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.85",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.85,
+    152.2,
+    -28.8
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.90",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.9,
+    152.2,
+    -28.85
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.15_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.15,
+    -28.95,
+    152.2,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-28.75",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -28.75,
+    152.25,
+    -28.7
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-28.80",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -28.8,
+    152.25,
+    -28.75
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-28.85",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -28.85,
+    152.25,
+    -28.8
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-28.90",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -28.9,
+    152.25,
+    -28.85
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -28.95,
+    152.25,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-29.05",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -29.05,
+    152.25,
+    -29.0
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.20_-29.10",
+   "tier": "10m",
+   "bbox": [
+    152.2,
+    -29.1,
+    152.25,
+    -29.05
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-28.75",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -28.75,
+    152.3,
+    -28.7
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-28.80",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -28.8,
+    152.3,
+    -28.75
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-28.85",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -28.85,
+    152.3,
+    -28.8
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-28.90",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -28.9,
+    152.3,
+    -28.85
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -28.95,
+    152.3,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-29.00",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -29.0,
+    152.3,
+    -28.95
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-29.05",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -29.05,
+    152.3,
+    -29.0
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-29.10",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -29.1,
+    152.3,
+    -29.05
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.25_-29.15",
+   "tier": "10m",
+   "bbox": [
+    152.25,
+    -29.15,
+    152.3,
+    -29.1
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-28.80",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -28.8,
+    152.35,
+    -28.75
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-28.85",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -28.85,
+    152.35,
+    -28.8
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-28.90",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -28.9,
+    152.35,
+    -28.85
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-28.95",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -28.95,
+    152.35,
+    -28.9
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-29.00",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -29.0,
+    152.35,
+    -28.95
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-29.10",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -29.1,
+    152.35,
+    -29.05
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  },
+  {
+   "id": "n_152.30_-29.15",
+   "tier": "10m",
+   "bbox": [
+    152.3,
+    -29.15,
+    152.35,
+    -29.1
+   ],
+   "area": "tenterfield_nsw",
+   "px": [
+    500,
+    500
+   ],
+   "state": "NSW"
+  }
+ ],
+ "encoding": "value = (byte-1)/254*2-1 for NDVI/NDRE; byte 0 = no data. RGBA stats tiles: R=median, G=p10, B=p90, A=number of years (90 m) or scenes (10 m) used. flags tiles: R=low byte, G=high byte of a 12-bit mask, bit0=DJF 2024 ... bit11=SON 2026, set when that season median < p10. mask tiles: R=last burnt year-1900 (QLD fire scars), G=SLATS clearing period end year-1900, B=255 if woody (SLATS 2024 extent). NSW tiles: R = last burnt year-1900 from NPWS fire history + FESM, G = 0 (no NSW clearing series), B = 255 if woody (SVTM formation).",
+ "files_qld": 1948
+}

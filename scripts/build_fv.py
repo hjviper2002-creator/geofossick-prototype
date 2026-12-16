@@ -2,7 +2,7 @@
 # Builds data/fossils.geojson and data/veins.geojson for GeoFossick (v=20261216b) from real, licence-checked sources.
 import string, json, urllib.request, urllib.parse, re, datetime, sys
 OUT = '/workspace/geofossick/site-publish/data/'
-BOXES = [[151.4424, -28.0066, 154.4576, -25.2934], [151.6, -28.95, 152.25, -28.35]]
+BOXES = [[151.4424, -28.0066, 154.4576, -25.2934], [151.6, -28.95, 152.25, -28.35], [151.6, -29.12, 152.3, -28.6]]  # 20261216d: + NSW corridor
 QS = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/'
 TODAY = datetime.date.today().isoformat()
 def get(u, data=None):

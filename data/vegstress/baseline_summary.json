@@ -1,0 +1,109 @@
+{
+ "built": "2026-12-16",
+ "areas": {
+  "gympie": {
+   "scene": "2026-09-20",
+   "season": "SON 2026",
+   "prev_bits": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "valid_px": 685057,
+   "tier_px": {
+    "10m": 53974,
+    "90m_s2": 624468,
+    "90m_ls": 494
+   },
+   "fallback_px": 6121,
+   "masked_burnt_px": 6073,
+   "masked_cleared_px": 13438,
+   "anom_px": 91541,
+   "chronic_px": 2385,
+   "transient_px": 89156,
+   "strong_px": 57453,
+   "zones": 1046,
+   "zones_chronic": 21,
+   "neighbour_kept": 51
+  },
+  "maryvalley": {
+   "scene": "2026-09-20",
+   "season": "SON 2026",
+   "prev_bits": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "valid_px": 1638228,
+   "tier_px": {
+    "10m": 47342,
+    "90m_s2": 1522794,
+    "90m_ls": 7284
+   },
+   "fallback_px": 60808,
+   "masked_burnt_px": 66887,
+   "masked_cleared_px": 22600,
+   "anom_px": 158375,
+   "chronic_px": 8058,
+   "transient_px": 150317,
+   "strong_px": 110927,
+   "zones": 1302,
+   "zones_chronic": 51,
+   "neighbour_kept": 87
+  },
+  "hinterland": {
+   "scene": "2026-09-17",
+   "season": "SON 2026",
+   "prev_bits": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "valid_px": 1192918,
+   "tier_px": {
+    "10m": 117951,
+    "90m_s2": 1069487,
+    "90m_ls": 949
+   },
+   "fallback_px": 4531,
+   "masked_burnt_px": 7311,
+   "masked_cleared_px": 16559,
+   "anom_px": 61439,
+   "chronic_px": 5042,
+   "transient_px": 56397,
+   "strong_px": 50314,
+   "zones": 539,
+   "zones_chronic": 42,
+   "neighbour_kept": 86
+  },
+  "stanthorpe": {
+   "scene": "2026-09-20",
+   "season": "SON 2026",
+   "prev_bits": [
+    7,
+    8,
+    9,
+    10
+   ],
+   "valid_px": 1003284,
+   "tier_px": {
+    "10m": 127,
+    "90m_s2": 989490,
+    "90m_ls": 1022
+   },
+   "fallback_px": 12645,
+   "masked_burnt_px": 32715,
+   "masked_cleared_px": 24676,
+   "anom_px": 290610,
+   "chronic_px": 60258,
+   "transient_px": 230352,
+   "strong_px": 152640,
+   "zones": 2062,
+   "zones_chronic": 265,
+   "neighbour_kept": 65
+  }
+ }
+}

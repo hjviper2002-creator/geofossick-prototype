@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Composite probability surface: extra low-weight signals added to data/hotspots.geojson (20261216b). Idempotent: score_base keeps the pre-signal model score.
 Signals (each recorded per cell for "Why this rank"):
- 1. Vegetation stress (biogeochemical indicator), DEA Sentinel-2: +0.01 / +0.02 when canopy-stress clusters (>=0.1 ha) lie on or within 300 m of the cell (max +0.02).
+ 1. Vegetation stress (weak biogeochemical indicator), 20261216c baseline: +0.03 when a CHRONIC baseline zone lies on or within 300 m of the cell, +0.01 for a TRANSIENT one,
+    +0.01 for a labelled neighbour-only fallback zone (>=0.1 ha) where the baseline does not cover. Max +0.03: below one confidence band, never used on its own.
  2. lava_proximity (GEM classes only: sapphire, zircon, spinel/megacrysts, agate/chalcedony; never gold): value 1.0 when the cell centre lies inside a lava flow group,
     weight 0.05, and weight 0 when no GSQ MinOcc gem record lies within 5 km of the group. Capped so lava alone cannot lift a cell above "moderate"
     (score after lava <= the lowest HIGH-confidence base score - 0.001, or the base score if already higher). Downstream creek decay is NOT computed (inside-group only).
@@ -21,7 +22,7 @@ def arg(k, d):
     return args[args.index(k) + 1] if k in args else d
 os.chdir(os.path.dirname(os.path.abspath(__file__)) + '/..')
 H = 'data/hotspots.geojson'; OUT = arg('--out', H); FORUM = arg('--forum', 'data/forum_finds.geojson')
-VEG_TEXT = 'canopy stress anomaly, may reflect drought, fire, clearing or soil; weak indicator'
+VEG_TEXT = 'weak biogeochemical indicator, never used on its own; stress can have many causes (drought, fire, clearing, soil)'
 OK_LIC = {'CC0-1.0', 'CC-BY-4.0', 'CC0', 'CC BY 4.0'}
 GEM_RX = ('SAPPHIRE', 'ZIRCON', 'SPINEL', 'MEGACRYST', 'AGATE', 'CHALCEDONY')
 GEM_MIN = ('SAPPHIRE', 'ZIRCON', 'SPINEL', 'CORUNDUM', 'AGATE', 'CHALCEDONY', 'GEM')
@@ -69,10 +70,20 @@ for f in hs['features']:
     base = p.get('score_base', p['score']); p['score_base'] = base
     # 1 veg
     k = area_of(c.x, c.y); buf = g.buffer(0.3 * km_deg(c.y))
-    hits = [q['properties'] for q in an if k and q['properties']['ha'] >= 0.1 and buf.intersects(shape(q['geometry']))]
-    ha = round(sum(q['ha'] for q in hits), 2); dv = 0.0 if not hits else (0.02 if ha >= 1 else 0.01)
-    p['veg_signal'] = {'covered': bool(k), 'area': k, 'n': len(hits), 'ha': ha, 'delta': dv, 'scene': areas[k]['scene'] if k else None,
-                       'text': VEG_TEXT if hits else ('no canopy stress anomaly on or near this cell' if k else 'not covered by the precomputed vegetation-stress tiles')}
+    near = [q['properties'] for q in an if k and buf.intersects(shape(q['geometry']))]
+    hb = [q for q in near if q.get('cmp') == 'baseline']; hn = [q for q in near if q.get('cmp') != 'baseline' and q['ha'] >= 0.1]
+    nch = sum(1 for q in hb if q['st'] == 'chronic'); ntr = sum(1 for q in hb if q['st'] == 'transient')
+    if nch: dv, st = 0.03, 'chronic'
+    elif ntr: dv, st = 0.01, 'transient'
+    elif hn: dv, st = 0.01, 'neighbour-only fallback'
+    else: dv, st = 0.0, None
+    hits = hb if hb else hn; ha = round(sum(q['ha'] for q in hits), 2)
+    txt = {'chronic': 'chronic canopy stress (below the seasonal p10 now and in 2+ of the last 4 seasons), +0.03; ' + VEG_TEXT,
+           'transient': 'transient canopy stress (first low season against the seasonal p10), +0.01; ' + VEG_TEXT,
+           'neighbour-only fallback': 'canopy stress against neighbouring canopy only (no multi-year baseline here), +0.01; ' + VEG_TEXT}.get(st)
+    p['veg_signal'] = {'covered': bool(k), 'area': k, 'n': len(hits), 'chronic': nch, 'transient': ntr, 'fallback': len(hn) if not hb else 0, 'st': st, 'ha': ha, 'delta': dv,
+                       'zones': [q['id'] for q in hits][:8], 'scene': areas[k]['scene'] if k else None,
+                       'text': txt if st else ('no canopy stress anomaly on or near this cell' if k else 'not covered by the precomputed vegetation-stress tiles')}
     # 2 lava
     gem_cell = any(w in p['material'].upper() for w in GEM_RX) and 'GOLD' not in p['material'].upper()
     dl = 0.0; nearg = gem_near.get(p['lava_group_id'], 0) if grp else 0

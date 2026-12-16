@@ -319,7 +319,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 .gf-stale{color:#b35c00;font-weight:600}
 
 
-/* Sky panel (v=20261216b) */
+/* Sky panel (v=20261216c) */
 #sky-panel{position:absolute;left:8px;right:auto;bottom:8px;width:340px;max-height:60%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:7;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #sky-panel[hidden]{display:none}
 #sky-panel .sk-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -338,7 +338,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #sky-panel .gf-stale{color:#b35c00}
 @media (max-width:700px){#sky-panel{left:0;right:0;bottom:0;width:auto;max-height:46%;border-radius:12px 12px 0 0}}
 
-/* Safety panel (v=20261216b) */
+/* Safety panel (v=20261216c) */
 #safety-panel{position:absolute;left:8px;bottom:8px;width:360px;max-height:70%;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:8;display:flex;flex-direction:column;overflow:hidden;font-size:14px}
 #safety-panel[hidden]{display:none}
 #safety-panel .sf-head{display:flex;justify-content:space-between;align-items:center;padding:4px 12px;border-bottom:1px solid #e3e3e3}
@@ -362,7 +362,7 @@ details.gf-attr .gf-attr-r i{font-style:normal;color:#666}
 #safety-panel .gf-stale{color:#b35c00;font-size:13px}
 @media (max-width:700px){#safety-panel{left:0;right:0;bottom:0;width:auto;max-height:52%;border-radius:12px 12px 0 0}}
 
-/* find log + route builder (v=20261216b) */
+/* find log + route builder (v=20261216c) */
 .gf-ci-fab{position:fixed;left:10px;bottom:118px;z-index:4;display:flex;align-items:center;gap:4px;padding:8px 12px;border-radius:22px;border:0;background:#2f9e44;color:#fff;font-size:14px;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 body.earth-open .gf-ci-fab,body.home-open .gf-ci-fab{display:none}
 .fl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.fl-tabs button{border:1px solid #ccc;border-radius:16px;padding:6px 10px;background:#fff}.fl-tabs button.on{background:#2b8a3e;color:#fff;border-color:#2b8a3e}
@@ -375,7 +375,7 @@ body.earth-open .gf-ci-fab,body.home-open .gf-ci-fab{display:none}
 .rb-big{font-size:17px;font-weight:700}.rb-legs li{margin-bottom:6px}
 @media (max-width:700px){#earth-panel:has(.rb-root){top:auto;bottom:0;left:0;right:0;width:auto;max-height:44%;border-radius:12px 12px 0 0}}
 
-/* find-log contrast (v=20261216b): #earth-panel button outranked the .fl-* colours; greens darkened to #237a36 for WCAG AA (5.37:1 with white) */
+/* find-log contrast (v=20261216c): #earth-panel button outranked the .fl-* colours; greens darkened to #237a36 for WCAG AA (5.37:1 with white) */
 #earth-panel .fl-tabs button.on{background:#237a36;color:#fff;border-color:#237a36}
 #earth-panel .fl-save .fl-yes{background:#237a36;color:#fff;border:0}
 #earth-panel .fl-save .fl-no{background:#495057;color:#fff;border:0}
@@ -514,7 +514,7 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 /* the margin keeps the legend's room when Avoid is off, so toggling Avoid never resizes the map view */
 #gf-margin #av-legend[hidden]{display:block;visibility:hidden}
 
-/* Search this area (v=20261216b): map button + Survey Sheet results panel + draw bar */
+/* Search this area (v=20261216c): map button + Survey Sheet results panel + draw bar */
 .gf-area-fab{position:fixed;left:16px;bottom:calc(var(--gf-mg) + 72px);z-index:4;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:0;background:var(--pp);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 16px var(--serif);cursor:pointer}
 .gf-area-fab span[aria-hidden]{font-size:20px;line-height:1}
 .gf-area-fab:active{background:var(--pp2)}
@@ -652,3 +652,8 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-rk-b{background:#3E5C76;color:#fff}.ar-rk-l{background:#7A4A2A;color:#fff}
 .ar-vb{margin-top:6px;padding:6px;border-left:3px solid #3E5C76;background:rgba(62,92,118,.06)}
 .ar-plan a{font-weight:600}
+/* 20261216c vegetation baseline */
+.gp-lg-sub{padding-left:14px;font-size:11px}.gp-vsw{display:inline-block;width:12px;height:10px;border-radius:2px;vertical-align:middle;opacity:.85}
+.ar-vst{font-weight:700}.ar-vst-chronic{color:#4B0082}.ar-vst-transient{color:#6A4FB0}.ar-vst-nb{color:#5E5566}
+.ar-vb-sum{font-size:12.5px;background:rgba(75,0,130,.05);border-left:3px solid #4B0082;padding:5px 7px}
+.ar-vexp{font-style:italic}

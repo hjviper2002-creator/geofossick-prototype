@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261216b). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20261216c). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261216b', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261216c', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -191,7 +191,7 @@ var SECS=[['hot','1','Predicted hotspots',secHot,function(){return 'model run 20
   ['finds','3f','Your finds nearby',secFinds,function(){return 'your log on this phone';},function(){return last.finds?last.finds.length:null;}],
   ['fos','3g','Fossils (recorded and predicted)',secFos,function(){return 'GSQ, PBDB, GBIF records bundled 2026-12-16';},function(){return last.ex?fosAll().length:null;}],
   ['vein','3h','Quartz veins and LiDAR exposures',secVein,function(){return 'GSQ records bundled 2026-12-16 · terrain '+(last.pred&&last.pred.res?(last.pred.res==='1m'?'1 m LiDAR (cached)':'~30 m Terrarium'):'loading');},function(){return last.ex?veinAll().length:null;}],
-  ['veg','3i','Vegetation stress (biogeochemical indicator)',secVeg,function(){var v=last.veg,sc=v&&(v.scene||(v.anom[0]&&v.anom[0].p.scene));if(!v)return 'loading';if(!sc)return v.src==='none'?stale('offline: not cached'):'loading';var x=vegStale(sc);return 'Sentinel-2 scene '+sc+(x.stale?' '+stale('older than 90 days'):'');},function(){return last.veg?vegAll().length:null;}],
+  ['veg','3i','Vegetation stress (biogeochemical indicator)',secVeg,function(){var v=last.veg,sc=v&&(v.scene||(v.anom[0]&&v.anom[0].p.scene));if(!v)return 'loading';if(!sc)return v.src==='none'?stale('offline: not cached'):'loading';var x=vegStale(sc);return 'Sentinel-2 scene '+sc+(x.stale?' '+stale('STALE: newest scene older than 60 days'):'');},function(){return last.veg?vegAll().length:null;}],
   ['bore','3j','Boreholes (GSQ)',secBore,function(){return 'GSQ borehole series 2026-12-15';},function(){return last.ex?boreAll().length:null;}],
   ['lava','3k','Lava flows',secLava,function(){return 'GSQ geology 2026-12-16 · MinOcc to July 2020 '+stale('stale');},function(){return last.ex?lavaAll().length:null;}],
   ['plans','3l','Mine plans (GSQ MR010730, CC BY)',secPlans,function(){return 'metadata 2025-05-01 · scanned 2023';},function(){return last.ex&&last.ex.plans?last.ex.plans.meta.pdfs:null;},function(){return !!(last&&last.ex&&last.ex.plans);}]];
@@ -267,7 +267,7 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
         return Promise.all([tp,op,mp]).then(flushed).then(function(){pinsFlush();if(R===last)window.__areaDone=R.at;return R;});});});
   }).catch(function(e){panel.querySelector('.ar-body').innerHTML='<div class="hb-warn">Could not rate this area ('+esc(e&&e.message||e)+').</div>';});}
 
-/* ===================== v=20261216b: map-first display ===================== */
+/* ===================== v=20261216c: map-first display ===================== */
 var PIN_N=30,FOS_N=20,VEG_N=15,MAX_GEOM_KM2=400,VEG_LIVE_KM2=150,SEL=null;
 var QLD_RULES='https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/rules/responsibilities';
 function areamap(){return window.gfPins?Promise.resolve():script('areamap.js?v='+V);}
@@ -284,7 +284,7 @@ function geomOnline(A){var gp=Object.assign(geomP(A),{outFields:'map_symbol,ru_n
     var cr=[];a[1].forEach(function(f){(f.geometry&&f.geometry.paths||[]).forEach(function(p){cr.push({cs:p.map(function(c){return [Math.round(c[0]*1e6)/1e6,Math.round(c[1]*1e6)/1e6];}),name:f.attributes.name||'',order:f.attributes.stream_order});});});
     return {geo:geo,creeks:cr,at:Date.now()};});}
 function hotSym(r){if(r.geology&&r.geology.map_symbol)return r.geology.map_symbol;return null;}
-function vegStale(scene){var d=Math.floor((Date.now()-new Date(scene+'T00:00:00Z').getTime())/864e5);return {d:d,stale:d>90};}
+function vegStale(scene){var d=Math.floor((Date.now()-new Date(scene+'T00:00:00Z').getTime())/864e5);return {d:d,stale:d>60};}
 /* the whole predictive layer for one search; resolves when pins are final */
 function mapFirst(R){var A=R.area;R.pred=undefined;R.ex=undefined;R.veg=undefined;
   return Promise.all([areamap(),core('extras',A),saveGet(A.key)]).then(function(x){if(R!==last)return;var ex=x[1],saved=x[2];R.ex=ex;
@@ -303,12 +303,17 @@ function mapFirst(R){var A=R.area;R.pred=undefined;R.ex=undefined;R.veg=undefine
   }).catch(function(e){if(R===last){R.pred={ok:false,why:'map-first layer failed ('+(e&&e.message||e)+')',pts:[],fos:[],expo:[],vstat:{}};render(['hot']);}});}
 function vegStep(R,G){var A=R.area,ex=R.ex;
   if(ex.veg.covFrac>=0.9){R.veg={src:'bundled',anom:ex.veg.anom,scene:ex.veg.areas[0]&&ex.veg.areas[0].scene,areas:ex.veg.areas};render(['veg']);drawPins();
-    return core('vegMask',{A:A,areas:ex.veg.areas}).then(function(m){if(R!==last)return;R.veg.mask=m;render(['veg']);},function(e){if(R!==last)return;R.veg.mask={err:String(e&&e.message||e)};render(['veg']);});}
+    var mp=core('vegMask',{A:A,areas:ex.veg.areas}).then(function(m){if(R!==last)return;R.veg.mask=m;render(['veg']);},function(e){if(R!==last)return;R.veg.mask={err:String(e&&e.message||e)};render(['veg']);});
+    var nb=ex.veg.anom.filter(function(a){return a.p.cmp!=='baseline';});
+    var bp=core('vegBase',{A:A,areas:ex.veg.areas,neigh:nb.map(function(a){return {id:a.id,c:a.c};})}).then(function(b){if(R!==last)return;R.veg.base=b;
+        if(b&&b.ok){var pre={};ex.veg.anom.forEach(function(a){pre[a.id]=a;});R.veg.anom=b.zones.map(function(z){var q=pre[z.id];if(q&&q.bores)z.bores=q.bores;return z;}).concat(nb.filter(function(a){return b.keepNeighbour.indexOf(a.id)>=0;}));}
+        render(['veg']);drawPins();},function(e){if(R!==last)return;R.veg.base={ok:false,why:String(e&&e.message||e)};render(['veg']);});
+    return Promise.all([mp,bp]);}
   if(!navigator.onLine){R.veg={src:'none',anom:ex.veg.anom,why:ex.veg.anom.length?'offline: only the precomputed part of this area is shown ('+Math.round(ex.veg.covFrac*100)+'% covered)':'offline: not cached. Vegetation stress is precomputed only for the focus areas; elsewhere it is worked out on the phone when online.',areas:ex.veg.areas};render(['veg']);drawPins();return Promise.resolve();}
   if(A.km2>VEG_LIVE_KM2){R.veg={src:'none',anom:ex.veg.anom,why:'Not worked out here: the area is '+Math.round(A.km2)+' km², over the '+VEG_LIVE_KM2+' km² limit for computing it on the phone'+(ex.veg.anom.length?' (precomputed focus-area part shown)':'')+'. Zoom in or draw a smaller area.',areas:ex.veg.areas};render(['veg']);drawPins();return Promise.resolve();}
   R.veg={src:'live-pending',anom:ex.veg.anom,areas:ex.veg.areas};render(['veg']);
   return core('vegLive',{A:A,geo:G&&G.geo?G.geo.map(function(u){return {g:u.g,sym:u.sym};}):null}).then(function(v){if(R!==last)return;
-      if(!v.ok){R.veg={src:'none',anom:ex.veg.anom,why:v.why,areas:ex.veg.areas};}else R.veg={src:'live',anom:v.anom,scene:v.scene,live:v};render(['veg']);drawPins();},
+      if(!v.ok){R.veg={src:'none',anom:ex.veg.anom,why:v.why,areas:ex.veg.areas};}else R.veg={src:'live',anom:v.anom,scene:v.scene,live:v,base:v.base};render(['veg']);drawPins();},
     function(e){if(R!==last)return;R.veg={src:'none',anom:ex.veg.anom,why:'could not be computed on the phone ('+(e&&e.message||e)+')',areas:ex.veg.areas};render(['veg']);drawPins();});}
 function predOf(id){var P=last&&last.pred;if(!P||!P.pts)return null;for(var i=0;i<P.pts.length;i++)if(P.pts[i].id===id)return P.pts[i];return null;}
 function fosAll(){var R=last;if(!R||!R.ex)return [];var a=R.ex.fos.locs.map(function(L){return {id:'f:'+L.id,kind:'recorded',L:L,score:L.score,cat:L.cat,c:L.c};});
@@ -325,7 +330,7 @@ function pinsFlush(){if(pinT){cancelAnimationFrame(pinT);pinT=0;drawPinsNow();}}
 function drawPinsNow(){var R=last;if(!R||!window.gfPins)return;var d={pins:[],zones:[],lines:[],ticks:[],veinToggle:true};
   R.hot.slice(0,PIN_N).forEach(function(r,i){var p=predOf(r.id);d.pins.push({id:'h:'+r.id,num:String(i+1),type:gfPins.typeOfMaterial(r.material),c:p&&p.method!=='cell'?p.c:r.c,zone_m:p&&p.method!=='cell'?p.zone_m:0,sk:i});});
   fosAll().slice(0,FOS_N).forEach(function(f,i){d.pins.push({id:f.id,num:f.num,type:f.cat,c:f.c,zone_m:f.kind==='predicted'?f.P.zone_m:0,sk:100+i});});
-  vegAll().slice(0,VEG_N).forEach(function(g,i){var b=g.a.p.bb;d.pins.push({id:g.id,num:g.num,type:'veg',c:g.c,sk:200+i});d.zones.push({id:g.id,kind:'veg',ring:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[b[0],b[1]]]});});
+  vegAll().slice(0,VEG_N).forEach(function(g,i){var b=g.a.p.bb;d.pins.push({id:g.id,num:g.num,type:'veg',c:g.c,sk:200+i});d.zones.push({id:g.id,kind:'veg',st:g.a.p.cmp==='baseline'?g.a.p.st:'nb',ring:[[b[0],b[1]],[b[2],b[1]],[b[2],b[3]],[b[0],b[3]],[b[0],b[1]]]});});
   veinAll().forEach(function(v){if(v.kind==='mapped'||v.kind==='inferred'){if(d.lines.length<300)d.lines.push({id:v.id,cs:v.v.cs,st:v.st});}else if(v.kind==='obs'){if(d.ticks.length<80)d.ticks.push({id:v.id,c:v.c,az:v.v.p.az,dip:v.v.p.dip});}else d.pins.push({id:v.id,num:'',type:'vein',c:v.c,sk:300});});
   boreAll().slice(0,BORE_N).forEach(function(g,i){d.pins.push({id:g.id,num:g.num,type:'bore',c:g.c,sk:250+i});});
   lavaAll().forEach(function(g){g.l.polys.forEach(function(r,k){if(k<20)d.zones.push({id:g.id,kind:'lava',ring:r});});});
@@ -378,15 +383,10 @@ function sheetExpo(x){var e=x.e,P=last.pred;return '<div class="ar-sheet-b" data
   (e.aligned?'<p>Aligns with '+(e.aligned.kind==='inferred'?'an inferred':'a mapped')+' vein ('+esc(e.aligned.desc)+', within '+e.aligned.diff+'°).</p>':'')+(e.host?'<p>Sits on a vein-hosting unit ('+esc(e.host)+').</p>':'')+
   '<p class="ar-note">'+esc(P.label)+'. LiDAR alone can never confirm quartz. Intensity: '+esc(P.intensity.why)+'</p><div class="ar-acts">'+favBtn({id:x.id,name:'Probable exposure '+e.n,type:'expo',c:x.c,score:null,src:['expo_model',P.res==='1m'?'lidar':'dem'],asof:'computed '+new Date().toISOString().slice(0,10),kind:'probable exposure'})+'</div>'+
   asofLine('terrain '+(P.res==='1m'?'1 m LiDAR (cached)':'~30 m Terrarium')+' · computed on this phone')+src(['expo_model',P.res==='1m'?'lidar':'dem'])+'</div>';}
-function sheetVeg(g){var a=g.a.p,sc=vegStale(a.scene),ids=['veg_s2','slats_woody','veg_model'].concat(a.unit?['geology']:[]);
-  return '<div class="ar-sheet-b" data-sheet="'+esc(g.id)+'"><h4>'+g.num+' Vegetation stress (biogeochemical indicator)</h4><p class="ar-pred"><b>Biogeochemical indicator:</b> canopy stress anomaly, may reflect drought, fire, clearing or soil; weak indicator. Not a plant or fungi identification.</p>'+
-  '<p>NDRE z-score '+a.zmin+' (mean '+a.zmean+'), NDVI z '+a.zndvi+' · NDVI '+a.ndvi+', NDRE '+a.ndre+(a.cire!=null?', red-edge chlorophyll index '+a.cire:'')+' · '+a.ha+' ha'+(a.unit?' · compared within geology unit '+esc(a.unit):'')+'</p>'+
-  '<p class="ar-note">'+(a.cmp==='baseline'?'Baseline-corrected anomaly.':'Neighbour-only comparison (no multi-year baseline for this area yet).')+' Masked: cloud and shadow (fmask), water, non-woody and cleared ground (SLATS)'+(a.live?'; burnt ground not masked on the phone.':', burnt ground (dNBR).')+'</p>'+
-  vegBores(g.a)+'<div class="ar-acts">'+favBtn({id:g.id,name:'Vegetation stress '+g.num,type:'veg',c:g.c,score:null,src:ids,asof:'scene '+a.scene,kind:'biogeochemical indicator'})+'</div>'+asofLine('Sentinel-2 scene '+esc(a.scene)+' ('+sc.d+' d old)'+(sc.stale?' '+stale('older than 90 days'):''))+src(ids,{date:a.scene})+'</div>';}
 /* ---------- new sections ---------- */
 function rowIds(id){var k=id.slice(0,2);if(k==='f:'){var f=fosAll().find(function(x){return x.id===id;});return f&&f.kind==='recorded'?f.L.srcs.map(function(s){return FOS_SRC[s];}):['geology','erosion_model','dem'];}
   if(k==='b:')return ['boreholes'];if(k==='l:')return ['lava_groups','minocc'];
-  if(k==='g:')return ['veg_s2','slats_woody','veg_model'];if(k==='x:')return ['expo_model',last.pred&&last.pred.res==='1m'?'lidar':'dem'];if(k==='v:'){var v=veinAll().find(function(x){return x.id===id;});return v?veinIds(v):['veins_gsq'];}return ['erosion_model'];}
+  if(k==='g:'){var gv=vegAll().find(function(x){return x.id===id;});return vegIds(gv&&gv.a.p);}if(k==='x:')return ['expo_model',last.pred&&last.pred.res==='1m'?'lidar':'dem'];if(k==='v:'){var v=veinAll().find(function(x){return x.id===id;});return v?veinIds(v):['veins_gsq'];}return ['erosion_model'];}
 function rowSel(id,inner){var k=id.slice(0,2),o=k==='g:'?{date:last.veg&&(last.veg.scene||(last.veg.anom[0]&&last.veg.anom[0].p.scene))||''}:undefined;return '<li class="ar-rec ar-pinrow" data-pin="'+esc(id)+'"><button type="button" class="ar-sel" data-sel="'+esc(id)+'">'+inner+'</button>'+src(rowIds(id),o)+'</li>';}
 function secFos(){var R=last;if(!R.ex)return '<p class="ar-load">Loading fossil records…</p>';var a=fosAll(),rec=R.ex.fos.locs.length,h='';
   h+='<p>'+(rec?rec+' recorded fossil localit'+(rec===1?'y':'ies')+' ('+R.ex.fos.n+' records)':'<b>No recorded fossil localities in this area</b> (GSQ fossil sites, PBDB and GBIF fossil specimens checked)')+'. '+(R.pred&&R.pred.fos?R.pred.fos.length+' predicted outcrop point'+(R.pred.fos.length===1?'':'s')+' from fossil-bearing units (predicted, not recorded).':R.pred?'':'Predicted outcrop points are being worked out…')+'</p>';
@@ -407,14 +407,37 @@ function secVein(){var R=last;if(!R.ex)return '<p class="ar-load">Loading vein r
     h+='<p class="ar-note"><b>No LiDAR intensity:</b> '+esc(P.intensity.why)+' A hook ('+esc(P.intensity.hook)+') is left for point-cloud intensity later.</p>';
     if(x.length)h+=list('expo',x,function(e){return rowSel(e.id,'<span class="ar-hn"><span class="gp-ln gp-ln-expo"></span> Probable exposure #'+e.e.n+' · '+e.e.len_m+' m, bearing '+e.e.bearing+'°'+(e.e.aligned?' · aligns with a vein':'')+(e.e.host?' · on vein-hosting unit':'')+'</span>');});}
   return h+src(['veins_gsq','veins_obs','veins_reef','expo_model']);}
-function secVeg(){var R=last,v=R.veg;if(!v)return '<p class="ar-load">Checking vegetation stress…</p>';var a=vegAll(),h='<p class="ar-pred"><b>Vegetation stress (biogeochemical indicator)</b>: canopy stress anomaly, may reflect drought, fire, clearing or soil; weak indicator. This is not the plant or fungi ID.</p>';
+/* README explain text (same template as areacore.js vbExplain) */
+function vegExplain(p){return 'Vegetation greenness is below its usual '+p.season+' range (lowest 10% of '+p.n+' '+p.n_unit+', '+p.src+'). '+(p.st==='chronic'?'It has been low in '+p.k+' of the last 4 seasons. ':'First low season, may be drought or a one-off. ')+'Fire and clearing are masked using QLD fire scars and SLATS. This is a weak hint only. Stress can have many causes.';}
+function vegIds(a){return a&&a.cmp==='baseline'?['veg_s2','veg_baseline','fire_scars','slats_woody','veg_model']:['veg_s2','slats_woody','veg_model'].concat(a&&a.unit?['geology']:[]);}
+function vegStaleTag(sc){var s=vegStale(sc);return 'Scene '+esc(sc)+' (Sentinel-2, '+s.d+' d old)'+(s.stale?' '+stale('STALE: newest scene older than 60 days'):'');}
+function vegRowTxt(p){if(p.cmp==='baseline')return '<b class="ar-vst ar-vst-'+p.st+'">'+(p.st==='chronic'?'chronic':'transient')+'</b>'+(p.strong?' · strong (NDRE too)':'')+' · '+p.ha+' ha · '+esc(p.src)+(p.corr?' · full-detail 10 m corridor':'');
+  return '<b class="ar-vst ar-vst-nb">neighbour-only (fallback)</b> · z '+p.zmin+' · '+p.ha+' ha'+(p.unit?' · unit '+esc(p.unit):'');}
+function sheetVeg(g){var a=g.a.p,ids=vegIds(a),h='<div class="ar-sheet-b" data-sheet="'+esc(g.id)+'"><h4>'+g.num+' Vegetation stress (biogeochemical indicator)</h4><p class="ar-pred"><b>Weak biogeochemical indicator:</b> canopy stress anomaly, may reflect drought, fire, clearing or soil; never used on its own. Not a plant or fungi identification.</p>';
+  if(a.cmp==='baseline'){h+='<p class="ar-vexp" data-vexp="1">'+esc(a.explain||vegExplain(a))+'</p>'+
+      '<p><b>'+(a.st==='chronic'?'Chronic':'Transient')+'</b>'+(a.strong?' and strong (NDRE also below its p10)':(a.tier==='90m_ls'?' (Landsat has no red-edge, so NDVI only)':' (NDRE not below its p10)'))+' · NDVI '+a.ndvi+' vs seasonal p10 '+a.p10+' · NDRE '+a.ndre+' · '+a.ha+' ha · '+esc(a.season+' '+a.season_year)+' · weight in scores '+(a.st==='chronic'?'+0.03':'+0.01')+' (cell within 300 m)</p>'+
+      (a.corr?'<p class="ar-note ar-corr">In a full-detail baseline corridor (10 m Sentinel-2 tier, Dec 2023 to Nov 2026).</p>':'')+
+      '<p class="ar-note">Compared per pixel with the seasonal baseline (tier order 10 m corridor, then 90 m Sentinel-2, then 90 m Landsat). Masked first: cloud and shadow in the current scene, water, non-woody ground, fire scars in '+(a.season_year-1)+' or '+a.season_year+' (QLD fire scar mapping) and SLATS clearing.</p>';}
+  else h+='<p>NDRE z-score '+a.zmin+' (mean '+a.zmean+'), NDVI z '+a.zndvi+' · NDVI '+a.ndvi+', NDRE '+a.ndre+(a.cire!=null?', red-edge chlorophyll index '+a.cire:'')+' · '+a.ha+' ha'+(a.unit?' · compared within geology unit '+esc(a.unit):'')+'</p>'+
+      '<p class="ar-note"><b>Neighbour-only comparison (fallback):</b> the multi-year baseline does not cover this spot, so canopy is compared with its neighbours only. Masked: cloud and shadow (fmask), water, non-woody and cleared ground (SLATS)'+(a.live?'; burnt ground not masked on the phone.':', burnt ground (dNBR).')+' Weight in scores +0.01.</p>';
+  return h+vegBores(g.a)+'<div class="ar-acts">'+favBtn({id:g.id,name:'Vegetation stress '+g.num,type:'veg',c:g.c,score:null,src:ids,asof:'scene '+a.scene,kind:'biogeochemical indicator'})+'</div>'+
+    asofLine(vegStaleTag(a.scene)+(a.cmp==='baseline'?' · baseline to SON 2026 (2026-11-30)':''))+src(ids,{date:a.scene})+'</div>';}
+function vegBaseHtml(b){if(!b)return '';if(!b.ok)return '<p class="ar-none" data-vbase="0">Seasonal baseline not applied ('+esc(b.why||'unavailable')+'): neighbour-only comparison everywhere, labelled.</p>';var c=b.counts||{},v=c.valid||0,pc=function(n){return v?Math.round(1000*n/v)/10:0;},yrs=function(o){return Object.keys(o).sort().map(function(y){return y;}).join(', ');};
+  return '<p class="ar-vb-sum" data-vbase="1"><b>Seasonal baseline ('+esc(b.season||'')+')</b>: canopy pixels compared '+v.toLocaleString('en-AU')+' · 10 m corridor '+pc(c.t10m||0)+'%, 90 m Sentinel-2 '+pc(c.t90m_s2||0)+'%, 90 m Landsat '+pc(c.t90m_ls||0)+'%, no baseline (neighbour-only fallback) '+pc(c.fallback||0)+'%. '+
+    'Masked: burnt '+pc(c.masked_burnt||0)+'%'+(Object.keys(b.masked.burnt).length?' (fire scars '+yrs(b.masked.burnt)+')':'')+', cleared '+pc(c.masked_cleared||0)+'%'+(Object.keys(b.masked.cleared).length?' (SLATS periods ending '+yrs(b.masked.cleared)+')':'')+'. '+
+    'Below the seasonal p10: '+pc(c.anom||0)+'% (chronic '+pc(c.chronic||0)+'%, transient '+pc(c.transient||0)+'%, strong with NDRE '+pc(c.strong||0)+'%).'+(b.tiles?' Baseline tiles read on this search: '+b.tiles.fetched+' ('+Math.round(b.tiles.bytes/1024)+' KB, cached for offline).':'')+'</p>';}
+function secVeg(){var R=last,v=R.veg;if(!v)return '<p class="ar-load">Checking vegetation stress…</p>';var a=vegAll(),h='<p class="ar-pred"><b>Vegetation stress (biogeochemical indicator)</b>: canopy stress anomaly (greenness below its usual seasonal range), may reflect drought, fire, clearing or soil; weak indicator (weak biogeochemical indicator, never used on its own). This is not the plant or fungi ID.</p>';
   if(v.src==='live-pending')h+='<p class="ar-load">Reading Sentinel-2 bands for this area on the phone (only now, on this search)…</p>';
   if(v.why)h+='<p class="ar-none">'+(/offline/.test(v.why)?stale(esc(v.why)):esc(v.why))+'</p>';
-  if(v.src==='bundled'||v.src==='live'||a.length){var sc=v.scene||(a[0]&&a[0].a.p.scene),s2=sc?vegStale(sc):null;
-    h+='<p>'+(v.src==='live'?'Computed on this phone from DEA Sentinel-2 ARD bands (B04, B08, B05, B8A, fmask). '+esc(v.live.cmp)+'; '+esc(v.live.burnt)+'; '+esc(v.live.geology)+'.':'Precomputed for this focus area from DEA Sentinel-2 ARD bands; neighbour-only comparison (no multi-year baseline for this area yet).')+(sc?' Scene '+esc(sc)+' ('+s2.d+' d old)'+(s2.stale?' '+stale('older than 90 days'):''):'')+'</p>';
+  if(v.src==='bundled'||v.src==='live'||a.length){var sc=v.scene||(a[0]&&a[0].a.p.scene);
+    h+='<p>'+(v.src==='live'?'Computed on this phone from DEA Sentinel-2 ARD bands (B04, B08, B05, B8A, fmask). '+esc(v.live.cmp)+'; '+esc(v.live.burnt)+'; '+esc(v.live.geology)+'.':'Current scene precomputed for this focus area from DEA Sentinel-2 ARD bands, compared on this phone with the seasonal baseline where it covers (neighbour-only fallback elsewhere, labelled).')+(sc?' '+vegStaleTag(sc):'')+'</p>';
+    if(v.src==='bundled'&&!v.base)h+='<p class="ar-load">Comparing with the seasonal baseline…</p>';
+    h+=vegBaseHtml(v.base);
     var mk=v.mask;if(mk)h+=mk.total?'<p class="ar-mask" data-mask="1">Masked out before comparison (share of this area, from the cached index tile): cloud '+mk.frac.cloud+'%, water '+mk.frac.water+'%, non-woody ground (SLATS 2024) '+mk.frac.nonwoody+'%, cleared 2023-24 (SLATS) '+mk.frac.cleared+'%, burnt (dNBR vs the same season a year earlier) '+mk.frac.burnt+'%. Canopy compared: '+mk.frac.valid+'%.</p>':'<p class="ar-none">Index tile could not be read'+(mk.err?' ('+esc(mk.err)+')':'')+'.</p>';
-    h+=a.length?list('veg',a,function(g){return rowSel(g.id,'<span class="ar-rk ar-rk-v">'+g.num+'</span><span class="ar-hn">z '+g.a.p.zmin+' · '+g.a.p.ha+' ha'+(g.a.bores&&g.a.bores.length?' · '+g.a.bores.length+' bore'+(g.a.bores.length===1?'':'s')+' near':'')+(g.a.p.unit?' · unit '+esc(g.a.p.unit):'')+'</span>');},'ol'):'<p class="ar-none">No canopy stress anomalies inside this area.</p>';}
-  return h+src(['veg_s2','slats_woody','veg_model'],{date:v.scene||''});}
+    var nch=a.filter(function(g){return g.a.p.st==='chronic';}).length,ntr=a.filter(function(g){return g.a.p.st==='transient';}).length,nnb=a.length-nch-ntr;
+    if(a.length)h+='<p>'+nch+' chronic, '+ntr+' transient'+(nnb?', '+nnb+' neighbour-only (fallback)':'')+' zone'+(a.length===1?'':'s')+'.</p>';
+    h+=a.length?list('veg',a,function(g){return rowSel(g.id,'<span class="ar-rk ar-rk-v">'+g.num+'</span><span class="ar-hn">'+vegRowTxt(g.a.p)+(g.a.bores&&g.a.bores.length?' · '+g.a.bores.length+' bore'+(g.a.bores.length===1?'':'s')+' near':'')+'</span>');},'ol'):'<p class="ar-none">No canopy stress anomalies inside this area.</p>';}
+  return h+src(['veg_s2','veg_baseline','fire_scars','slats_woody','veg_model'],{date:v.scene||''});}
 
 /* ---------- 20261216b data-gap integrations: boreholes, lava flows, Gympie mine plans, probability surface ---------- */
 var BORE_N=20,BORE_TXT='Downhole lithology isn&#39;t in open data; core may be viewable at the Exploration Data Centre, Zillmere.';

@@ -10,7 +10,7 @@
   "ndre": "(B8A-B05)/(B8A+B05)",
   "cire": "B8A/B05-1",
   "z": "NDRE z-score against woody canopy within ~1 km (51x51 px) in the same GSQ geology unit; anomaly where z_NDRE <= -2 and z_NDVI <= -1.5, clusters >= 6 px (0.24 ha)",
-  "comparison": "neighbour-only (no multi-year baseline yet)"
+  "comparison": "seasonal baseline per pixel where it covers (data/vegstress/baseline, README logic, worked out on the phone at search time); neighbour-only (labelled) elsewhere"
  },
  "sources": {
   "s2": {
@@ -20,17 +20,17 @@
   },
   "woody": {
    "name": "SLATS 2024 woody vegetation extent (Environment/SLATS layer 256, class Woody)",
-   "licence": "CC BY 4.0, \u00a9 State of Queensland",
+   "licence": "CC BY 4.0, © State of Queensland",
    "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/256"
   },
   "change": {
    "name": "SLATS 2023-2024 woody vegetation change (layer 257, clearing classes)",
-   "licence": "CC BY 4.0, \u00a9 State of Queensland",
+   "licence": "CC BY 4.0, © State of Queensland",
    "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/257"
   },
   "geology": {
    "name": "GSQ Detailed geology (GeologyDetailed layer 15)",
-   "licence": "CC BY 4.0, \u00a9 State of Queensland"
+   "licence": "CC BY 4.0, © State of Queensland"
   }
  },
  "areas": {
@@ -178,5 +178,6 @@
    "anomalies": 1019,
    "age_days": 87
   }
- }
+ },
+ "baseline": "data/vegstress/baseline/manifest.json"
 }

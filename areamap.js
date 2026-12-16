@@ -1,4 +1,4 @@
-/* GeoFossick map-first pins (v=20261216b). Shared by Search this area and Favourite lists.
+/* GeoFossick map-first pins (v=20261216c). Shared by Search this area and Favourite lists.
    Draws numbered pins (canvas icons in a MapLibre symbol layer, not DOM markers), predicted-erosion zones, quartz-vein traces, terrain exposure overlays
    and vegetation-stress zones, plus an on-map legend for just the types on screen. Everything sits ABOVE the Avoid hatch: Avoid is routing only and never
    hides or masks a pin, zone, vein or prediction. Survey Sheet palette; nothing tenure or park related is ever green (protected land stays amber in the sheets).
@@ -15,7 +15,7 @@ var TYPES={
  trace:{l:'Trace fossils',c:'#5E5A3A',s:'square',g:'Fossils'},invert:{l:'Other invertebrates',c:'#4F3A2E',s:'square',g:'Fossils'},other:{l:'Other fossils',c:'#777064',s:'square',g:'Fossils'},
  vein:{l:'Quartz vein record',c:'#B03A8C',s:'diamond',g:'Veins'},expo:{l:'Probable exposure (terrain only)',c:'#B03A8C',s:'diamond',g:'Veins'},
  veg:{l:'Vegetation stress (biogeochemical indicator)',c:'#4B0082',s:'hex',g:'Indicators'},spot:{l:'Saved map spot',c:'#54432C',s:'star',g:'Saved'},bore:{l:'GSQ borehole (collar)',c:'#3E5C76',s:'tri',g:'Data'}};
-var VEIN_C='#B03A8C',VEG_C='#4B0082',LAVA_C='#7A4A2A';
+var VEIN_C='#B03A8C',VEG_C='#4B0082',VEG_T='#8F6FD0',VEG_N='#6E6578',LAVA_C='#7A4A2A';
 function typeOfMaterial(m){m=String(m||'').toLowerCase();if(/gold/.test(m))return 'gold';if(/sapphire/.test(m))return 'sapphire';if(/zircon/.test(m))return 'zircon';if(/megacryst|spinel|garnet/.test(m))return 'megacryst';
   if(/agate|chalcedony/.test(m))return 'agate';if(/thunder|geode/.test(m))return 'thunderegg';if(/rhyolite|jasper/.test(m))return 'rhyolite';if(/quartz/.test(m))return 'quartz';if(/manganese/.test(m))return 'manganese';return 'mineral';}
 function lum(hex){var n=parseInt(hex.slice(1),16);return (0.299*(n>>16)+0.587*((n>>8)&255)+0.114*(n&255))/255;}
@@ -44,8 +44,8 @@ function ensure(){if(ready&&map.getSource('gp-pts'))return;['gp-pts','gp-zones',
   add({id:'gp-lava-l',type:'line',source:'gp-zones',filter:['==',['get','z'],'lava'],paint:{'line-color':LAVA_C,'line-width':1.6,'line-dasharray':[3,1.5]}});
   add({id:'gp-zone-f',type:'fill',source:'gp-zones',filter:['==',['get','z'],'zone'],paint:{'fill-color':['get','col'],'fill-opacity':0.28}});
   add({id:'gp-zone-l',type:'line',source:'gp-zones',filter:['==',['get','z'],'zone'],paint:{'line-color':['get','col'],'line-width':2,'line-dasharray':[2,1]}});
-  add({id:'gp-veg-f',type:'fill',source:'gp-zones',filter:['==',['get','z'],'veg'],paint:{'fill-color':VEG_C,'fill-opacity':0.16}});
-  add({id:'gp-veg-l',type:'line',source:'gp-zones',filter:['==',['get','z'],'veg'],paint:{'line-color':VEG_C,'line-width':2,'line-dasharray':[0.6,1.4]}});
+  add({id:'gp-veg-f',type:'fill',source:'gp-zones',filter:['==',['get','z'],'veg'],paint:{'fill-color':['match',['get','st'],'chronic',VEG_C,'transient',VEG_T,VEG_N],'fill-opacity':['match',['get','st'],'chronic',0.3,0.14]}});
+  add({id:'gp-veg-l',type:'line',source:'gp-zones',filter:['==',['get','z'],'veg'],paint:{'line-color':['match',['get','st'],'chronic',VEG_C,'transient',VEG_T,VEG_N],'line-width':['match',['get','st'],'chronic',2.6,1.4],'line-dasharray':[0.6,1.4]}});
   add({id:'gp-expo-f',type:'fill',source:'gp-zones',filter:['==',['get','z'],'expo'],paint:{'fill-color':VEIN_C,'fill-opacity':0.22,'fill-outline-color':'rgba(176,58,140,0.45)'}});
   add({id:'gp-vein-mapped',type:'line',source:'gp-lines',filter:['==',['get','st'],'mapped'],layout:{'line-cap':'butt'},paint:{'line-color':VEIN_C,'line-width':3,'line-dasharray':[5,2]}});
   add({id:'gp-vein-solid',type:'line',source:'gp-lines',filter:['==',['get','st'],'solid'],paint:{'line-color':VEIN_C,'line-width':4}});
@@ -67,7 +67,7 @@ function applyVis(){var v=veinOn(),x=expoOn();['gp-vein-mapped','gp-vein-solid',
 function render(set,d){ensure();if(set!=='area')surfClear();cur={set:set,d:d};
   var pts=(d.pins||[]).map(function(p,i){return {type:'Feature',properties:{id:p.id,icon:icon(p.type,p.num),sk:p.sk!=null?p.sk:i,type:p.type},geometry:{type:'Point',coordinates:p.c}};});
   var zs=[];(d.pins||[]).forEach(function(p){if(p.zone_m)zs.push({type:'Feature',properties:{id:p.id,z:'zone',col:(TYPES[p.type]||TYPES.mineral).c},geometry:{type:'Polygon',coordinates:[circle(p.c,p.zone_m)]}});});
-  (d.zones||[]).forEach(function(z){zs.push({type:'Feature',properties:{id:z.id,z:z.kind,col:z.kind==='veg'?VEG_C:z.kind==='lava'?LAVA_C:VEIN_C},geometry:{type:'Polygon',coordinates:[z.ring]}});});
+  (d.zones||[]).forEach(function(z){zs.push({type:'Feature',properties:{id:z.id,z:z.kind,st:z.st||'',col:z.kind==='veg'?VEG_C:z.kind==='lava'?LAVA_C:VEIN_C},geometry:{type:'Polygon',coordinates:[z.ring]}});});
   var ls=(d.lines||[]).map(function(l){return {type:'Feature',properties:{id:l.id,st:l.st},geometry:{type:'LineString',coordinates:l.cs}};});
   var ts=(d.ticks||[]).map(function(t){return {type:'Feature',properties:{id:t.id,icon:tick(t.az,t.dip),az:t.az||0},geometry:{type:'Point',coordinates:t.c}};});
   map.getSource('gp-pts').setData(fc(pts));map.getSource('gp-zones').setData(fc(zs));map.getSource('gp-lines').setData(fc(ls));map.getSource('gp-ticks').setData(fc(ts));
@@ -91,7 +91,7 @@ function legend(d){if(!legendEl){legendEl=document.createElement('div');legendEl
   if(st.inferred)h+='<div class="gp-lg-r" data-st="inferred"><span class="gp-ln gp-ln-inf"></span> Inferred (shared reef name in the records)</div>';
   if((d.ticks||[]).length)h+='<div class="gp-lg-r"><span class="gp-ln gp-ln-tick"></span> Vein measurement (azimuth, dip as recorded)</div>';
   if(hasExpo)h+='<div class="gp-lg-r" data-st="expo"><span class="gp-ln gp-ln-expo"></span> Probable exposure (terrain shape only, not confirmed quartz)</div>';
-  if(hasVeg)h+='<div class="gp-lg-r" data-st="veg"><span class="gp-ln gp-ln-veg"></span> Vegetation stress (biogeochemical indicator)</div>';
+  if(hasVeg)h+='<div class="gp-lg-r" data-st="veg"><span class="gp-ln gp-ln-veg"></span> Vegetation stress (weak biogeochemical indicator)</div><div class="gp-lg-r gp-lg-sub" data-st="veg-chronic"><span class="gp-vsw" style="background:'+VEG_C+'"></span> chronic (low 2+ of last 4 seasons)</div><div class="gp-lg-r gp-lg-sub" data-st="veg-transient"><span class="gp-vsw" style="background:'+VEG_T+'"></span> transient (first low season)</div><div class="gp-lg-r gp-lg-sub" data-st="veg-nb"><span class="gp-vsw" style="background:'+VEG_N+'"></span> neighbour-only (no baseline here)</div>';
   if(d.veinToggle){h+='<label class="gp-tg"><input type="checkbox" data-lay="vein"'+(veinOn()?' checked':'')+'> Quartz veins</label><label class="gp-tg gp-tg-sub"><input type="checkbox" data-lay="expo"'+(expoOn()?' checked':'')+(veinOn()?'':' disabled')+'> LiDAR exposures</label>';}
   if((d.zones||[]).some(function(z){return z.kind==='lava';}))h+='<div class="gp-lg-r" data-st="lava"><span class="gp-ln gp-ln-lava"></span> Lava flow group (GSQ 1:100k; field grouping inferred)</div>';
   if(surf)h+='<div class="gp-lg-surf" data-surf="1"><div class="gp-grad-w"><div class="gp-grad" aria-hidden="true"></div><div class="gp-grad-t"><span>low</span><span>highest model score</span></div><div class="gp-lg-n">Predicted probability (model), not confirmed. Black = highest model score, not an exact location.</div></div><div class="gp-hatch-w"><span class="gp-hatch" aria-hidden="true"></span><small>Avoid (routing only, never hides predictions)</small></div></div>';

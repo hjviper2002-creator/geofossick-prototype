@@ -11,11 +11,13 @@ const REGIONS = [
   ['Tenterfield / NSW corridor', [152.0, -28.93], 10.5], /* 20261216d: about 50 km south of Stanthorpe into NSW */
 ];
 const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
+/* 20261216e: QLD/NSW government credits are shown by the region-aware credits line (setGov), not per source */
+const srcAttr = a => (a === ATTR_QLD || /^© (State of New South Wales|Spatial Services)/.test(a || '')) ? undefined : a;
 /* 20261216d NSW corridor sources (licences checked 16 Dec 2026: data.nsw.gov.au catalogue 'Creative Commons Attribution'; GSNSW services AccessConstraints CC-BY-4.0) */
 const SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/', PGW = 'https://public-gs.geoscience.nsw.gov.au/geoserver/ows', SGW = 'https://gs-seamless.geoscience.nsw.gov.au/geoserver/ows';
-const ATTR_NSW = '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW), CC BY 4.0', ATTR_SIX = '© Spatial Services, NSW Department of Customer Service, CC BY 4.0';
+const ATTR_NSW = '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW), CC BY 4.0', ATTR_DPIRD = '© State of New South Wales (DPIRD Forest Science), CC BY 4.0', ATTR_SIX = '© Spatial Services, NSW Department of Customer Service, CC BY 4.0';
 const wmsT = (base, layers) => base + '?service=WMS&version=1.3.0&request=GetMap&layers=' + layers + '&styles=&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=512&height=512&format=image/png&transparent=true';
-const ras = (tiles, o = {}) => ({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: o.attr || '' });
+const ras = (tiles, o = {}) => ({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: srcAttr(o.attr) || '' });
 const BASES = {
   sat:   { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
   qaer:  { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: 19, attr: '© State of Queensland; © Planet Labs Netherlands B.V. under licence from Planet and Geoplex; CC BY-NC 4.0' }) },
@@ -72,6 +74,7 @@ const OVERLAYS = [
     paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#2b2b2b' }, attr: ATTR_NSW },
   { id: 'nsw_titles', name: 'NSW exploration & mining titles (GSNSW)', kind: 'tile', tileSize: 512, opacity: .6, minzoom: 8, url: wmsT(PGW, 'mining-and-exploration:titles_title_granted,mining-and-exploration:titles_title_applications'), attr: ATTR_NSW },
   { id: 'nsw_tenure', name: 'NSW protected land: NPWS estate & State forests (amber)', kind: 'gj', style: 'tenure', url: 'data/nsw/tenure_nsw.geojson', attr: ATTR_NSW },
+  { id: 'nsw_landten', name: 'NSW Land Tenure (DPIRD, Dec 2024): parks, State forest, Crown, leasehold, private (amber)', kind: 'gj', style: 'landten', url: 'data/nsw/landtenure_nsw.geojson', attr: ATTR_DPIRD },
   { id: 'nsw_lga', name: 'Tenterfield Shire (NSW download region)', kind: 'gj', style: 'outline', url: 'data/nsw/tenterfield_lga.geojson', attr: ATTR_SIX },
   { id: 'nsw_hydro', name: 'NSW watercourses & waterfalls (Spatial Services)', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(SIXP + 'NSW_Hydrography/MapServer', '1,3'), svc: SIXP + 'NSW_Hydrography/MapServer', idLayers: '1,3', attr: ATTR_SIX },
@@ -81,7 +84,7 @@ const OVERLAYS = [
 const CATS = [
   ['hot', 'Hotspots', true, ['hotspot', 'unworked']],
   ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp', 'nsw_geol', 'nsw_minocc', 'nsw_drill']],
-  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid', 'nsw_tenure', 'nsw_titles', 'nsw_lga']],
+  ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid', 'nsw_tenure', 'nsw_landten', 'nsw_titles', 'nsw_lga']],
   ['water', 'Water & tracks', false, ['streams', 'trails', 'nsw_hydro', 'nsw_poi']],
   ['ref', 'Reference', true, ['roads', 'towns']],
   ['haz', 'Hazards', false, ['qfes']],
@@ -99,6 +102,18 @@ const map = window.map = new maplibregl.Map({
   const slot = document.getElementById('gf-mg-attr'), mg = document.getElementById('gf-margin');
   const move = () => { const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib'); if (el && slot && el.parentNode !== slot) { slot.appendChild(el); } };
   move(); map.once('load', move);
+  /* 20261216e: region-aware government credit. NSW wording in the NSW corridor, QLD wording elsewhere, both when the view straddles the border. Updated on moveend only (no polling). */
+  const GOV = { qld: ATTR_QLD, nsw: '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW, DPIRD), CC BY 4.0' };
+  const govRegion = () => { const b = map.getBounds(), w = b.getWest(), e = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth(); let q = 0, n = 0;
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const p = [w + (e - w) * i / 4, s0 + (n0 - s0) * j / 4]; if ((window.gfNSW && gfNSW.inCorridor(p)) || p[1] < -29.12) n++; else q++; }
+    return n && q ? 'both' : n ? 'nsw' : 'qld'; };
+  const setGov = () => { const r = govRegion(), t = r === 'both' ? GOV.qld + ' · ' + GOV.nsw : GOV[r]; window.gfCredits = { region: r, text: t };
+    if (ac.options && typeof ac._updateAttributions === 'function') { if (ac.options.customAttribution !== t) { ac.options.customAttribution = t; ac._updateAttributions(); } }
+    if (slot) slot.dataset.gov = r; };
+  /* QLD-only source credits (e.g. the local GSQ MinOcc copy) are dropped from a pure NSW view and NSW-only ones from a pure QLD view; a straddling view keeps both */
+  if (typeof ac._updateAttributions === 'function') { const upd = ac._updateAttributions.bind(ac); ac._updateAttributions = function () { upd(); const el = this._innerContainer, r = window.gfCredits && gfCredits.region; if (!el || !r || r === 'both') return;
+    const bad = r === 'nsw' ? /State of Queensland/ : /State of New South Wales|Spatial Services, NSW/, parts = el.innerHTML.split(' | '), keep = parts.filter(x => !bad.test(x)); if (keep.length !== parts.length) el.innerHTML = keep.join(' | '); }; }
+  map.on('load', setGov); map.on('moveend', setGov);
   if (slot && !slot.querySelector('.gf-mg-src')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'gf-mg-src'; b.setAttribute('aria-expanded', 'false'); b.innerHTML = 'Source <span aria-hidden="true">▸</span>';
     b.onclick = () => { const o = slot.classList.toggle('open'); b.setAttribute('aria-expanded', String(o)); b.innerHTML = 'Source <span aria-hidden="true">' + (o ? '▾' : '▸') + '</span>'; }; slot.appendChild(b); }
   if (mg && window.ResizeObserver) { let last = 0; new ResizeObserver(() => { const h = Math.ceil(mg.getBoundingClientRect().height) + 4; if (h !== last) { last = h; document.documentElement.style.setProperty('--gf-mg', h + 'px'); requestAnimationFrame(() => map.resize()); } }).observe(mg); }
@@ -171,14 +186,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216e'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261216d'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261216e'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -258,7 +273,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261216d');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261216e');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -269,26 +284,31 @@ function addOverlays() {
     o.visible = !!o.on; const v = o.on ? 'visible' : 'none';
     if (o.kind === 'avoid') return; /* added on first toggle by avoid.js; routing block only, never filters predictions */
     if (o.kind === 'export' || o.kind === 'tile') {
-      map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: o.tileSize || 512, maxzoom: 19, attribution: o.attr });
+      map.addSource('ov-' + o.id, { type: 'raster', tiles: [o.url], tileSize: o.tileSize || 512, maxzoom: 19, attribution: srcAttr(o.attr) });
       map.addLayer({ id: 'ov-' + o.id, type: 'raster', source: 'ov-' + o.id, minzoom: o.minzoom || 0, layout: { visibility: v }, paint: { 'raster-opacity': o.opacity, 'raster-fade-duration': 150 } });
     } else if (o.kind === 'fossick') {
-      map.addSource('ov-fossick', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addSource('ov-fossick', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: srcAttr(o.attr) });
       map.addLayer({ id: 'ov-fossick', type: 'fill', source: 'ov-fossick', layout: { visibility: v }, paint: { 'fill-color': '#2f9e44', 'fill-opacity': .35 } });
       map.addLayer({ id: 'ov-fossick-line', type: 'line', source: 'ov-fossick', layout: { visibility: v }, paint: { 'line-color': '#1b6b2d', 'line-width': 2 } });
       map.addLayer({ id: 'ov-fossick-lbl', type: 'symbol', source: 'ov-fossick', minzoom: 8, layout: { visibility: v, 'text-field': ['get', 'parcel_name'], 'text-size': 12, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#0b3d16', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
       o.layers = ['ov-fossick', 'ov-fossick-line', 'ov-fossick-lbl'];
     } else if (o.kind === 'hot') {
       const flt = ['==', ['get', 'kind'], o.hk], col = o.hk === 'unworked' ? '#00e0c6' : HOT_CONF;
-      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: srcAttr(o.attr) });
       map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'fill-color': col, 'fill-opacity': .32 } });
       map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, filter: flt, layout: { visibility: v }, paint: { 'line-color': col, 'line-width': 2 } });
       o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line'];
     } else if (o.kind === 'gj') { /* 20261216d: protected land amber (never green), outline, POI */
-      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: srcAttr(o.attr) });
       if (o.style === 'tenure') {
         map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'fill-color': '#ffb000', 'fill-opacity': .25 } });
         map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': 1.5 } });
         map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 9, layout: { visibility: v, 'text-field': ['concat', ['get', 'n'], '\n', ['get', 't'], ' · observe and identify only'], 'text-size': 11, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+        o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line', 'ov-' + o.id + '-lbl'];
+      } else if (o.style === 'landten') { /* 20261216e NSW Land Tenure (DPIRD): official class verbatim + access label; amber only, never green */
+        map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'fill-color': ['case', ['==', ['get', 'p'], 1], '#ffb000', '#f59f00'], 'fill-opacity': ['case', ['==', ['get', 'p'], 1], .3, .14] } });
+        map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': ['case', ['==', ['get', 'p'], 1], 1.5, .8] } });
+        map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 11, layout: { visibility: v, 'text-field': ['concat', ['get', 't'], '\n', ['get', 'lab']], 'text-size': 10, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
         o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line', 'ov-' + o.id + '-lbl'];
       } else if (o.style === 'outline') {
         map.addLayer({ id: 'ov-' + o.id, type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#5c4b8a', 'line-width': 2, 'line-dasharray': [3, 2] } });
@@ -298,12 +318,12 @@ function addOverlays() {
         o.layers = ['ov-' + o.id, 'ov-' + o.id + '-lbl'];
       }
     } else if (o.kind === 'qfes') {
-      map.addSource('ov-qfes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addSource('ov-qfes', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: srcAttr(o.attr) });
       map.addLayer({ id: 'ov-qfes', type: 'fill', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'fill-color': '#e03131', 'fill-opacity': .35 } });
       map.addLayer({ id: 'ov-qfes-line', type: 'line', source: 'ov-qfes', layout: { visibility: 'none' }, paint: { 'line-color': '#c92a2a', 'line-width': 2 } });
       o.layers = ['ov-qfes', 'ov-qfes-line'];
     } else { // query / wfs -> circles
-      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: o.attr });
+      map.addSource('ov-' + o.id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: srcAttr(o.attr) });
       map.addLayer({ id: 'ov-' + o.id, type: 'circle', source: 'ov-' + o.id, layout: { visibility: v }, paint: o.paint });
     }
     setStat(o.id, o.on ? 'loading' : 'off');
@@ -341,8 +361,10 @@ async function showInfo(e) {
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs' || o.kind === 'gj') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
   hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '<button type="button" class="ar-act" data-favhot="' + p.id + '" data-c="' + e.lngLat.lng.toFixed(6) + ',' + e.lngLat.lat.toFixed(6) + '">☆ Save cell ' + p.id + '</button></div>'));
-  fs.sort((a, b) => (b.layer.id === 'ov-nsw_tenure') - (a.layer.id === 'ov-nsw_tenure')); /* protected label always shown first */
-  fs.slice(0, 5).forEach(f => hits.push(f.layer.id === 'ov-nsw_tenure' ? '<div class="gf-item"><b>' + hesc(f.properties.n) + '</b> (' + hesc(f.properties.t) + ', NSW)<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' + (window.gfSrc ? gfSrc(f.properties.src || 'nsw_tenure', { date: f.properties.asof }) : '') + '</div>'
+  const tRank = l => l === 'ov-nsw_tenure' ? 2 : l === 'ov-nsw_landten' ? 1 : 0;
+  fs.sort((a, b) => tRank(b.layer.id) - tRank(a.layer.id)); /* protected label always shown first, then the NSW tenure class */
+  fs.slice(0, 5).forEach(f => hits.push(f.layer.id === 'ov-nsw_landten' ? '<div class="gf-item" data-landten="1"><b>' + hesc(f.properties.t) + '</b> (NSW Land Tenure, DPIRD)' + (f.properties.p === 1 ? '<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' : '<div class="gf-protect gf-private" role="note" data-nodismiss="1">🔒 <b>' + hesc(f.properties.lab.replace(/^./, c => c.toUpperCase())) + '</b>. Landholder\'s, leaseholder\'s or the Crown land manager\'s permission is needed before entering or collecting. Observe only until you have it.</div>') + (window.gfSrc ? gfSrc('nsw_landten') : '') + '</div>'
+    : f.layer.id === 'ov-nsw_tenure' ? '<div class="gf-item"><b>' + hesc(f.properties.n) + '</b> (' + hesc(f.properties.t) + ', NSW)<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' + (window.gfSrc ? gfSrc(f.properties.src || 'nsw_tenure', { date: f.properties.asof }) : '') + '</div>'
     : `<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
   const c = map.getCanvas(), b = map.getBounds();
   for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {
@@ -361,7 +383,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261216d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261216e').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -401,6 +423,7 @@ function keyEntries() {
     towns: () => ['Townships', [[KS.sym('Aa'), 'Town, locality and place names (Esri reference overlay).']]],
     avoid: () => ['Avoid zones (no-go for routing)', [[KS.sym('⛔'), 'Red and black hatch: official Defence and prohibited areas, Abandoned Mines Program priority sites and open or unknown unremediated mine openings. Routes never go into or through them.'], [KS.fill('#fff4e6', '#f08c00'), 'Amber outline (Permits, Route builder): protected land, leases, private land. Visible and passable; observe only, no specimen removal.']], 'Avoid blocks routing only: hotspots and predictions inside are still shown.'],
     nsw_tenure: () => ['NSW protected land (NPWS estate, State forests)', [[KS.fill('#ffb000', '#d97b00', .25), 'Amber: national parks, nature reserves, State conservation areas and State forests. Observe and identify only, specimen removal prohibited. Passable for routing; never green.']]],
+    nsw_landten: () => ['NSW Land Tenure (DPIRD, Dec 2024)', [[KS.fill('#ffb000', '#d97b00', .3), 'Darker amber: National Park and State Forest. Observe and identify only, specimen removal prohibited.'], [KS.fill('#f59f00', '#d97b00', .14), 'Light amber: Private, Crownland-Leasehold, Crownland-Other, Unresolved Tenure. Permission needed (landholder, leaseholder or Crown land manager). Never green.']], 'Official tenure class shown verbatim. Data version Dec 2024.'],
     nsw_lga: () => ['Tenterfield Shire (NSW)', [[KS.sym('┄'), 'Dashed purple: the Tenterfield Shire LGA boundary used for the NSW download region.']]],
     nsw_poi: () => ['NSW points of interest', [[KS.dot('#0b7285'), 'Lookouts, camping and picnic areas, rest areas, waterfalls, historic sites, quarries, peaks (NSW Spatial Services).']]],
     nsw_minocc: () => ['NSW mineral occurrences (GSNSW)', [[KS.dot('#e8590c'), 'Recorded NSW mineral occurrence (dark ring). Press and hold for details.']]],
@@ -453,7 +476,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261216d'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261216e'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

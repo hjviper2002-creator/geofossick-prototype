@@ -1,11 +1,11 @@
-/* GeoFossick Search this area core (v=20261216d, map-first additions v=20261216d). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20261216e, map-first additions v=20261216e). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261216d',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20261216e',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json();});}
 function load(){if(D)return Promise.resolve(D);if(DP)return DP;
   DP=Promise.all([jget('data/hotspots.geojson?v='+V),jget('data/hotspot_list.json?v='+V),jget('data/minocc_local.geojson?v='+V),jget('data/commodity_codes.json'),
@@ -79,7 +79,7 @@ function terrain(A,dem1m){var b=A.bb;
   var z=pickZ(b,dem1m.maxzoom||16,Math.max(dem1m.minzoom||10,10));
   return sample(A,dem1m,z,true).then(function(r){if(r.e&&r.miss<=r.n*0.1){r.res='1m';r.label=dem1m.label||'on-device 1 m LiDAR DEM';return r;}return fallback('1 m LiDAR tiles for this area are not cached on the phone');});}
 
-/* ===================== v=20261216d: map-first predictions (all on-device, in this worker) =====================
+/* ===================== v=20261216e: map-first predictions (all on-device, in this worker) =====================
    extras(A): recorded fossil localities, quartz-vein records and vegetation-stress anomalies inside the area (bundled, licence-checked data).
    predict(P): one DEM grid over the area -> slope, hillshade, curvature, priority-flood + D8 flow and accumulation, creeks snapped to GSQ watercourses,
      GSQ geology raster, vein raster; then predicted erosion points for the top hotspot cells, predicted fossil outcrop points from fossil-bearing units,
@@ -319,8 +319,18 @@ function zLocal(xa,valid,unit,W,H,r){var z=new Float32Array(W*H).fill(NaN),us={}
       var mu=B(s,x0,y0,x1,y1)/nn,sd=Math.sqrt(Math.max(B(s2,x0,y0,x1,y1)/nn-mu*mu,1e-6));z[i3]=(xa[i3]-mu)/Math.max(sd,0.02);}});return z;}
 function arcGeo(path,bb,where,fields){var p=new URLSearchParams({f:'geojson',where:where,geometry:bb.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:fields,returnGeometry:'true',outSR:'4326',maxAllowableOffset:'0.0002',resultRecordCount:'2000'});
   return fetch('https://spatial-gis.information.qld.gov.au/arcgis/rest/services/'+path+'/query',{method:'POST',body:p}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){return j.features||[];});}
+/* 20261216e NSW live masks from the bundled NSW baseline mask tiles (R = last burnt year-1900 from NPWS fire history + FESM, G = 0 no clearing series, B = 255 woody SVTM).
+   Coverage = inside an NSW tile and inside the Tenterfield LGA (stats tile count > 0 or a non-zero mask); pixels outside are 'no NSW mask' and never compared. Loaded only on search. */
+function nswLiveMasks(bb,W,H,d){return loadX().then(function(){var B=X&&X.vbase;if(!B)throw new Error('NSW masks need the baseline manifest');var N=W*H,WO=new Uint8Array(N),BU=new Uint8Array(N),cov=new Uint8Array(N),yr=+d.slice(0,4),S=vbSeason(d).S,nt=0;
+  var ts=B.tiles.filter(function(t){return /^(n_|nswtent_)/.test(t.id)&&t.bbox[0]<bb[2]&&t.bbox[2]>bb[0]&&t.bbox[1]<bb[3]&&t.bbox[3]>bb[1];}).sort(function(a,b){return (a.tier==='10m'?0:1)-(b.tier==='10m'?0:1);});
+  return ts.reduce(function(p,t){return p.then(function(){var dir=t.tier==='10m'?'10m':'90m';return Promise.all([vbTile(dir+'/masks/'+t.id+'.png'),vbTile(dir+'/s2_ndvi/'+S+'/'+t.id+'.png')]).then(function(r){var m=r[0],st=r[1];if(!m)return;nt++;var b=t.bbox;
+    for(var y=0;y<H;y++){var la=bb[3]-(y+0.5)*VRES;if(!(la>b[1]&&la<=b[3]))continue;for(var x=0;x<W;x++){var i=y*W+x;if(cov[i])continue;var lo=bb[0]+(x+0.5)*VRES;if(!(lo>=b[0]&&lo<b[2]))continue;
+      var px=Math.min(m.h-1,Math.floor((b[3]-la)/(b[3]-b[1])*m.h))*m.w+Math.min(m.w-1,Math.floor((lo-b[0])/(b[2]-b[0])*m.w)),q=px*m.ch,R=m.d[q],Bl=m.ch>=3?m.d[q+2]:0,inL=R||Bl||(st&&st.ch===4&&st.d[px*4+3]>0);
+      if(!inL)continue;cov[i]=1;if(Bl)WO[i]=1;if(R&&R+1900>=yr-1)BU[i]=1;}}});});},Promise.resolve()).then(function(){return {WO:WO,BU:BU,cov:cov,tiles:nt};});});}
 /* P = {A, geo:[{g,sym}]|null}. Returns anomalies like the precomputed ones, labelled with the scene date and the masks applied. */
 function vegLive(P){var A=P.A,bb=A.bb;if(A.km2>VEG_MAX_KM2)return Promise.resolve({ok:false,why:'area is '+Math.round(A.km2)+' km², over the '+VEG_MAX_KM2+' km² limit for computing vegetation stress on the phone'});
+  /* 20261216e: NSW areas (Tenterfield / NSW centroid) use the NSW masks (SVTM woody, NPWS fire history + FESM, no clearing series) instead of the QLD SLATS queries */
+  var LIVE_NSW=P.nsw===true||P.area==='tenterfield'||vbNSW({},[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2]);
   var t1=new Date(),t0=new Date(t1.getTime()-90*864e5),W=Math.ceil((bb[2]-bb[0])/VRES),H=Math.ceil((bb[3]-bb[1])/VRES);
   var q=STAC+'?collections=ga_s2am_ard_3,ga_s2bm_ard_3,ga_s2cm_ard_3&bbox='+bb.join(',')+'&datetime='+t0.toISOString().slice(0,10)+'/'+t1.toISOString().slice(0,10)+'&limit=100';
   return fetch(q).then(function(r){if(!r.ok)throw new Error('STAC HTTP '+r.status);return r.json();}).then(function(j){var by={};(j.features||[]).forEach(function(f){var d=f.properties.datetime.slice(0,10);(by[d]=by[d]||[]).push(f);});
@@ -329,14 +339,14 @@ function vegLive(P){var A=P.A,bb=A.bb;if(A.km2>VEG_MAX_KM2)return Promise.resolv
     function band(asset){var acc=new Float32Array(W*H).fill(NaN);return items.reduce(function(p,f){return p.then(function(){var a=f.assets[asset];if(!a)return;var zone=+String(f.properties['proj:code']||f.properties['proj:epsg']).slice(-2);
         return cogOpen(a.href.replace('s3://dea-public-data/',S3)).then(function(c){return sampleCog(c,zone,bb,W,H,cache);}).then(function(v){for(var i=0;i<W*H;i++)if(isNaN(acc[i])&&!isNaN(v[i])&&v[i]!==-999)acc[i]=v[i];});});},Promise.resolve()).then(function(){return acc;});}
     return Promise.all([band('nbart_red'),band('nbart_nir_1'),band('nbart_red_edge_1'),band('nbart_nir_2'),band('oa_fmask'),
-        arcGeo('Environment/SLATS/MapServer/256',bb,'woody_extent_2024=1','objectid'),arcGeo('Environment/SLATS/MapServer/257',bb,"lower(broadgroup) like '%clearing%'",'broadgroup')]).then(function(a){
+        LIVE_NSW?nswLiveMasks(bb,W,H,d):arcGeo('Environment/SLATS/MapServer/256',bb,'woody_extent_2024=1','objectid'),LIVE_NSW?null:arcGeo('Environment/SLATS/MapServer/257',bb,"lower(broadgroup) like '%clearing%'",'broadgroup')]).then(function(a){
       var b4=a[0],b8=a[1],b5=a[2],b8a=a[3],fm=a[4],N=W*H,WO=new Uint8Array(N),CL=new Uint8Array(N),U=new Int16Array(N),toPx=function(c){return [(c[0]-bb[0])/VRES-0.5,(bb[3]-c[1])/VRES-0.5];};
-      a[5].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(WO,W,H,pl,toPx,1);});});
-      a[6].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(CL,W,H,pl,toPx,1);});});
+      var NM=LIVE_NSW?a[5]:null;if(NM)WO=NM.WO;else a[5].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(WO,W,H,pl,toPx,1);});});
+      if(!NM)a[6].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(CL,W,H,pl,toPx,1);});});
       var syms=[];(P.geo||[]).forEach(function(u,ix){syms.push(u.sym);var g=u.g;(g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).forEach(function(pl){rasterPoly(U,W,H,pl,toPx,ix+1);});});
-      var ndvi=new Float32Array(N),ndre=new Float32Array(N),valid=new Uint8Array(N),cnt={cloud:0,water:0,nonwoody:0,cleared:0,nodata:0,valid:0};
+      var ndvi=new Float32Array(N),ndre=new Float32Array(N),valid=new Uint8Array(N),cnt={cloud:0,water:0,nonwoody:0,cleared:0,nodata:0,valid:0,burnt:0,nomask:0};
       for(var i=0;i<N;i++){ndvi[i]=(b8[i]-b4[i])/(b8[i]+b4[i]+1e-6);ndre[i]=(b8a[i]-b5[i])/(b8a[i]+b5[i]+1e-6);
-        if(isNaN(b4[i])||isNaN(b8[i])||isNaN(b5[i])||isNaN(b8a[i])||fm[i]===0||isNaN(fm[i]))cnt.nodata++;else if(fm[i]===2||fm[i]===3||fm[i]===4)cnt.cloud++;else if(fm[i]===5||ndvi[i]<0)cnt.water++;else if(CL[i])cnt.cleared++;else if(!WO[i])cnt.nonwoody++;else{valid[i]=1;cnt.valid++;}}
+        if(isNaN(b4[i])||isNaN(b8[i])||isNaN(b5[i])||isNaN(b8a[i])||fm[i]===0||isNaN(fm[i]))cnt.nodata++;else if(fm[i]===2||fm[i]===3||fm[i]===4)cnt.cloud++;else if(fm[i]===5||ndvi[i]<0)cnt.water++;else if(CL[i])cnt.cleared++;else if(NM&&!NM.cov[i])cnt.nomask++;else if(NM&&NM.BU[i])cnt.burnt++;else if(!WO[i])cnt.nonwoody++;else{valid[i]=1;cnt.valid++;}}
       var zr=zLocal(ndre,valid,U,W,H,25),zv=zLocal(ndvi,valid,U,W,H,25),an=new Uint8Array(N);for(i=0;i<N;i++)if(valid[i]&&zr[i]<=-2&&zv[i]<=-1.5)an[i]=1;
       var lab=new Int32Array(N),out=[],st=[];for(i=0;i<N;i++){if(!an[i]||lab[i])continue;var id=out.length+1,px=[];lab[i]=id;st.push(i);while(st.length){var c=st.pop();px.push(c);var cx=c%W,cy=(c/W)|0;for(var d8=0;d8<8;d8++){var nx=cx+DX[d8],ny=cy+DY[d8];if(nx<0||ny<0||nx>=W||ny>=H)continue;var nj=ny*W+nx;if(an[nj]&&!lab[nj]){lab[nj]=id;st.push(nj);}}}
         if(px.length<6){out.push(null);continue;}var sx=0,sy=0,zm=0,zmin=0,nv=0,nr=0,zvv=0,x0=1e9,y0=1e9,x1=-1,y1=-1,uc={};px.forEach(function(p){var x=p%W,y=(p/W)|0;sx+=x;sy+=y;zm+=zr[p];if(zr[p]<zmin)zmin=zr[p];nv+=ndvi[p];nr+=ndre[p];zvv+=zv[p];x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);uc[U[p]]=(uc[U[p]]||0)+1;});
@@ -349,10 +359,13 @@ function vegLive(P){var A=P.A,bb=A.bb;if(A.km2>VEG_MAX_KM2)return Promise.resolv
       return loadX().then(function(){return vbCompare({bb:[bb[0],bb[3]-H*VRES,bb[0]+W*VRES,bb[3]],W:W,H:H,res:VRES,nb:nbB,rb:rbB,cls:clsB,inA:inB,scene:d});}).catch(function(e){return {ok:false,why:String(e&&e.message||e)};}).then(function(BR){
         var base=null,anom=out;if(BR&&BR.ok){var bz=BR.zones.filter(function(z){return inArea(z.c,A);});bz.forEach(function(z){z.p.explain=vbExplain(z.p,z.c);});
           var keep=out.filter(function(o){var x=Math.floor((o.c[0]-bb[0])/VRES),y=Math.floor((bb[3]-o.c[1])/VRES);return !(x>=0&&y>=0&&x<W&&y<H&&BR.tier[y*W+x]>0);});keep.forEach(function(o){o.p.cmp='neighbour';});
-          anom=bz.concat(keep);base={ok:true,season:BR.season,prevBits:BR.prevBits,counts:BR.counts,masked:BR.masked,keepNeighbour:keep.map(function(o){return o.id;}),baselineEnd:X.vbase&&X.vbase.date_range&&X.vbase.date_range.baseline_end};}
+          anom=bz.concat(keep);if(LIVE_NSW)anom.forEach(function(o){o.p.state='NSW';});base={ok:true,season:BR.season,prevBits:BR.prevBits,counts:BR.counts,masked:BR.masked,keepNeighbour:keep.map(function(o){return o.id;}),baselineEnd:X.vbase&&X.vbase.date_range&&X.vbase.date_range.baseline_end};}
         else base={ok:false,why:BR&&BR.why||'baseline not available'};
-      return {ok:true,scene:d,base:base,items:items.map(function(f){return f.id;}),grid:[W,H],counts:cnt,anom:out,burnt:'burnt ground not masked on the phone (dNBR needs a second scene; it is applied only in the precomputed focus areas)',
-        geology:syms.length?'compared within the same GSQ geology unit':'GSQ geology not available: canopy compared across all units',cmp:base&&base.ok?'baseline comparison where the baseline covers; neighbour-only comparison (labelled) elsewhere':'neighbour-only comparison (no multi-year baseline for this area)',anom:anom};});});});}
+      if(LIVE_NSW)out.forEach(function(o){o.p.state='NSW';});
+      return {ok:true,scene:d,base:base,items:items.map(function(f){return f.id;}),grid:[W,H],counts:cnt,anom:out,region:LIVE_NSW?'NSW':'QLD',
+        masks:LIVE_NSW?{woody:'nsw_svtm',fire:['nsw_firehist','nsw_fesm'],clearing:null,tiles:NM?NM.tiles:0,label:'NSW masks: woody canopy from the NSW State Vegetation Type Map (SVTM), fire from NPWS fire history + FESM, no NSW clearing series (clearing not masked)'}:{woody:'slats_woody',fire:null,clearing:'slats_clearing',label:'QLD masks: SLATS 2024 woody extent and SLATS clearing'},
+        burnt:LIVE_NSW?'NSW masks applied: woody canopy from the NSW State Vegetation Type Map (SVTM); burnt ground masked from NPWS fire history + FESM (fire in the scene year or the year before); no NSW clearing series, so clearing is not masked':'burnt ground not masked on the phone (dNBR needs a second scene; it is applied only in the precomputed focus areas)',
+        geology:syms.length?'compared within the same GSQ geology unit':LIVE_NSW?'GSQ geology stops at the border: canopy compared across all units':'GSQ geology not available: canopy compared across all units',cmp:base&&base.ok?'baseline comparison where the baseline covers; neighbour-only comparison (labelled) elsewhere':'neighbour-only comparison (no multi-year baseline for this area)',anom:anom};});});});}
 /* baseline hook (20261216d): data/vegstress/manifest.json 'baseline' -> X.vbase (loaded on search); vbCompare/vegBase below do the README per-pixel comparison. */
 
 /* vegMask: read the bundled index tile (RGBA: R=NDVI, G=NDRE, B=z, A=class) inside the searched box and count the mask classes, so the panel can say what was masked */
@@ -438,7 +451,7 @@ function vegBase(P){var A=P.A,t0=Date.now(),f0=VB_STAT.fetched,b0=VB_STAT.bytes;
     zones.sort(function(a,b){return (a.p.st==='chronic'?0:1)-(b.p.st==='chronic'?0:1)||b.p.px-a.p.px;});
     return {ok:true,season:rs[0]?rs[0].season:null,prevBits:rs[0]?rs[0].prevBits:[],counts:c,masked:m,zones:zones,keepNeighbour:keep,baselineEnd:X.vbase.date_range&&X.vbase.date_range.baseline_end,built:X.vbase.built,
       tiles:{fetched:VB_STAT.fetched-f0,bytes:VB_STAT.bytes-b0},ms:Date.now()-t0};});});}
-function run(m){return m.op==='compute'?compute(m.A,m.opt):m.op==='terrain'?terrain(m.A,m.dem):m.op==='extras'?extras(m.A):m.op==='predict'?predict(m.P):m.op==='vegLive'?vegLive(m.P):m.op==='vegMask'?vegMask(m.P):m.op==='vegBase'?vegBase(m.P):m.op==='surface'?Promise.resolve(surface(m.P)):Promise.reject(new Error('bad op'));}
+function run(m){return m.op==='nswMasks'?nswLiveMasks(m.bb,m.W,m.H,m.d).then(function(r){var c={tiles:r.tiles,cov:0,woody:0,burnt:0};for(var i=0;i<r.cov.length;i++){c.cov+=r.cov[i];c.woody+=r.WO[i];c.burnt+=r.BU[i];}return c;}):m.op==='compute'?compute(m.A,m.opt):m.op==='terrain'?terrain(m.A,m.dem):m.op==='extras'?extras(m.A):m.op==='predict'?predict(m.P):m.op==='vegLive'?vegLive(m.P):m.op==='vegMask'?vegMask(m.P):m.op==='vegBase'?vegBase(m.P):m.op==='surface'?Promise.resolve(surface(m.P)):Promise.reject(new Error('bad op'));}
 if(IS_W){G.onmessage=function(ev){var m=ev.data,p=run(m);
   p.then(function(r){G.postMessage({id:m.id,r:r});},function(e){G.postMessage({id:m.id,err:String(e&&e.message||e)});});};}
 else G.gfAreaCore={compute:compute,terrain:terrain,extras:extras,predict:predict,vegLive:vegLive,vegMask:vegMask,vegBase:vegBase,vbExplain:vbExplain,surface:surface,run:run};

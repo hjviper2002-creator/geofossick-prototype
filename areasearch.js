@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261216d). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20261216e). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261216d', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261216e', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -168,7 +168,9 @@ function secTenure(){var h='',ps=st('parks'),kinds=cellKinds();
   if(ds==='big')h+=bigP('Parcel tenure (private land, leases, reserves)',MAX_DCDB_KM2);
   else if(ds==='load')h+='<p class="ar-load">Loading parcel tenure…</p>';
   else if(ds==='ok'){var TA=last.on.dcdb.v,NW=TA.filter(function(a){return a.nsw;}),T=TA.filter(function(a){return !a.nsw;}),g=function(re){return T.filter(function(a){return re.test(a.tenure||'');}).reduce(function(s,a){return s+a.n;},0);},fh=g(/^Freehold/),ll=g(/Lease/),rs=g(/Reserve|National Park|State Forest|Timber|Forest/);
-    if(NW.length)h+='<div class="ar-rec">'+tag('priv','NSW land outside the NPWS estate and State forests')+'<small>The open NSW cadastre publishes no tenure field, so GeoFossick treats this land as private land or a lease: landholder\'s or leaseholder\'s permission needed.</small>'+src(['nsw_tenure_rule'])+'</div>';
+    var NL=NW.filter(function(a){return a.src==='nsw_landten';});
+    if(NL.length)h+='<div class="ar-rec" data-landten="1"><b>NSW Land Tenure (DPIRD, Dec 2024)</b>, official classes touching this area: '+NL.map(function(a){return esc(a.tenure)+' '+a.n;}).join(' · ')+NL.map(function(a){return tag(a.p?'res':/Leasehold/.test(a.tenure)?'lease':'priv',a.tenure+' ('+a.lab+')');}).join('')+'<small>Private, leasehold, other Crown land and unresolved tenure: landholder\'s, leaseholder\'s or the Crown land manager\'s permission needed.</small>'+src(['nsw_landten','nsw_tenure_rule'])+'</div>';
+    else if(NW.length)h+='<div class="ar-rec">'+tag('priv','NSW land outside the NPWS estate and State forests')+'<small>GeoFossick treats this land as private land or a lease: landholder\'s or leaseholder\'s permission needed.</small>'+src(['nsw_tenure_rule'])+'</div>';
     if(T.length)h+=cachedNote('dcdb')+'<div class="ar-rec">Parcels by tenure: '+T.map(function(a){return esc(a.tenure||'not recorded')+' '+a.n;}).join(' · ')+(fh?tag('priv',fh+' freehold parcel'+(fh===1?'':'s')):'')+(ll?tag('lease',ll+' leased parcel'+(ll===1?'':'s')):'')+(rs?tag('res',rs+' reserve or State-managed parcel'+(rs===1?'':'s')):'')+src(['dcdb_tenure'],when('dcdb'))+'</div>';}
   else h+=errP('dcdb');
   var ms=st('mten');
@@ -274,7 +276,7 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
         return Promise.all([tp,op,mp]).then(flushed).then(function(){pinsFlush();if(R===last)window.__areaDone=R.at;return R;});});});
   }).catch(function(e){panel.querySelector('.ar-body').innerHTML='<div class="hb-warn">Could not rate this area ('+esc(e&&e.message||e)+').</div>';});}
 
-/* ===================== v=20261216d: map-first display ===================== */
+/* ===================== v=20261216e: map-first display ===================== */
 var PIN_N=30,FOS_N=20,VEG_N=15,MAX_GEOM_KM2=400,VEG_LIVE_KM2=150,SEL=null;
 var QLD_RULES='https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/rules/responsibilities';
 function areamap(){return window.gfPins?Promise.resolve():script('areamap.js?v='+V);}
@@ -308,7 +310,8 @@ function mapFirst(R){var A=R.area;R.pred=undefined;R.ex=undefined;R.veg=undefine
         veins:{mapped:ex.vein.mapped,inferred:ex.vein.inferred},fos:ex.fos.locs,vanom:ex.veg.anom.map(function(a){return {id:a.id,c:a.c};}),dem1m:window.GF_DEM_1M||null,offline:!navigator.onLine};
       return core('predict',P).then(function(pr){if(R!==last)return;R.pred=pr;drawPins();render(['hot','fos','vein']);},function(e){if(R!==last)return;R.pred={ok:false,why:'terrain analysis failed ('+(e&&e.message||e)+'): pins sit on the model cell centres',pts:[],fos:[],expo:[],vstat:{}};drawPins();render(['hot','fos','vein']);}).then(function(){return vp;});});
   }).catch(function(e){if(R===last){R.pred={ok:false,why:'map-first layer failed ('+(e&&e.message||e)+')',pts:[],fos:[],expo:[],vstat:{}};render(['hot']);}});}
-function vNSW(v){return !!(v&&v.areas&&v.areas.some(function(x){return x&&x.key==='tenterfield';}));}
+function vNSW(v){return !!(v&&((v.live&&v.live.region==='NSW')||(v.areas&&v.areas.some(function(x){return x&&x.key==='tenterfield';}))));}
+function vNSWids(ids){return [].concat.apply([],ids.map(function(x){return x==='fire_scars'?['nsw_firehist','nsw_fesm']:x==='slats_woody'?['nsw_svtm']:[x];}));}
 function vegStep(R,G){var A=R.area,ex=R.ex;
   if(ex.veg.covFrac>=0.9){R.veg={src:'bundled',anom:ex.veg.anom,scene:ex.veg.areas[0]&&ex.veg.areas[0].scene,areas:ex.veg.areas};render(['veg']);drawPins();
     var mp=core('vegMask',{A:A,areas:ex.veg.areas}).then(function(m){if(R!==last)return;R.veg.mask=m;render(['veg']);},function(e){if(R!==last)return;R.veg.mask={err:String(e&&e.message||e)};render(['veg']);});
@@ -417,7 +420,7 @@ function secVein(){var R=last;if(!R.ex)return '<p class="ar-load">Loading vein r
   return h+src(['veins_gsq','veins_obs','veins_reef','expo_model']);}
 /* README explain text (same template as areacore.js vbExplain) */
 function vegExplain(p){return 'Vegetation greenness is below its usual '+p.season+' range (lowest 10% of '+p.n+' '+p.n_unit+', '+p.src+'). '+(p.st==='chronic'?'It has been low in '+p.k+' of the last 4 seasons. ':'First low season, may be drought or a one-off. ')+(p&&p.area==='tenterfield'?'NSW corridor: fire is masked using NPWS fire history and FESM; no NSW clearing series is wired, so clearing is not masked; woody canopy from the NSW State Vegetation Type Map. This is a weak hint only. Stress can have many causes.':'Fire and clearing are masked using QLD fire scars and SLATS. This is a weak hint only. Stress can have many causes.');}
-function vegIds(a){var r=vegIds0(a);return a&&a.area==='tenterfield'?[].concat.apply([],r.map(function(x){return x==='fire_scars'?['nsw_firehist','nsw_fesm']:x==='slats_woody'?['nsw_svtm']:[x];})):r;}
+function vegIds(a){var r=vegIds0(a);return a&&(a.area==='tenterfield'||a.state==='NSW')?[].concat.apply([],r.map(function(x){return x==='fire_scars'?['nsw_firehist','nsw_fesm']:x==='slats_woody'?['nsw_svtm']:[x];})):r;}
 function vegIds0(a){return a&&a.cmp==='baseline'?['veg_s2','veg_baseline','fire_scars','slats_woody','veg_model']:['veg_s2','slats_woody','veg_model'].concat(a&&a.unit?['geology']:[]);}
 function vegStaleTag(sc){var s=vegStale(sc);return 'Scene '+esc(sc)+' (Sentinel-2, '+s.d+' d old)'+(s.stale?' '+stale('STALE: newest scene older than 60 days'):'');}
 function vegRowTxt(p){if(p.cmp==='baseline')return '<b class="ar-vst ar-vst-'+p.st+'">'+(p.st==='chronic'?'chronic':'transient')+'</b>'+(p.strong?' · strong (NDRE too)':'')+' · '+p.ha+' ha · '+esc(p.src)+(p.corr?' · full-detail 10 m corridor':'');
@@ -442,11 +445,14 @@ function secVeg(){var R=last,v=R.veg;if(!v)return '<p class="ar-load">Checking v
     h+='<p>'+(v.src==='live'?'Computed on this phone from DEA Sentinel-2 ARD bands (B04, B08, B05, B8A, fmask). '+esc(v.live.cmp)+'; '+esc(v.live.burnt)+'; '+esc(v.live.geology)+'.':'Current scene precomputed for this focus area from DEA Sentinel-2 ARD bands, compared on this phone with the seasonal baseline where it covers (neighbour-only fallback elsewhere, labelled).')+(sc?' '+vegStaleTag(sc):'')+'</p>';
     if(v.src==='bundled'&&!v.base)h+='<p class="ar-load">Comparing with the seasonal baseline…</p>';
     h+=vegBaseHtml(v.base);
+    if(v.src==='live'&&v.live&&v.live.counts){var lc=v.live.counts,lt=lc.valid+lc.cloud+lc.water+lc.nonwoody+lc.cleared+(lc.burnt||0)+(lc.nomask||0),lp=function(n){return lt?Math.round(1000*n/lt)/10:0;};
+      h+=v.live.region==='NSW'?'<p class="ar-mask" data-livemask="nsw">Masked out before comparison (live, NSW masks): cloud '+lp(lc.cloud)+'%, water '+lp(lc.water)+'%, non-woody ground (NSW State Vegetation Type Map, SVTM) '+lp(lc.nonwoody)+'%, burnt (NPWS fire history + FESM, scene year or the year before) '+lp(lc.burnt||0)+'%, outside the NSW mask coverage '+lp(lc.nomask||0)+'%. Clearing: not masked in NSW (no NSW clearing series). Canopy compared: '+lp(lc.valid)+'%.</p>'
+        :'<p class="ar-mask" data-livemask="qld">Masked out before comparison (live, QLD masks): cloud '+lp(lc.cloud)+'%, water '+lp(lc.water)+'%, non-woody ground (SLATS 2024) '+lp(lc.nonwoody)+'%, cleared (SLATS) '+lp(lc.cleared)+'%. Canopy compared: '+lp(lc.valid)+'%.</p>';}
     var mk=v.mask;if(mk)h+=mk.total?'<p class="ar-mask" data-mask="1">Masked out before comparison (share of this area, from the cached index tile): cloud '+mk.frac.cloud+'%, water '+mk.frac.water+'%, non-woody ground ('+(vNSW(v)?'SLATS 2024 in QLD, NSW State Vegetation Type Map in NSW':'SLATS 2024')+') '+mk.frac.nonwoody+'%, cleared 2023-24 (SLATS'+(vNSW(v)?'; clearing is not masked in NSW':'')+') '+mk.frac.cleared+'%, burnt (dNBR vs the same season a year earlier) '+mk.frac.burnt+'%. Canopy compared: '+mk.frac.valid+'%.</p>':'<p class="ar-none">Index tile could not be read'+(mk.err?' ('+esc(mk.err)+')':'')+'.</p>';
     var nch=a.filter(function(g){return g.a.p.st==='chronic';}).length,ntr=a.filter(function(g){return g.a.p.st==='transient';}).length,nnb=a.length-nch-ntr;
     if(a.length)h+='<p>'+nch+' chronic, '+ntr+' transient'+(nnb?', '+nnb+' neighbour-only (fallback)':'')+' zone'+(a.length===1?'':'s')+'.</p>';
     h+=a.length?list('veg',a,function(g){return rowSel(g.id,'<span class="ar-rk ar-rk-v">'+g.num+'</span><span class="ar-hn">'+vegRowTxt(g.a.p)+(g.a.bores&&g.a.bores.length?' · '+g.a.bores.length+' bore'+(g.a.bores.length===1?'':'s')+' near':'')+'</span>');},'ol'):'<p class="ar-none">No canopy stress anomalies inside this area.</p>';}
-  return h+src(['veg_s2','veg_baseline','fire_scars','slats_woody','veg_model'],{date:v.scene||''});}
+  var vids=['veg_s2','veg_baseline','fire_scars','slats_woody','veg_model'];return h+src(v.src==='live'&&vNSW(v)?vNSWids(vids):vids,{date:v.scene||''});}
 
 /* ---------- 20261216b data-gap integrations: boreholes, lava flows, Gympie mine plans, probability surface ---------- */
 var BORE_N=20,BORE_TXT='Downhole lithology isn&#39;t in open data; core may be viewable at the Exploration Data Centre, Zillmere.';

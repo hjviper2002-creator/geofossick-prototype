@@ -1,11 +1,11 @@
-/* GeoFossick Avoid layer and land-access labels (v=20261216a). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
+/* GeoFossick Avoid layer and land-access labels (v=20261216b). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
    Avoid = official hard no-go zones (Defence / prohibited areas, Defence land use, Abandoned Mines Program priority sites, mine-openings areas, open or unknown unremediated shafts).
    Avoid is a ROUTING BLOCK ONLY: routes are refused through it. It never filters, masks or clips hotspots, probability surfaces, explain/reasoning or any prediction.
    Protected land (parks, State forests, reserves, leases, private freehold) stays visible, labelled, observe only, and passable for routing with a non-dismissible label.
    Data loads only when a layer or the route builder is opened (bundled file). No polling, no timers. */
 (function(){
 'use strict';
-var V='20261216a',AV=null,P=null,shown=false,bound=false;
+var V='20261216b',AV=null,P=null,shown=false,bound=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function src(ids){return window.gfSrc?gfSrc(ids):'';}
 function bbox(g){var b=[999,999,-999,-999],polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;polys.forEach(function(pl){pl[0].forEach(function(c){if(c[0]<b[0])b[0]=c[0];if(c[1]<b[1])b[1]=c[1];if(c[0]>b[2])b[2]=c[0];if(c[1]>b[3])b[3]=c[1];});});return b;}
@@ -19,16 +19,20 @@ function legHits(a,c){var out=[];if(!AV)return out;var lb=[Math.min(a[0],c[0]),M
   AV.features.forEach(function(f){var b=f.bb;if(lb[2]<b[0]||lb[0]>b[2]||lb[3]<b[1]||lb[1]>b[3])return;var hit=inPoly(a,f.geometry)||inPoly(c,f.geometry);
     if(!hit){var polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;outer:for(var i=0;i<polys.length;i++)for(var r=0;r<polys[i].length;r++){var R=polys[i][r];for(var j=1;j<R.length;j++)if(segX(a,c,R[j-1],R[j])){hit=true;break outer;}}}
     if(hit)out.push(f);});return out;}
-function hatch(){if(map.hasImage('av-hatch'))return;var n=16,c=document.createElement('canvas');c.width=n;c.height=n;var g=c.getContext('2d');g.fillStyle='rgba(201,42,42,0.18)';g.fillRect(0,0,n,n);g.strokeStyle='#c92a2a';g.lineWidth=3;g.beginPath();g.moveTo(0,n);g.lineTo(n,0);g.moveTo(-4,4);g.lineTo(4,-4);g.moveTo(n-4,n+4);g.lineTo(n+4,n-4);g.stroke();g.strokeStyle='#111';g.lineWidth=1;g.beginPath();g.moveTo(0,n/2);g.lineTo(n/2,0);g.moveTo(n/2,n);g.lineTo(n,n/2);g.stroke();map.addImage('av-hatch',g.getImageData(0,0,n,n));}
+/* 20261216b layer order: base, probability surface, Avoid hatch (+halo, casing), then Search this area veins, zones and pins on top */
+function avBefore(){var L=map.getStyle().layers;for(var i=0;i<L.length;i++){if(/^gp-/.test(L[i].id)&&L[i].id!=='gp-surface')return L[i].id;}return undefined;}
+function hatch(){if(map.hasImage('av-hatch'))return;var n=16,c=document.createElement('canvas');c.width=n;c.height=n;var g=c.getContext('2d');g.fillStyle='rgba(201,42,42,0.18)';g.fillRect(0,0,n,n);g.lineCap='butt';/* 20261216b: thin paper (#F4EBD3) halo under the unchanged red and black strokes, so the hatch stays distinct over the probability gradient */g.strokeStyle='#F4EBD3';g.lineWidth=5;g.beginPath();g.moveTo(0,n);g.lineTo(n,0);g.moveTo(-4,4);g.lineTo(4,-4);g.moveTo(n-4,n+4);g.lineTo(n+4,n-4);g.stroke();g.lineWidth=2.6;g.beginPath();g.moveTo(0,n/2);g.lineTo(n/2,0);g.moveTo(n/2,n);g.lineTo(n,n/2);g.stroke();g.strokeStyle='#c92a2a';g.lineWidth=3;g.beginPath();g.moveTo(0,n);g.lineTo(n,0);g.moveTo(-4,4);g.lineTo(4,-4);g.moveTo(n-4,n+4);g.lineTo(n+4,n-4);g.stroke();g.strokeStyle='#111';g.lineWidth=1;g.beginPath();g.moveTo(0,n/2);g.lineTo(n/2,0);g.moveTo(n/2,n);g.lineTo(n,n/2);g.stroke();map.addImage('av-hatch',g.getImageData(0,0,n,n));}
 function popupHtml(p){return '<div class="av-pop"><b>⛔ '+esc(p.n)+'</b><br>'+esc(p.cat)+(p.auth?'<br>Authority: '+esc(p.auth):'')+(p.margin_m?'<br><small>Zone = the mapped opening plus a '+p.margin_m+' m GeoFossick stay-back margin (not an official distance).</small>':'')+
   '<div class="av-lab">AVOID: GeoFossick never routes into or through this zone. Do not enter.</div><small>Predictions and hotspots are not hidden here; this zone only blocks routing.</small>'+src([p.src])+'</div>';}
 function show(on){if(on===undefined)on=true;return load().then(function(g){shown=!!on;
   if(!map.getSource('av-zones')){hatch();map.addSource('av-zones',{type:'geojson',data:{type:'FeatureCollection',features:g.features.map(function(f){return {type:'Feature',geometry:f.geometry,properties:f.properties};})}});
-    map.addLayer({id:'av-fill',type:'fill',source:'av-zones',paint:{'fill-pattern':'av-hatch','fill-opacity':0.85}});
-    map.addLayer({id:'av-line',type:'line',source:'av-zones',paint:{'line-color':'#111','line-width':['interpolate',['linear'],['zoom'],8,1.2,14,2.5]}});
-    map.addLayer({id:'av-line2',type:'line',source:'av-zones',paint:{'line-color':'#e03131','line-width':['interpolate',['linear'],['zoom'],8,0.8,14,1.5],'line-dasharray':[2,2]}});
-    if(!bound){bound=true;map.on('click','av-fill',function(e){if((window.gfRB&&gfRB.eatClick&&gfRB.eatClick())||(window.gfArea&&gfArea.eatClick()))return;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML(popupHtml(e.features[0].properties)).addTo(map);});}}
-  ['av-fill','av-line','av-line2'].forEach(function(l){map.setLayoutProperty(l,'visibility',on?'visible':'none');});legend();window.__avShown=shown;return g;});}
+    var bf=avBefore();map.addLayer({id:'av-fill',type:'fill',source:'av-zones',paint:{'fill-pattern':'av-hatch','fill-opacity':0.85}},bf);
+    map.addLayer({id:'av-casing',type:'line',source:'av-zones',paint:{'line-color':'#F4EBD3','line-width':['interpolate',['linear'],['zoom'],8,3.2,14,5.5]}},bf);
+    map.addLayer({id:'av-line',type:'line',source:'av-zones',paint:{'line-color':'#111','line-width':['interpolate',['linear'],['zoom'],8,1.2,14,2.5]}},bf);
+    map.addLayer({id:'av-line2',type:'line',source:'av-zones',paint:{'line-color':'#e03131','line-width':['interpolate',['linear'],['zoom'],8,0.8,14,1.5],'line-dasharray':[2,2]}},bf);
+    if(map.getLayer('ov-tenure'))map.moveLayer('ov-tenure',bf); /* order: gradient < Avoid hatch < tenure labels < veins, zones, pins */
+    if(!bound){bound=true;map.on('click','av-fill',function(e){if((window.gfRB&&gfRB.eatClick&&gfRB.eatClick())||(window.gfArea&&gfArea.eatClick())||(window.gfPins&&gfPins.eatClick()))return;new maplibregl.Popup({maxWidth:'270px'}).setLngLat(e.lngLat).setHTML(popupHtml(e.features[0].properties)).addTo(map);});}}
+  ['av-fill','av-casing','av-line','av-line2'].forEach(function(l){map.setLayoutProperty(l,'visibility',on?'visible':'none');});legend();window.__avShown=shown;return g;});}
 function legend(){var el=document.getElementById('av-legend');if(!el){el=document.createElement('div');el.id='av-legend';(document.getElementById('gf-mg-legend')||document.body).appendChild(el);}
   el.hidden=!shown;el.innerHTML='<span class="av-sw av-sw-avoid"></span> Avoid: no-go for routing <span class="av-sw av-sw-prot"></span> Protected / private: observe only';}
 /* non-dismissible labels (no close control, re-rendered with every panel draw) */

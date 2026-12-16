@@ -1,0 +1,182 @@
+{
+ "schema": "gf-vegstress-1",
+ "built": "2026-12-16",
+ "res_deg": 0.0002,
+ "encoding": {
+  "png": "R=NDVI*127+128, G=NDRE*127+128, B=clip(z_NDRE,-6,6)*20+128, A=class (255 valid woody canopy, 10 cloud/shadow, 20 water, 30 non-woody (SLATS), 40 cleared (SLATS change), 50 burnt (dNBR>0.27 vs same season a year earlier and NBR<0.25), 0 no data)"
+ },
+ "method": {
+  "ndvi": "(B08-B04)/(B08+B04)",
+  "ndre": "(B8A-B05)/(B8A+B05)",
+  "cire": "B8A/B05-1",
+  "z": "NDRE z-score against woody canopy within ~1 km (51x51 px) in the same GSQ geology unit; anomaly where z_NDRE <= -2 and z_NDVI <= -1.5, clusters >= 6 px (0.24 ha)",
+  "comparison": "neighbour-only (no multi-year baseline yet)"
+ },
+ "sources": {
+  "s2": {
+   "name": "GA DEA Sentinel-2 ARD (NBART) ga_s2am/ga_s2bm/ga_s2cm_ard_3",
+   "licence": "CC BY 4.0, Geoscience Australia",
+   "url": "https://explorer.dea.ga.gov.au/stac"
+  },
+  "woody": {
+   "name": "SLATS 2024 woody vegetation extent (Environment/SLATS layer 256, class Woody)",
+   "licence": "CC BY 4.0, \u00a9 State of Queensland",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/256"
+  },
+  "change": {
+   "name": "SLATS 2023-2024 woody vegetation change (layer 257, clearing classes)",
+   "licence": "CC BY 4.0, \u00a9 State of Queensland",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/SLATS/MapServer/257"
+  },
+  "geology": {
+   "name": "GSQ Detailed geology (GeologyDetailed layer 15)",
+   "licence": "CC BY 4.0, \u00a9 State of Queensland"
+  }
+ },
+ "areas": {
+  "gympie": {
+   "bb": [
+    152.55,
+    -26.32,
+    152.8,
+    -26.1
+   ],
+   "w": 1250,
+   "h": 1100,
+   "png": "data/vegstress/gympie.png",
+   "bytes": 2585789,
+   "scene": "2026-09-20",
+   "scene_ids": [
+    "54e59acf-b8ba-4216-85fe-c4d49a7858ef",
+    "2ab5ff80-0224-47f3-bee1-71e52e1a5d1d"
+   ],
+   "collections": [
+    "ga_s2bm_ard_3"
+   ],
+   "clear_frac": 0.9945,
+   "pre_scene": "2025-08-16",
+   "dnbr": true,
+   "woody_polys": 1073,
+   "change_polys": 68,
+   "geology_units": 38,
+   "classes": {
+    "10": 2198,
+    "20": 5409,
+    "30": 642046,
+    "40": 2064,
+    "50": 38226,
+    "255": 685057
+   },
+   "anomalies": 665,
+   "age_days": 87
+  },
+  "maryvalley": {
+   "bb": [
+    152.45,
+    -26.62,
+    152.75,
+    -26.32
+   ],
+   "w": 1500,
+   "h": 1500,
+   "png": "data/vegstress/maryvalley.png",
+   "bytes": 3945134,
+   "scene": "2026-09-20",
+   "scene_ids": [
+    "2ab5ff80-0224-47f3-bee1-71e52e1a5d1d"
+   ],
+   "collections": [
+    "ga_s2bm_ard_3"
+   ],
+   "clear_frac": 0.9949,
+   "pre_scene": "2025-09-25",
+   "dnbr": true,
+   "woody_polys": 925,
+   "change_polys": 95,
+   "geology_units": 42,
+   "classes": {
+    "10": 640,
+    "20": 10827,
+    "30": 551755,
+    "40": 5591,
+    "50": 42959,
+    "255": 1638228
+   },
+   "anomalies": 1257,
+   "age_days": 87
+  },
+  "hinterland": {
+   "bb": [
+    152.78,
+    -26.75,
+    153.02,
+    -26.5
+   ],
+   "w": 1200,
+   "h": 1250,
+   "png": "data/vegstress/hinterland.png",
+   "bytes": 2827662,
+   "scene": "2026-09-17",
+   "scene_ids": [
+    "396b1e31-f858-4514-8c64-ea288069c43c",
+    "6d7a9645-6d74-4fd2-8858-81478024e411"
+   ],
+   "collections": [
+    "ga_s2am_ard_3"
+   ],
+   "clear_frac": 0.9851,
+   "pre_scene": "2025-08-31",
+   "dnbr": true,
+   "woody_polys": 570,
+   "change_polys": 39,
+   "geology_units": 35,
+   "classes": {
+    "0": 26,
+    "10": 6928,
+    "20": 15461,
+    "30": 280156,
+    "40": 675,
+    "50": 3836,
+    "255": 1192918
+   },
+   "anomalies": 1827,
+   "age_days": 90
+  },
+  "stanthorpe": {
+   "bb": [
+    151.8,
+    -28.8,
+    152.1,
+    -28.5
+   ],
+   "w": 1500,
+   "h": 1500,
+   "png": "data/vegstress/stanthorpe.png",
+   "bytes": 4077179,
+   "scene": "2026-09-20",
+   "scene_ids": [
+    "41c42607-6ca5-4962-89f1-d28ad92cc1b7",
+    "3169921e-4318-4f45-8c99-e06645164123"
+   ],
+   "collections": [
+    "ga_s2bm_ard_3"
+   ],
+   "clear_frac": 0.994,
+   "pre_scene": "2025-09-22",
+   "dnbr": true,
+   "woody_polys": 1391,
+   "change_polys": 137,
+   "geology_units": 33,
+   "classes": {
+    "10": 3205,
+    "20": 10489,
+    "30": 945468,
+    "40": 5166,
+    "50": 282388,
+    "255": 1003284
+   },
+   "anomalies": 1019,
+   "age_days": 87
+  }
+ }
+}

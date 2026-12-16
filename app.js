@@ -41,7 +41,7 @@ const OVERLAYS = [
     url: arcExport(QG + 'Economy/CurrentQldResourceAuthorities/MapServer', '40,80,100,120'), svc: QG + 'Economy/CurrentQldResourceAuthorities/MapServer', idLayers: '40,80,100,120', attr: ATTR_QLD },
   { id: 'parks', name: 'Protected areas & forests (QPWS)', kind: 'export', opacity: .5, minzoom: 7,
     url: arcExport(QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', '10', '&dynamicLayers=%5B%7B%22id%22%3A10%2C%22source%22%3A%7B%22type%22%3A%22mapLayer%22%2C%22mapLayerId%22%3A10%7D%2C%22drawingInfo%22%3A%7B%22renderer%22%3A%7B%22type%22%3A%22simple%22%2C%22symbol%22%3A%7B%22type%22%3A%22esriSFS%22%2C%22style%22%3A%22esriSFSSolid%22%2C%22color%22%3A%5B255%2C176%2C0%2C64%5D%2C%22outline%22%3A%7B%22type%22%3A%22esriSLS%22%2C%22style%22%3A%22esriSLSSolid%22%2C%22color%22%3A%5B217%2C123%2C0%2C255%5D%2C%22width%22%3A1.5%7D%7D%7D%2C%22showLabels%22%3Atrue%7D%7D%5D'), /* amber renderer: protected land is never drawn green */ svc: QG + 'Environment/ParksTerrestrialProtectedAreas/MapServer', idLayers: '10', attr: ATTR_QLD },
-  { id: 'avoid', name: 'Avoid zones: no-go for routing (Defence, prohibited areas, open mine shafts)', kind: 'avoid', layers: ['av-fill', 'av-line', 'av-line2'], attr: 'Geoscience Australia; State of Queensland (CC BY 4.0)' },
+  { id: 'avoid', name: 'Avoid zones: no-go for routing (Defence, prohibited areas, open mine shafts)', kind: 'avoid', layers: ['av-fill', 'av-casing', 'av-line', 'av-line2'], attr: 'Geoscience Australia; State of Queensland (CC BY 4.0)' },
   { id: 'streams', name: 'Watercourses (QLD hydrography)', kind: 'export', opacity: .9, minzoom: 11,
     url: arcExport(QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', '33,22,23'), svc: QG + 'InlandWaters/WaterCoursesAndBodies/MapServer', idLayers: '33,22,23', attr: ATTR_QLD },
   { id: 'trails', name: 'QPWS walking tracks', kind: 'export', opacity: .9, minzoom: 11,
@@ -152,7 +152,7 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261216b'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
@@ -198,6 +198,11 @@ function hotLegend() {
   return d;
 }
 function hotHtml(p) { return '<div class="gf-item">' + hotHtml0(p) + (window.gfExplainButton ? window.gfExplainButton(p) : '') + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : '') + (window.gfRouteButton ? window.gfRouteButton(p) : '') + (window.gfSrc ? gfSrc([p.kind === 'unworked' ? 'unworked' : 'hotspot'].concat(window.gfTransportSection ? ['transport'] : [], window.gfSearch && gfSearch.state ? ['minocc_local'] : [])) : '') + '</div>'; }
+// 20261216b: low-weight vegetation stress signal (GA DEA Sentinel-2, scene-dated); display of the delta that build_vegstress_signal.py added to the score
+function vegSig(p) { const J = x => { if (typeof x === 'string') { try { return JSON.parse(x); } catch (_) { return null; } } return x; }; const f = J(p.forum_signal), lv = p.lava_group_id ? '<p class="hs-note hs-lava">Lava: ' + hesc(p.lava_group_id) + ' in ' + hesc(p.lava_field) + ' (field grouping inferred; textbook potential, not recorded here).</p>' : '', ff = f && f.delta ? '<p class="hs-note">' + hesc(f.text) + '</p>' : '';
+  return vegSig0(p) + lv + ff; }
+function vegSig0(p) { let v = p.veg_signal; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } } if (!v || !v.covered) return '';
+  return '<p class="hs-note hs-veg">Vegetation stress (biogeochemical indicator): ' + (v.delta ? '+' + v.delta + ' from ' + v.n + ' anomaly cluster' + (v.n === 1 ? '' : 's') + ' (' + v.ha + ' ha), ' + hesc(v.text) : hesc(v.text)) + '. Sentinel-2 scene ' + hesc(v.scene) + '.</p>'; }
 function hotHtml0(p) {
   const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
   const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
@@ -207,7 +212,7 @@ function hotHtml0(p) {
     const strm = (p.stream ? hesc(p.stream) : 'unnamed watercourse') + (p.stream_order != null ? ' (order ' + p.stream_order + (p.stream_perenniality ? ', ' + hesc(p.stream_perenniality) : '') + ')' : '');
     return '<h3>Ranked hotspot</h3>' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
       kv([['Score', p.score], ['Cell', hesc(p.id)], ['Stream', strm], ['Slope / elevation', (p.slope_deg ?? '?') + '° / ' + (p.elev_m ?? '?') + ' m'], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
-      '<div class="hs-k">Why it ranked (reasoning signals)</div>' + li(hlist(p.indicators)) + (p.cap_note ? '<p class="hs-note">' + hesc(p.cap_note) + '</p>' : '');
+      '<div class="hs-k">Why it ranked (reasoning signals)</div>' + li(hlist(p.indicators)) + vegSig(p) + (p.cap_note ? '<p class="hs-note">' + hesc(p.cap_note) + '</p>' : '');
   }
   return '<h3>Unworked ground</h3><span class="hs-badge" style="background:#00b8a2">Teal – unworked</span> ' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
     kv([['Similarity', p.similarity], ['Cell', hesc(p.id)], ['Analogue (productive ground)', hesc(p.analogue)], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
@@ -225,14 +230,14 @@ function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => m
 function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
 // registered BEFORE the generic click handler so a long-press release (lpFired) can be told apart from a real tap
 map.on('click', e => {
-  if (lpFired || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick())) return;
+  if (lpFired || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return;
   if (map.getLayer('dst-hit') && map.queryRenderedFeatures(e.point, { layers: ['dst-hit'] }).length) return;
   const ps = hotAt(e.point, 4); if (ps.length) openHot(ps.slice(0, 3)); else closeHot();
 });
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261216a');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261216b');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -295,12 +300,12 @@ map.on('mousemove', e => lpMove(e.point)); map.on('mouseup', lpCancel);
 map.on('dragstart', lpCancel); map.on('zoomstart', lpCancel); map.on('rotatestart', lpCancel); map.on('pitchstart', lpCancel);
 map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault());
 // a normal tap closes an open info popup (but not the release of the long-press that opened it)
-map.on('click', () => { if ((window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
+map.on('click', () => { if ((window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
   const pad = 6; const fs = map.queryRenderedFeatures([[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]], { layers: circ });
-  hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '</div>'));
+  hotAt(e.point, 6).slice(0, 3).forEach(p => hits.push('<div class="hs-pop">' + hotHtml(p) + '<button type="button" class="ar-act" data-favhot="' + p.id + '" data-c="' + e.lngLat.lng.toFixed(6) + ',' + e.lngLat.lat.toFixed(6) + '">☆ Save cell ' + p.id + '</button></div>'));
   fs.slice(0, 5).forEach(f => hits.push(`<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
   const c = map.getCanvas(), b = map.getBounds();
   for (const o of OVERLAYS.filter(o => o.kind === 'export' && o.visible && (!o.minzoom || map.getZoom() >= o.minzoom))) {
@@ -311,13 +316,15 @@ async function showInfo(e) {
   }
   if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
   infoPopup?.remove();
-  if (hits.length) infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML(hits.join('<hr>')).addTo(map);
+  // 20261216b: the long-press popup always opens so any map location can be saved to a favourite list
+  const ll = e.lngLat, save = '<div class="gf-favsave"><b>' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + '</b><div class="ar-acts"><button type="button" class="ar-act" data-favsave="' + ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6) + '">☆ Save this spot</button><button type="button" class="ar-act" data-favopen="1">Lists</button></div></div>';
+  infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML([save].concat(hits).join('<hr>')).addTo(map);
 }
 
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261216a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261216b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -401,4 +408,14 @@ map.on('load', () => {
   // QFES toggle uses refresh() with its own source
   const q = OVERLAYS.find(o => o.id === 'qfes'); setStat('qfes', 'off');
   window.__ready = true;
+});
+
+// ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261216b'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
+  if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }
+  if (t.dataset.favsave) { const c = t.dataset.favsave.split(',').map(Number); gfFavLoad().then(F => F.save({ id: 'm:' + c[0].toFixed(5) + ',' + c[1].toFixed(5), name: 'Map spot ' + c[1].toFixed(4) + ', ' + c[0].toFixed(4), type: 'spot', kind: 'map location (saved by you)', c, score: null, src: ['user'], asof: new Date().toISOString().slice(0, 10) })); return; }
+  if (t.dataset.favhot) { const h = HOT_BY_ID[t.dataset.favhot]; if (!h) return; const c = t.dataset.c ? t.dataset.c.split(',').map(Number) : null;
+    gfFavLoad().then(F => F.save({ id: 'h:' + t.dataset.favhot, name: 'Cell ' + t.dataset.favhot + ' ' + (h.material || ''), type: window.gfPins ? gfPins.typeOfMaterial(h.material || '') : 'mineral', kind: 'model hotspot cell (' + (h.confidence || 'LOW').toLowerCase() + ' confidence)', c: c || [map.getCenter().lng, map.getCenter().lat], score: h.score, src: ['hotspots'], asof: '2026-12-11', legal: h.legal || null })); }
 });

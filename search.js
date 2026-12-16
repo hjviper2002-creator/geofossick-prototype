@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261216a';
+  const V = '20261216b';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -81,7 +81,7 @@
     for (const i in ITEMS) { const e = mk(i, ITEMS[i].label, 'item', [i], PRIMARY[i]); if (e.occ.length + e.cells.length) ENTRIES.push(e); }
   }
   const byId = id => ENTRIES.find(e => e.id === id);
-  const sub = e => (e.kind === 'group' ? 'crystal group · ' : (e.group ? e.group.label + ' · ' : '')) + [e.occ.length ? e.occ.length + ' recorded' : '', e.hot ? e.hot + ' hotspots' : '', e.unw ? e.unw + ' unworked' : ''].filter(Boolean).join(', ');
+  const sub = e => e.kind === 'bore' ? 'GSQ borehole ' + e.p.bore_no + ' · ' + String(e.p.bore_type || '').toLowerCase() + (e.p.total_depth_driller != null ? ' · ' + e.p.total_depth_driller + ' m' : '') : (e.kind === 'group' ? 'crystal group · ' : (e.group ? e.group.label + ' · ' : '')) + [e.occ.length ? e.occ.length + ' recorded' : '', e.hot ? e.hot + ' hotspots' : '', e.unw ? e.unw + ' unworked' : ''].filter(Boolean).join(', ');
   const title = e => e.kind === 'group' ? e.label + ' (crystal group)' : e.label + (e.group ? ' (' + e.group.label + ')' : '');
 
   /* ---------- UI ---------- */
@@ -94,6 +94,23 @@
     box.style.display = 'block';
     box.querySelectorAll('.ac').forEach(b => b.onclick = () => select(b.dataset.id));
   }
+  // 20261216b: GSQ boreholes are searchable by name, bore number or borehole ID (BH...); opens a popup with the same honesty label as Search this area
+  let BORES = [], borePopup = null;
+  function boreHtml(p) {
+    const t = String(p.bore_type || '').toUpperCase();
+    return '<div class="gf-item"><b>' + hesc(p.bore_name) + '</b> (bore ' + p.bore_no + ', ' + hesc(p.borehole_pid || '') + ')<br>' + (t === 'MINERAL' ? 'mineral exploration bore (type only)' : hesc(t.toLowerCase() + ' bore')) + (p.bore_subtype ? ' · ' + hesc(String(p.bore_subtype).toLowerCase()) : '') +
+      '<br>Total depth ' + (p.total_depth_driller != null ? p.total_depth_driller + ' m (driller)' : 'not recorded') + (p.total_depth_logger != null ? ', ' + p.total_depth_logger + ' m (logger)' : '') + ' · operator ' + hesc(p.operator_name || 'not recorded') +
+      '<br>Core/cuttings held: ' + hesc(p.held || 'none recorded') + (p.hold_location ? ' at ' + hesc(p.hold_location) : '') +
+      '<br><small>Downhole lithology isn&#39;t in open data; core may be viewable at the Exploration Data Centre, Zillmere.</small>' +
+      (p.qdex_data_link ? '<br><a href="' + hesc(p.qdex_data_link) + '" target="_blank" rel="noopener">GSQ borehole page</a>' : '') + (p.company_report_link ? ' · <a href="' + hesc(p.company_report_link) + '" target="_blank" rel="noopener">company report ' + hesc(p.company_report_no || '') + '</a>' : '') +
+      (window.gfSrc ? gfSrc('boreholes') : '') + '</div>';
+  }
+  function goBore(e) {
+    $('srchInput').value = e.label; hideAuto(); collapseMenuOnPhone(); const c = e.c;
+    map.flyTo({ center: c, zoom: Math.max(map.getZoom(), 14), duration: 900 });
+    borePopup?.remove(); borePopup = new maplibregl.Popup({ maxWidth: '300px' }).setLngLat(c).setHTML(boreHtml(e.p)).addTo(map); window.__srchBore = e.p.bore_no;
+  }
+  function addBores() { BORES.forEach(f => { const p = f.properties; ENTRIES.push({ id: 'bore-' + p.bore_no, kind: 'bore', label: p.bore_name, p, c: f.geometry.coordinates, occ: [], terms: [String(p.bore_name || '').toLowerCase(), String(p.bore_no), String(p.borehole_pid || '').toLowerCase()] }); }); }
   function hideAuto() { $('srchAuto').style.display = 'none'; }
   const hotCfg = { hotspot: { fill: .32, line: 2 }, unworked: { fill: .32, line: 2 } };
   function applyMap() {
@@ -163,6 +180,7 @@
   }
   function select(id) {
     const e = byId(id); if (!e) return;
+    if (e.kind === 'bore') return goBore(e);
     S = e; $('srchInput').value = e.kind === 'group' ? e.label : e.label; hideAuto();
     applyMap(); renderStatusBox(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh();
   }
@@ -204,6 +222,7 @@
     OCC = occ.features; OCC.forEach(f => f.properties._area = areaOf(...f.geometry.coordinates));
     CELLS = hot.features.map(f => { const r = f.geometry.coordinates[0], n = r.length - 1; let x = 0, y = 0; r.slice(0, n).forEach(p => { x += p[0]; y += p[1]; }); const c = [x / n, y / n]; return { p: f.properties, c, area: areaOf(...c) }; });
     build();
+    fetch('data/boreholes.geojson?v=' + V).then(r => r.json()).then(g => { BORES = g.features; addBores(); }).catch(e => console.warn('boreholes', e.message));
     map.addSource('srch-occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Search: local GSQ MinOcc copy (© State of Queensland, CC BY 4.0)' });
     map.addLayer({ id: 'srch-occ-halo', type: 'circle', source: 'srch-occ', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 6, 15, 12], 'circle-color': '#000', 'circle-opacity': .35, 'circle-blur': .4 } });
     map.addLayer({ id: 'srch-occ', type: 'circle', source: 'srch-occ', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, 4, 15, 9], 'circle-color': '#ffd400', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#3b2f00' } });

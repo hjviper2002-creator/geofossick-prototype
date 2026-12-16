@@ -1,4 +1,4 @@
-/* GeoFossick long-press route builder (v=20261216a). Loaded lazily when opened.
+/* GeoFossick long-press route builder (v=20261216b). Loaded lazily when opened.
    While the builder is on, press and hold the map for 1 s to drop the next waypoint (1 = start). A tap, a pan or a pinch cancels the hold.
    Legs are straight lines until the real pathfinder exists. 12 Dec 2026 land access change: protected land (QPWS parks, State forests, reserves), leases and private land are PASSABLE with a
    non-dismissible observe-only label (no specimen removal); Avoid zones (avoid.js, official Defence / prohibited / abandoned-mine hazard data) are HARD no-go: a waypoint inside one is refused,
@@ -23,12 +23,14 @@ function listSaved(){return P().all('routes').then(function(a){saved=a.sort(func
 function pt(ev){var r=map.getCanvasContainer().getBoundingClientRect(),t=ev.touches?ev.touches[0]:ev;return {x:t.clientX-r.left,y:t.clientY-r.top};}
 function hCancel(){if(hold){clearTimeout(hold.t);hold=null;}}
 function isOn(){var el=panelEl();return active&&!!el&&!el.hidden&&!!el.querySelector('.rb-root');}
-function hStart(ev){if(!isOn()||nav)return;if(ev.touches&&ev.touches.length!==1)return hCancel();if(!ev.touches&&ev.button!==0)return;if(ev.target&&ev.target.closest&&ev.target.closest('.rb-mk,.maplibregl-popup'))return;
-  hCancel();var p=pt(ev);hold={p:p,t:setTimeout(function(){var q=hold&&hold.p;hold=null;if(!q)return;eat=Date.now();var ll=map.unproject([q.x,q.y]);if(navigator.vibrate)try{navigator.vibrate(25);}catch(e){}addPt(ll.lng,ll.lat);},HOLD_MS)};}
+function hStart(ev){fired=0;if(!isOn()||nav)return;if(ev.touches&&ev.touches.length!==1)return hCancel();if(!ev.touches&&ev.button!==0)return;if(ev.target&&ev.target.closest&&ev.target.closest('.rb-mk,.maplibregl-popup'))return;
+  hCancel();var p=pt(ev);hold={p:p,t:setTimeout(function(){var q=hold&&hold.p;hold=null;if(!q)return;eat=Date.now();fired=1;var ll=map.unproject([q.x,q.y]);if(navigator.vibrate)try{navigator.vibrate(25);}catch(e){}addPt(ll.lng,ll.lat);},HOLD_MS)};}
 function hMove(ev){if(!hold)return;if(ev.touches&&ev.touches.length!==1)return hCancel();var p=pt(ev);if(Math.hypot(p.x-hold.p.x,p.y-hold.p.y)>MOVE_PX)hCancel();}
+/* the click that follows a fired hold arrives after touchend; restart the eat window there so a slow device still swallows it */
+var fired=0;function hEnd(ev){if(fired){eat=Date.now();fired=0;}hCancel(ev);}
 var bound=false;
 function bind(){if(bound)return;bound=true;var c=map.getCanvasContainer();
-  c.addEventListener('touchstart',hStart,{passive:true});c.addEventListener('touchmove',hMove,{passive:true});c.addEventListener('touchend',hCancel);c.addEventListener('touchcancel',hCancel);
+  c.addEventListener('touchstart',hStart,{passive:true});c.addEventListener('touchmove',hMove,{passive:true});c.addEventListener('touchend',hEnd);c.addEventListener('touchcancel',hCancel);
   c.addEventListener('mousedown',function(e){if(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)return;hStart(e);});c.addEventListener('mousemove',hMove);c.addEventListener('mouseup',hCancel);
   map.on('dragstart',hCancel);map.on('zoomstart',hCancel);map.on('rotatestart',hCancel);map.on('pitchstart',hCancel);}
 /* the release of a 1 s hold must not also act as a tap (popups, tap-to-pin) */
@@ -117,7 +119,7 @@ function open(){var el=panelEl();if(!el)return;active=true;bind();document.body.
   if(!el.__rbBound){el.__rbBound=1;el.addEventListener('click',function(e){if(e.target.closest('.rb-x')){if(!nav){active=false;document.body.classList.remove('rb-on');}return;}onClick(e);});}
   var av=(window.gfAvoid?Promise.resolve():loadAv()).then(function(){return gfAvoid.show(true);}).catch(function(e){console.warn('avoid',e);});
   return Promise.all([listSaved(),av]).then(function(){if(!R&&saved.length)R=JSON.parse(JSON.stringify(saved[0]));legScan();draw();checkParks();render();});}
-function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261216a';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
+function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261216b';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
 window.gfRB={open:open,active:function(){return isOn();},eatClick:eatClick,addPt:addPt,undo:undo,clear:clearAll,delPt:delPt,start:start,end:end,
   points:function(){return R?R.pts.slice():[];},legs:function(){return legs;},nav:function(){return nav;},HOLD_MS:HOLD_MS,ARRIVE_M:ARRIVE_M,
   refresh:function(){legScan();draw();render();},useForRehearse:function(){return !!window.__gfRBRehearse&&!!R&&R.pts.length>0;},off:function(){active=false;document.body.classList.remove('rb-on');}};

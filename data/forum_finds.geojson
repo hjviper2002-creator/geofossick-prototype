@@ -1,0 +1,12 @@
+{
+ "type": "FeatureCollection",
+ "meta": {
+  "schema": "geofossick.forum-finds/1",
+  "note": "Licensed forum/member find reports only. Each record needs properties.licence (CC0-1.0 or CC-BY-4.0), a source URL and coordinates. Empty: no licensed find data has been ingested; forum posts stay link-only.",
+  "accepted_licences": [
+   "CC0-1.0",
+   "CC-BY-4.0"
+  ]
+ },
+ "features": []
+}

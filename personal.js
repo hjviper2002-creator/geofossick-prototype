@@ -1,9 +1,9 @@
-/* GeoFossick personal store (v=20261216a). One local IndexedDB database, 'fossick-personal', on this phone only:
+/* GeoFossick personal store (v=20261216b). One local IndexedDB database, 'fossick-personal', on this phone only:
    finds, visits, stamps (worked ground) and routes. No network code in this file: nothing is sent anywhere,
    nothing goes to localStorage or the service worker cache. No listeners, no polling. */
 (function(){
 'use strict';
-var DBN='fossick-personal',DBV=1,KEYS={finds:'find_id',visits:'visit_id',stamps:'stamp_id',routes:'route_id'},dbp=null;
+var DBN='fossick-personal',DBV=2,KEYS={finds:'find_id',visits:'visit_id',stamps:'stamp_id',routes:'route_id',favlists:'list_id',favspots:'spot_id'},dbp=null; /* v2 (20261216b): favourite lists, additive upgrade */
 function open(){if(dbp)return dbp;
   dbp=new Promise(function(res,rej){var q=indexedDB.open(DBN,DBV);
     q.onupgradeneeded=function(){var d=q.result;Object.keys(KEYS).forEach(function(s){if(!d.objectStoreNames.contains(s)){var os=d.createObjectStore(s,{keyPath:KEYS[s]});if(s==='stamps')os.createIndex('ref','ref_id');}});};

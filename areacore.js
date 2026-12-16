@@ -1,16 +1,16 @@
-/* GeoFossick Search this area core (v=20261216a). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20261216b, map-first additions v=20261216b). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261216a',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20261216b',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json();});}
 function load(){if(D)return Promise.resolve(D);if(DP)return DP;
   DP=Promise.all([jget('data/hotspots.geojson?v='+V),jget('data/hotspot_list.json?v='+V),jget('data/minocc_local.geojson?v='+V),jget('data/commodity_codes.json'),
     jget('data/historic_mines.geojson?v='+V),jget('data/region_lidar_coverage.geojson?v='+V),jget('data/ground_cells.json?v='+V),jget('data/region.json?v='+V),jget('data/avoid/avoid.geojson?v='+V)]).then(function(a){
-    D={hot:a[0].features.map(function(f){return {p:f.properties,c:centroid(ring0(f.geometry))};}),names:a[1].cells||{},occ:a[2],codes:a[3].codes||{},mines:a[4],lidcov:a[5],cells:a[6],region:a[7],
+    D={hot:a[0].features.map(function(f){var r0=ring0(f.geometry);return {p:f.properties,c:centroid(r0),ring:r0};}),names:a[1].cells||{},occ:a[2],codes:a[3].codes||{},mines:a[4],lidcov:a[5],cells:a[6],region:a[7],
       avoid:a[8].features.map(function(f){return {p:f.properties,g:f.geometry,bb:bbOf(rings(f.geometry).reduce(function(s,r){return s.concat(r);},[]))};})};return D;}).catch(function(e){DP=null;throw e;});return DP;}
 function ring0(g){return g.type==='Polygon'?g.coordinates[0]:g.type==='MultiPolygon'?g.coordinates[0][0]:[g.coordinates];}
 function rings(g){return (g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).map(function(pl){return pl[0];});}
@@ -33,7 +33,7 @@ function matchMat(a,b){a=String(a||'').toLowerCase();b=String(b||'').toLowerCase
 /* opt = {finds:[{id,mat,ts,lon,lat}], optIn:bool, nearKm} */
 function compute(A,opt){opt=opt||{};return load().then(function(){
   var inside=D.hot.filter(function(h){return inArea(h.c,A);}),cells=D.cells.cells;
-  function row(h,i){var g=cells[h.p.id]||{};return {rank:i+1,id:h.p.id,kind:h.p.kind,name:(D.names[h.p.id]||{}).name||'',material:h.p.material,score:h.p.score,similarity:h.p.similarity,band:band(h.p.confidence),legal:h.p.legal||[],c:h.c,
+  function row(h,i){var g=cells[h.p.id]||{};return {rank:i+1,id:h.p.id,ring:h.ring,kind:h.p.kind,name:(D.names[h.p.id]||{}).name||'',material:h.p.material,score:h.p.score,similarity:h.p.similarity,band:band(h.p.confidence),legal:h.p.legal||[],c:h.c,
     gold:/gold/i.test(h.p.material||'')||!!g.gold,geology:g.geology||null,hydro:g.hydro||null,terrain:g.terrain||null};}
   var hot=inside.filter(function(h){return h.p.kind==='hotspot';}).sort(function(a,b){return (b.p.score||0)-(a.p.score||0)||String(a.p.id).localeCompare(b.p.id);}).map(row);
   var unw=inside.filter(function(h){return h.p.kind==='unworked';}).sort(function(a,b){return (b.p.similarity||0)-(a.p.similarity||0)||String(a.p.id).localeCompare(b.p.id);}).map(row);
@@ -78,7 +78,287 @@ function terrain(A,dem1m){var b=A.bb;
   if(dem1m.bounds&&!bbHit(b,dem1m.bounds))return fallback('area outside the 1 m LiDAR DEM');
   var z=pickZ(b,dem1m.maxzoom||16,Math.max(dem1m.minzoom||10,10));
   return sample(A,dem1m,z,true).then(function(r){if(r.e&&r.miss<=r.n*0.1){r.res='1m';r.label=dem1m.label||'on-device 1 m LiDAR DEM';return r;}return fallback('1 m LiDAR tiles for this area are not cached on the phone');});}
-if(IS_W){G.onmessage=function(ev){var m=ev.data,p=m.op==='compute'?compute(m.A,m.opt):m.op==='terrain'?terrain(m.A,m.dem):Promise.reject(new Error('bad op'));
+
+/* ===================== v=20261216b: map-first predictions (all on-device, in this worker) =====================
+   extras(A): recorded fossil localities, quartz-vein records and vegetation-stress anomalies inside the area (bundled, licence-checked data).
+   predict(P): one DEM grid over the area -> slope, hillshade, curvature, priority-flood + D8 flow and accumulation, creeks snapped to GSQ watercourses,
+     GSQ geology raster, vein raster; then predicted erosion points for the top hotspot cells, predicted fossil outcrop points from fossil-bearing units,
+     and LiDAR/terrain exposure (ridge crest and slope-break) lines. Nothing is invented: every point carries the signals that put it there, and when
+     terrain or geology is missing the point falls back to the model cell and says why.
+   vegLive(P): Vegetation stress (biogeochemical indicator) for an uncached area, computed here from DEA Sentinel-2 ARD COG range reads (online, on search only). */
+var X=null,XP=null;
+function loadX(){if(X)return Promise.resolve(X);if(XP)return XP;
+  XP=Promise.all([jget('data/fossils.geojson?v='+V),jget('data/veins.geojson?v='+V),jget('data/vegstress/manifest.json?v='+V).catch(function(){return null;}),jget('data/vegstress/anomalies.geojson?v='+V).catch(function(){return null;}),jget('data/boreholes.geojson?v='+V).catch(function(){return null;}),jget('data/lavaflow_groups.geojson?v='+V).catch(function(){return null;}),jget('data/mine_plans.json?v='+V).catch(function(){return null;})])
+    .then(function(a){X={fos:a[0],vein:a[1],vman:a[2],vanom:a[3],vbase:null,bores:a[4],lava:a[5],plans:a[6]};
+      var bm=a[2]&&a[2].baseline;if(!bm)return X;return jget(bm+'?v='+V).then(function(b){X.vbase=b;return X;},function(){return X;});})
+    .catch(function(e){XP=null;throw e;});return XP;}
+function bbDistM(c,b){var k=Math.cos(c[1]*Math.PI/180)*111320,dx=Math.max(b[0]-c[0],0,c[0]-b[2])*k,dy=Math.max(b[1]-c[1],0,c[1]-b[3])*110540;return Math.sqrt(dx*dx+dy*dy);}
+function pip(p,r){var x=p[0],y=p[1],ins=false;for(var i=0,j=r.length-1;i<r.length;j=i++){var xi=r[i][0],yi=r[i][1],xj=r[j][0],yj=r[j][1];if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins;}return ins;}
+/* surface(P): the composite probability SURFACE for the searched box, interpolated on the phone from the model's hotspot scores (Gaussian-weighted, sigma ~1.2 km,
+   fading to the lowest band away from scored cells). Returns RGBA for a raster image source (drapes on 3D terrain). Ramp: blue, yellow, orange, red, black (no green). */
+var RAMP=[[0,[33,102,172]],[0.2,[214,204,224]],[0.4,[255,212,0]],[0.6,[255,140,0]],[0.8,[215,25,28]],[1,[0,0,0]]];
+function ramp(t){for(var i=1;i<RAMP.length;i++)if(t<=RAMP[i][0]){var a=RAMP[i-1],b=RAMP[i],u=(t-a[0])/(b[0]-a[0]);return [a[1][0]+(b[1][0]-a[1][0])*u,a[1][1]+(b[1][1]-a[1][1])*u,a[1][2]+(b[1][2]-a[1][2])*u];}return RAMP[RAMP.length-1][1];}
+function surface(P){var bb=P.bb,ring=P.ring,cells=P.cells||(D?D.hot.filter(function(h){return h.p.score!=null;}).map(function(h){return {c:h.c,s:h.p.score};}):[]),smin=P.smin!=null?P.smin:Math.min.apply(null,cells.map(function(c){return c.s;})),smax=P.smax!=null?P.smax:Math.max.apply(null,cells.map(function(c){return c.s;})),asp=(bb[2]-bb[0])*Math.cos((bb[1]+bb[3])/2*Math.PI/180)/(bb[3]-bb[1]),W=P.W||Math.round(asp>=1?256:256*asp),H=P.H||Math.round(asp>=1?256/asp:256),out=new Uint8ClampedArray(W*H*4),kx=Math.cos((bb[1]+bb[3])/2*Math.PI/180)*111.32,sg=P.sigma_km||1.2,s2=2*sg*sg,w0=Math.exp(-4.5);
+  var pre=cells.map(function(c){return [c.c[0],c.c[1],Math.max(0,(c.s-smin)/(smax-smin))];});var hist=[0,0,0,0,0];
+  for(var y=0;y<H;y++){var la=bb[3]-(y+0.5)/H*(bb[3]-bb[1]);for(var x=0;x<W;x++){var lo=bb[0]+(x+0.5)/W*(bb[2]-bb[0]),sw=w0,sv=0;
+    for(var i=0;i<pre.length;i++){var dx=(lo-pre[i][0])*kx,dy=(la-pre[i][1])*110.54,d2=dx*dx+dy*dy;if(d2>9*s2)continue;var w=Math.exp(-d2/s2);sw+=w;sv+=w*pre[i][2];}
+    var t=Math.min(1,sv/sw),c=ramp(t),o=(y*W+x)*4,al=Math.min(0.6,0.45+0.15*t)/0.9;if(ring&&!pip([lo,la],ring)){out[o+3]=0;continue;}out[o]=c[0];out[o+1]=c[1];out[o+2]=c[2];out[o+3]=Math.round(al*255);hist[Math.min(4,Math.floor(t*5))]++;}}
+  return {ok:true,W:W,H:H,bb:bb,rgba:out,hist:hist,n:cells.length,smin:smin,smax:smax,sigma_km:sg};}
+function lineHits(cs,A){var bb=bbOf(cs);if(!bbHit(bb,A.bb))return false;for(var i=0;i<cs.length;i++)if(inArea(cs[i],A))return true;
+  for(var k=1;k<cs.length;k++)for(var m=1;m<A.ring.length;m++)if(segX(cs[k-1],cs[k],A.ring[m-1],A.ring[m]))return true;return false;}
+function fossilScore(L){var n=L.recs.length,coarse=L.recs.every(function(r){return r.acc_m!=null&&r.acc_m>1000;});return Math.round(Math.max(0.3,Math.min(0.9,0.5+0.1*(n-1))-(coarse?0.1:0))*100)/100;}
+function extras(A){return loadX().then(function(){
+  var F=X.fos.features.filter(function(f){return inArea(f.geometry.coordinates,A);}),locs=[];
+  F.forEach(function(f){var c=f.geometry.coordinates,L=null;for(var i=0;i<locs.length;i++)if(distKm(locs[i].c,c)<=0.1){L=locs[i];break;}if(!L){L={c:c.slice(),recs:[]};locs.push(L);}L.recs.push(f.properties);});
+  locs.forEach(function(L){var cats={};L.recs.forEach(function(r){cats[r.cat]=(cats[r.cat]||0)+1;});L.cat=Object.keys(cats).sort(function(a,b){return cats[b]-cats[a]||a.localeCompare(b);})[0];L.cats=cats;
+    L.srcs=[];L.recs.forEach(function(r){if(L.srcs.indexOf(r.src)<0)L.srcs.push(r.src);});L.score=fossilScore(L);
+    var nm=L.recs.find(function(r){return r.place;});L.name=nm?nm.place:(L.recs[0].name||'Fossil locality');L.kind='recorded';L.id='fl-'+L.recs[0].id;});
+  locs.sort(function(a,b){return b.score-a.score||b.recs.length-a.recs.length||a.id.localeCompare(b.id);});
+  var vm=[],vo=[],vn=[],vi=[];X.vein.features.forEach(function(f){var g=f.geometry,p=f.properties;
+    if(g.type==='LineString'){if(!lineHits(g.coordinates,A))return;(p.kind==='inferred'?vi:vm).push({id:p.id,cs:g.coordinates,p:p});}
+    else if(inArea(g.coordinates,A))(p.kind==='obs'?vo:vn).push({id:p.id,c:g.coordinates,p:p});});
+  var va=[],cov=0,man=X.vman,areas=man&&man.areas?Object.keys(man.areas).map(function(k){var a=man.areas[k];a.key=k;return a;}):[];
+  var pts=grid(A,16);pts.forEach(function(p){if(areas.some(function(a){return p[0]>=a.bb[0]&&p[0]<=a.bb[2]&&p[1]>=a.bb[1]&&p[1]<=a.bb[3];}))cov++;});
+  if(X.vanom)X.vanom.features.forEach(function(f){if(inArea(f.geometry.coordinates,A)){var q=f.properties;va.push({id:q.id,c:f.geometry.coordinates,p:q});}});
+  va.sort(function(a,b){return a.p.zmin-b.p.zmin||b.p.px-a.p.px;});
+  var hit=areas.filter(function(a){return bbHit(A.bb,a.bb);});
+  /* 20261216b: GSQ boreholes (no lithology, assays, dip or azimuth in open data; no score effect), linked both ways to stress zones within 200 m */
+  var bo=[];if(X.bores)X.bores.features.forEach(function(f){var c=f.geometry.coordinates;if(!inArea(c,A))return;var near=[];
+    if(X.vanom)X.vanom.features.forEach(function(z){var d=bbDistM(c,z.properties.bb);if(d<=200)near.push({id:z.properties.id,d:Math.round(d),inside:d===0});});
+    near.sort(function(a,b){return a.d-b.d;});bo.push({id:'bh-'+f.properties.bore_no,c:c,p:f.properties,near:near});});
+  bo.sort(function(a,b){return (b.p.total_depth_driller||b.p.total_depth_logger||0)-(a.p.total_depth_driller||a.p.total_depth_logger||0)||a.p.bore_no-b.p.bore_no;});
+  var zb={};bo.forEach(function(b){b.near.forEach(function(z){(zb[z.id]=zb[z.id]||[]).push({bore:b.id,d:z.d});});});va.forEach(function(a){a.bores=zb[a.id]||[];});
+  /* lava flow groups touching the area (inside-group only) */
+  var lv=[];if(X.lava)X.lava.features.forEach(function(f){var g=f.geometry,polys=g.type==='MultiPolygon'?g.coordinates:[g.coordinates],hit=false,ctr=[(A.bb[0]+A.bb[2])/2,(A.bb[1]+A.bb[3])/2];
+    for(var i=0;i<polys.length&&!hit;i++){var r=polys[i][0];if(!bbHit(bbOf(r),A.bb))continue;if(lineHits(r,A)||pip(ctr,r))hit=true;}
+    if(hit)lv.push({id:f.properties.group_id,p:f.properties,polys:polys.map(function(pp){return pp[0];})});});
+  lv.sort(function(a,b){return b.p.area_km2-a.p.area_km2;});
+  /* Gympie mine plans: shown when the area is within radius_km of Gympie PO; not georeferenced, so no map position */
+  var mp=null;if(X.plans){var pc=X.plans.centre,dpo=inArea(pc,A)?0:bbDistM(pc,A.bb)/1000;if(dpo<=X.plans.radius_km)mp={d_km:Math.round(dpo*10)/10,meta:{dataset:X.plans.dataset,title:X.plans.title,licence:X.plans.licence,credit:X.plans.credit,portal:X.plans.portal,pdfs:X.plans.pdfs,index_rows:X.plans.index_rows,missing:X.plans.missing,asof:X.plans.data_as_of,note:X.plans.note},downloaded:X.plans.downloaded,plans:X.plans.plans};}
+  return {bores:{list:bo,meta:X.bores?X.bores.meta:null},lava:{list:lv,meta:X.lava?{note:X.lava.meta.note,field_rule:X.lava.meta.field_rule,asof:X.lava.meta.data_as_of,bundled:X.lava.meta.bundled_note}:null},plans:mp,
+    fos:{locs:locs,n:F.length,meta:{sources:X.fos.meta.sources,built:X.fos.meta.built}},
+    vein:{mapped:vm,obs:vo,named:vn,inferred:vi,meta:{sources:X.vein.meta.sources,built:X.vein.meta.built,note:X.vein.meta.note}},
+    veg:{anom:va,covFrac:pts.length?cov/pts.length:0,areas:hit.map(function(a){return {key:a.key,scene:a.scene,age:a.age_days,bb:a.bb,dnbr:a.dnbr,pre:a.pre_scene,clear:a.clear_frac,png:a.png,w:a.w,h:a.h};}),
+      method:man?man.method:null,baseline:!!X.vbase,sources:man?man.sources:null}};});}
+/* ---------- raster helpers ---------- */
+function rasterLine(R,W,H,cs,toPx,val){for(var i=1;i<cs.length;i++){var a=toPx(cs[i-1]),b=toPx(cs[i]),n=Math.max(1,Math.ceil(Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))));
+  for(var k=0;k<=n;k++){var x=Math.round(a[0]+(b[0]-a[0])*k/n),y=Math.round(a[1]+(b[1]-a[1])*k/n);if(x>=0&&y>=0&&x<W&&y<H)R[y*W+x]=val;}}}
+function rasterPoly(R,W,H,rings,toPx,val){var P=rings.map(function(r){return r.map(toPx);});var y0=H,y1=0;P[0].forEach(function(p){y0=Math.min(y0,Math.floor(p[1]));y1=Math.max(y1,Math.ceil(p[1]));});
+  y0=Math.max(0,y0);y1=Math.min(H-1,y1);for(var y=y0;y<=y1;y++){var yc=y+0.5,xs=[];P.forEach(function(r){for(var i=0,j=r.length-1;i<r.length;j=i++){var a=r[i],b=r[j];if((a[1]>yc)!==(b[1]>yc))xs.push(a[0]+(yc-a[1])*(b[0]-a[0])/(b[1]-a[1]));}});
+    xs.sort(function(a,b){return a-b;});for(var k=0;k+1<xs.length;k+=2){var xa=Math.max(0,Math.ceil(xs[k]-0.5)),xb=Math.min(W-1,Math.floor(xs[k+1]-0.5));for(var x=xa;x<=xb;x++)R[y*W+x]=val;}}}
+function dilate(M,W,H,r){var O=new Uint8Array(M.length);for(var y=0;y<H;y++)for(var x=0;x<W;x++){if(!M[y*W+x])continue;for(var dy=-r;dy<=r;dy++)for(var dx=-r;dx<=r;dx++){var yy=y+dy,xx=x+dx;if(yy>=0&&xx>=0&&yy<H&&xx<W)O[yy*W+xx]=1;}}return O;}
+function boxBlur(E,W,H,r){var T=new Float32Array(E.length),O=new Float32Array(E.length);
+  for(var y=0;y<H;y++){var s=0,n=0;for(var x=-r;x<W+r;x++){var xi=x+r;if(xi<W&&xi>=0){s+=E[y*W+xi];n++;}var xo=x-r-1;if(xo>=0&&xo<W){s-=E[y*W+xo];n--;}if(x>=0&&x<W)T[y*W+x]=s/n;}}
+  for(var x2=0;x2<W;x2++){var s2=0,n2=0;for(var y2=-r;y2<H+r;y2++){var yi=y2+r;if(yi<H&&yi>=0){s2+=T[yi*W+x2];n2++;}var yo=y2-r-1;if(yo>=0&&yo<H){s2-=T[yo*W+x2];n2--;}if(y2>=0&&y2<H)O[y2*W+x2]=s2/n2;}}return O;}
+var DX=[1,1,0,-1,-1,-1,0,1],DY=[0,1,1,1,0,-1,-1,-1];
+function Heap(){this.k=[];this.v=[];}
+Heap.prototype.push=function(key,val){var k=this.k,v=this.v,i=k.length;k.push(key);v.push(val);while(i>0){var p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p;}k[i]=key;v[i]=val;};
+Heap.prototype.pop=function(){var k=this.k,v=this.v,top=v[0],lk=k.pop(),lv=v.pop(),n=k.length;if(n){var i=0;while(true){var l=2*i+1,r=l+1,m=i;if(l<n&&k[l]<lk)m=l;if(r<n&&k[r]<(m===i?lk:k[l]))m=r;if(m===i)break;k[i]=k[m];v[i]=v[m];i=m;}k[i]=lk;v[i]=lv;}return top;};
+Heap.prototype.size=function(){return this.k.length;};
+/* priority-flood (Barnes et al. 2014, with epsilon) then D8 and accumulation */
+function flow(E,W,H){var N=W*H,F=new Float32Array(E),done=new Uint8Array(N),h=new Heap();
+  for(var x=0;x<W;x++){h.push(F[x],x);done[x]=1;var b=(H-1)*W+x;h.push(F[b],b);done[b]=1;}
+  for(var y=1;y<H-1;y++){var a=y*W;h.push(F[a],a);done[a]=1;var c=a+W-1;h.push(F[c],c);done[c]=1;}
+  while(h.size()){var i=h.pop(),ix=i%W,iy=(i/W)|0;for(var d=0;d<8;d++){var nx=ix+DX[d],ny=iy+DY[d];if(nx<0||ny<0||nx>=W||ny>=H)continue;var j=ny*W+nx;if(done[j])continue;done[j]=1;if(F[j]<=F[i])F[j]=F[i]+1e-3;h.push(F[j],j);}}
+  var D=new Int8Array(N).fill(-1),order=new Uint32Array(N);for(var q=0;q<N;q++)order[q]=q;
+  var Fa=Array.prototype.slice.call(F);Array.prototype.sort.call(order,function(a,b){return Fa[b]-Fa[a];});
+  for(var p=0;p<N;p++){var px=p%W,py=(p/W)|0,best=-1,bd=0;for(var e=0;e<8;e++){var mx=px+DX[e],my=py+DY[e];if(mx<0||my<0||mx>=W||my>=H)continue;var dist=(e&1)?1.4142:1,dr=(F[p]-F[my*W+mx])/dist;if(dr>bd){bd=dr;best=e;}}D[p]=best;}
+  var Acc=new Float32Array(N).fill(1);for(var o=0;o<N;o++){var s=order[o],dd=D[s];if(dd<0)continue;var tx=s%W+DX[dd],ty=((s/W)|0)+DY[dd];Acc[ty*W+tx]+=Acc[s];}
+  return {F:F,D:D,Acc:Acc};}
+function down(i,D,W){var d=D[i];if(d<0)return -1;return (((i/W)|0)+DY[d])*W+(i%W)+DX[d];}
+/* DEM grid over the area at tile-pixel resolution */
+function demGrid(bb,src,z,cacheOnly){var x0=Math.floor(lon2x(bb[0],z)*256),x1=Math.ceil(lon2x(bb[2],z)*256),y0=Math.floor(lat2y(bb[3],z)*256),y1=Math.ceil(lat2y(bb[1],z)*256),W=x1-x0,H=y1-y0,T={},need=[];
+  for(var tx=Math.floor(x0/256);tx<=Math.floor((x1-1)/256);tx++)for(var ty=Math.floor(y0/256);ty<=Math.floor((y1-1)/256);ty++)need.push([tx,ty]);
+  return Promise.all(need.map(function(t){return getTile(src,z,t[0],t[1],cacheOnly).then(function(e){T[t[0]+'/'+t[1]]=e;});})).then(function(){
+    var E=new Float32Array(W*H),miss=0;for(var y=0;y<H;y++)for(var x=0;x<W;x++){var gx=x0+x,gy=y0+y,t=T[Math.floor(gx/256)+'/'+Math.floor(gy/256)];if(!t){E[y*W+x]=NaN;miss++;continue;}E[y*W+x]=t[(gy%256)*256+(gx%256)];}
+    var n2=Math.pow(2,z)*256,mpp=40075016.686*Math.cos((bb[1]+bb[3])/2*Math.PI/180)/n2;
+    return {E:E,W:W,H:H,x0:x0,y0:y0,z:z,mpp:mpp,miss:miss,tiles:need.length,
+      toPx:function(c){return [lon2x(c[0],z)*256-x0-0.5,lat2y(c[1],z)*256-y0-0.5];},
+      toLL:function(x,y){var gx=(x0+x+0.5)/n2,gy=(y0+y+0.5)/n2;return [gx*360-180,Math.atan(Math.sinh(Math.PI*(1-2*gy)))*180/Math.PI];}};});}
+function pickZgrid(bb,zmax,zmin,maxPx){for(var z=zmax;z>zmin;z--){var w=(lon2x(bb[2],z)-lon2x(bb[0],z))*256,h=(lat2y(bb[1],z)-lat2y(bb[3],z))*256;if(w<=maxPx&&h<=maxPx)return z;}return zmin;}
+function r6(x){return Math.round(x*1e6)/1e6;}
+function deg(a){return Math.round(a*10)/10;}
+var PLACER=/gold|sapphire|zircon|megacryst|spinel|garnet|agate|chalcedony|thunder|quartz/i, FOSSIL_LITH=/fossil|plant|coal|shell|crinoid|brachiopod|ammonit|belemn|bivalve|wood|leaf|leaves|coquina|marine/i;
+function fossilCatFromLith(t){t=String(t||'').toLowerCase();if(/ammonit/.test(t))return 'ammonite';if(/belemn/.test(t))return 'belemnite';if(/plant|coal|wood|leaf|leaves/.test(t))return 'plant';if(/brachiopod/.test(t))return 'brach';if(/fish|bone|vertebrate/.test(t))return 'vert';if(/shell|crinoid|bivalve|coquina|marine/.test(t))return 'invert';return 'other';}
+/* P = {A, hot:[{id,c,material,sym,ring}], geo:[{g,sym,name,lith,dom}]|null, geoWhy, creeks:[{cs,name,order}]|null, creekWhy, veins:{mapped,inferred}, fos:[locality], vanom:[...], dem1m, offline} */
+function predict(P){var A=P.A,bb=A.bb,t0=Date.now(),res,label,src,why=null,z;
+  function fallbackAll(reason){return {ok:false,why:reason,pts:P.hot.map(function(h){return {id:h.id,c:h.c,method:'cell',why:reason,signals:[],support:null,offset_m:0};}),fos:[],expo:[],vein:{},res:null};}
+  function useTerrarium(why1){src=TERRARIUM;res='30m';label='~30 m terrain: only large ridges detectable';why=why1;z=pickZgrid(bb,14,9,560);return demGrid(bb,src,z,false);}
+  var gp;if(P.dem1m&&P.dem1m.tiles&&(!P.dem1m.bounds||bbHit(bb,P.dem1m.bounds))){z=pickZgrid(bb,P.dem1m.maxzoom||17,Math.max(P.dem1m.minzoom||12,12),900);src=P.dem1m;res='1m';label=(P.dem1m.label||'1 m LiDAR')+': fine terrain detail';
+      gp=demGrid(bb,src,z,true).then(function(g){if(g.miss>g.W*g.H*0.1)return useTerrarium('1 m LiDAR tiles for this area are not cached on the phone');return g;});}
+  else gp=useTerrarium(P.dem1m&&P.dem1m.tiles?'area outside the 1 m LiDAR DEM':'no 1 m LiDAR DEM on this build');
+  return gp.then(function(g){if(!g||g.miss>g.W*g.H*0.1)return fallbackAll((P.offline?'Offline and the terrain tiles for this area are not cached':'Terrain tiles could not be loaded')+': pins sit on the model cell centres.');
+    var W=g.W,H=g.H,N=W*H,E=g.E,m=g.mpp,i;for(i=0;i<N;i++)if(isNaN(E[i]))E[i]=0;
+    var Sm=boxBlur(E,W,H,res==='1m'?2:1),S=new Float32Array(N),C=new Float32Array(N),HS=new Uint8Array(N);
+    for(var y=1;y<H-1;y++)for(var x=1;x<W-1;x++){i=y*W+x;var gx=(Sm[i+1]-Sm[i-1])/(2*m),gy=(Sm[i+W]-Sm[i-W])/(2*m),sl=Math.atan(Math.sqrt(gx*gx+gy*gy));S[i]=sl*180/Math.PI;
+      C[i]=(Sm[i+1]+Sm[i-1]+Sm[i+W]+Sm[i-W]-4*Sm[i])/(m*m);var asp=Math.atan2(gy,-gx),zen=45*Math.PI/180,az=(360-315+90)*Math.PI/180;HS[i]=Math.max(0,Math.round(255*(Math.cos(zen)*Math.cos(sl)+Math.sin(zen)*Math.sin(sl)*Math.cos(az-asp))));}
+    var fl=flow(E,W,H),D=fl.D,Acc=fl.Acc,pxA=m*m,T=Math.max(20,Math.round(50000/pxA));
+    /* creeks: GSQ watercourses rasterised, snapped to the DEM flow lines within 2 px; offline or missing -> DEM-only creeks, labelled */
+    var CR=new Uint8Array(N),creekSrc;
+    if(P.creeks&&P.creeks.length){var G=new Uint8Array(N);P.creeks.forEach(function(w){rasterLine(G,W,H,w.cs,g.toPx,1);});var Gd=dilate(G,W,H,2);
+      for(i=0;i<N;i++)if(Gd[i]&&Acc[i]>=T*0.5)CR[i]=1;for(i=0;i<N;i++)if(G[i]&&!CR[i]){var near=false;for(var k=-1;k<=1&&!near;k++)for(var l=-1;l<=1;l++){var j=i+k*W+l;if(j>=0&&j<N&&CR[j]){near=true;break;}}if(!near)CR[i]=1;}creekSrc='gsq';}
+    else{for(i=0;i<N;i++)if(Acc[i]>=T*4)CR[i]=1;creekSrc='dem';}
+    /* geology raster */
+    var U=new Int16Array(N),units=[];if(P.geo&&P.geo.length){P.geo.forEach(function(u,ix){units.push(u);var gg=u.g,polys=gg.type==='Polygon'?[gg.coordinates]:gg.type==='MultiPolygon'?gg.coordinates:[];polys.forEach(function(pl){rasterPoly(U,W,H,pl,g.toPx,ix+1);});});}
+    /* veins raster (mapped and inferred lines) */
+    var VR=new Int16Array(N),vlist=(P.veins&&P.veins.mapped||[]).concat(P.veins&&P.veins.inferred||[]);vlist.forEach(function(v,ix){rasterLine(VR,W,H,v.cs,g.toPx,ix+1);});
+    var VRd=new Int16Array(N);for(i=0;i<N;i++)if(VR[i]){var vx=i%W,vy=(i/W)|0;for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var yy=vy+dy,xx=vx+dx;if(yy>=0&&xx>=0&&yy<H&&xx<W)VRd[yy*W+xx]=VR[i];}}
+    var hostU={};for(i=0;i<N;i++)if(VR[i]&&U[i])hostU[U[i]]=1;
+    /* ---------- exposures: convex ridge crests and slope breaks, linear components ---------- */
+    var cs=[];for(i=0;i<N;i+=3)cs.push(C[i]);cs.sort(function(a,b){return a-b;});var cthr=Math.min(cs[Math.floor(cs.length*0.04)]||0,-1e-4);
+    var RG=new Uint8Array(N);for(var y2=1;y2<H-1;y2++)for(var x2=1;x2<W-1;x2++){i=y2*W+x2;if(C[i]<=cthr&&S[i]<40&&!CR[i])RG[i]=1;}
+    var lab=new Int32Array(N),comps=[],st=[];for(i=0;i<N;i++){if(!RG[i]||lab[i])continue;var id=comps.length+1,px=[];lab[i]=id;st.push(i);while(st.length){var q=st.pop();px.push(q);var qx=q%W,qy=(q/W)|0;
+        for(var d8=0;d8<8;d8++){var nx=qx+DX[d8],ny=qy+DY[d8];if(nx<0||ny<0||nx>=W||ny>=H)continue;var nj=ny*W+nx;if(RG[nj]&&!lab[nj]){lab[nj]=id;st.push(nj);}}}comps.push(px);}
+    var minLen=res==='1m'?Math.max(12,15/m):4,expo=[];
+    comps.forEach(function(px,ci){if(px.length<3)return;var mx=0,my=0;px.forEach(function(q){mx+=q%W;my+=(q/W)|0;});mx/=px.length;my/=px.length;var sxx=0,syy=0,sxy=0;px.forEach(function(q){var ddx=q%W-mx,ddy=((q/W)|0)-my;sxx+=ddx*ddx;syy+=ddy*ddy;sxy+=ddx*ddy;});
+      var tr=sxx+syy,det=sxx*syy-sxy*sxy,l1=tr/2+Math.sqrt(Math.max(0,tr*tr/4-det)),l2=tr/2-Math.sqrt(Math.max(0,tr*tr/4-det)),ang=0.5*Math.atan2(2*sxy,sxx-syy),ux=Math.cos(ang),uy=Math.sin(ang),tmin=1e9,tmax=-1e9;
+      px.forEach(function(q){var tt=(q%W-mx)*ux+(((q/W)|0)-my)*uy;if(tt<tmin)tmin=tt;if(tt>tmax)tmax=tt;});var len=tmax-tmin+1,elong=Math.sqrt(l1/Math.max(l2,0.05));if(len<minLen||elong<3)return;
+      var strength=0,uc={},vh=0,best=null;px.forEach(function(q){strength+=-C[q];if(U[q])uc[U[q]]=(uc[U[q]]||0)+1;});strength=strength/px.length*len;
+      var uMaj=+Object.keys(uc).sort(function(a,b){return uc[b]-uc[a];})[0]||0,onHost=!!hostU[uMaj];
+      /* alignment with a mapped or inferred vein: vein pixels within 2 px and segment bearing within 20 degrees */
+      var aligned=null;for(var pi=0;pi<px.length&&!aligned;pi+=2){var qx2=px[pi]%W,qy2=(px[pi]/W)|0;for(var ay=-2;ay<=2&&!aligned;ay++)for(var ax=-2;ax<=2;ax++){var yy2=qy2+ay,xx2=qx2+ax;if(yy2<0||xx2<0||yy2>=H||xx2>=W)continue;var vi2=VR[yy2*W+xx2];if(!vi2)continue;
+        var v=vlist[vi2-1],bestd=1e9,bang=0;for(var s=1;s<v.cs.length;s++){var a2=g.toPx(v.cs[s-1]),b2=g.toPx(v.cs[s]),dd2=Math.hypot((a2[0]+b2[0])/2-xx2,(a2[1]+b2[1])/2-yy2);if(dd2<bestd){bestd=dd2;bang=Math.atan2(b2[1]-a2[1],b2[0]-a2[0]);}}
+        var diff=Math.abs(((ang-bang)*180/Math.PI)%180);diff=Math.min(diff,180-diff);if(diff<=20){aligned={id:v.id,kind:v.p.kind,desc:v.p.desc||v.p.reef||'vein',diff:Math.round(diff)};break;}}}
+      var p1=g.toLL(mx+ux*tmin,my+uy*tmin),p2=g.toLL(mx+ux*tmax,my+uy*tmax),brg=(90-ang*180/Math.PI+360)%180;
+      expo.push({id:'ex-'+(ci+1),a:[r6(p1[0]),r6(p1[1])],b:[r6(p2[0]),r6(p2[1])],len_m:Math.round(len*m),w_m:Math.round(Math.max(2,1.2)*m),bearing:Math.round(brg),strength:strength,aligned:aligned,host:onHost?(units[uMaj-1]||{}).sym||null:null,
+        unit:uMaj?(units[uMaj-1]||{}).sym||null:null,rank:strength*(1+(aligned?1:0)+(onHost?0.5:0)),px:px.length,c:g.toLL(mx,my).map(r6)});});
+    expo.sort(function(a,b){return b.rank-a.rank;});var expoAll=expo.length;expo=expo.slice(0,40);expo.forEach(function(e,k){e.n=k+1;delete e.strength;});
+    /* mapped veins: solid only where a LiDAR/terrain ridge coincides (>=30% of the trace within 2 px of ridge pixels) */
+    var RGd=dilate(RG,W,H,2),vstat={};(P.veins&&P.veins.mapped||[]).forEach(function(v){var tot=0,hit=0;for(var s=1;s<v.cs.length;s++){var a3=g.toPx(v.cs[s-1]),b3=g.toPx(v.cs[s]),n3=Math.max(1,Math.ceil(Math.hypot(b3[0]-a3[0],b3[1]-a3[1])));
+        for(var k3=0;k3<=n3;k3++){var x3=Math.round(a3[0]+(b3[0]-a3[0])*k3/n3),y3=Math.round(a3[1]+(b3[1]-a3[1])*k3/n3);if(x3<0||y3<0||x3>=W||y3>=H)continue;tot++;if(RGd[y3*W+x3])hit++;}}vstat[v.id]={frac:tot?hit/tot:0,ridge:tot>0&&hit/tot>=0.3};});
+    function pxOf(c){var p=g.toPx(c);return [Math.round(p[0]),Math.round(p[1])];}
+    function inG(p){return p[0]>=0&&p[1]>=0&&p[0]<W&&p[1]<H;}
+    function ll(i2){return g.toLL(i2%W,(i2/W)|0).map(r6);}
+    function nearExpo(c,km){var b=null;expo.forEach(function(e){var d=distKm(c,e.c);if(d<=km&&(!b||d<b.d))b={e:e,d:d};});return b;}
+    function nearVeg(c,km){var b=null;(P.vanom||[]).forEach(function(a){var d=distKm(c,a.c);if(d<=km&&(!b||d<b.d))b={a:a,d:d};});return b;}
+    function veinAt(i2){var v=VRd[i2];return v?vlist[v-1]:null;}
+    function unitOf(sym){if(!sym)return 0;for(var k=0;k<units.length;k++)if(units[k].sym===sym)return k+1;return 0;}
+    /* ---------- predicted erosion points for each hotspot cell ---------- */
+    var Rw=Math.max(8,Math.round(700/m)),pts=P.hot.map(function(h){var cp=pxOf(h.c),sig=[],method,ptI=-1,support=0.5,uIdx=unitOf(h.sym),srcPx=[],srcNote;
+      if(!inG(cp))return {id:h.id,c:h.c,method:'cell',why:'cell centre is outside the terrain grid',signals:[],support:null,offset_m:0};
+      if(uIdx){for(var yy4=Math.max(0,cp[1]-Rw);yy4<=Math.min(H-1,cp[1]+Rw);yy4++)for(var xx4=Math.max(0,cp[0]-Rw);xx4<=Math.min(W-1,cp[0]+Rw);xx4++){var i4=yy4*W+xx4;if(U[i4]===uIdx)srcPx.push(i4);}}
+      if(srcPx.length){srcNote='favourable lithology '+h.sym+(units[uIdx-1].dom?' ('+units[uIdx-1].dom.toLowerCase()+')':'');}
+      else{if(h.ring){var CM=new Uint8Array(N);rasterPoly(CM,W,H,[h.ring],g.toPx,1);for(i=0;i<N;i++)if(CM[i])srcPx.push(i);}if(!srcPx.length)srcPx.push(cp[1]*W+cp[0]);
+        srcNote=(P.geo?'unit '+(h.sym||'?')+' not mapped near the cell':'GSQ geology polygons '+(P.geoWhy||'not available'))+': the model cell is used as the source';}
+      var placer=PLACER.test(h.material||'');
+      if(placer){var hits={},exitAt={},maxSteps=Math.round(1500/m);srcPx.forEach(function(s){var c2=s,steps=0,left=-1;while(c2>=0&&steps<maxSteps){if(CR[c2])break;var nx2=down(c2,D,W);if(nx2<0)break;if(left<0&&uIdx&&U[nx2]!==uIdx)left=c2;c2=nx2;steps++;}
+          if(c2>=0&&CR[c2]){hits[c2]=(hits[c2]||0)+1;if(left>=0)exitAt[c2]=left;}});
+        var keys=Object.keys(hits);if(keys.length){keys.sort(function(a,b){return hits[b]-hits[a]||Acc[b]-Acc[a];});var entry=+keys[0];
+          var path=[entry],c3=entry;for(var s3=0;s3<Math.round(400/m)&&c3>=0;s3++){c3=down(c3,D,W);if(c3<0)break;path.push(c3);}
+          var bestS=0,bestK=0,bestWhy=[];for(var kk=1;kk<path.length-1;kk++){var a5=path[Math.max(0,kk-3)],b5=path[Math.min(path.length-1,kk+3)],c5=path[kk];
+            var du=(Sm[a5]-Sm[c5])/(Math.max(1,kk-Math.max(0,kk-3))*m),dd=(Sm[c5]-Sm[b5])/(Math.max(1,Math.min(path.length-1,kk+3)-kk)*m),gU=Math.atan(Math.max(0,du))*180/Math.PI,gD=Math.atan(Math.max(0,dd))*180/Math.PI,brk=gU-gD;
+            var din=D[path[kk-1]],dout=D[c5],turn=din>=0&&dout>=0?Math.min(Math.abs(din-dout),8-Math.abs(din-dout))*45:0,conf=Acc[c5]>=Acc[path[kk-1]]*1.3+5,sc=Math.max(0,brk)/3+(turn>=90?1:turn>=45?0.6:0)+(conf?0.8:0);
+            if(sc>bestS){bestS=sc;bestK=kk;bestWhy=[];if(brk>=1.5)bestWhy.push('slope break: creek gradient '+deg(gU)+'° → '+deg(gD)+'°');if(turn>=45)bestWhy.push('inside of a bend (flow turns '+turn+'°)');if(conf)bestWhy.push('tributary joins (trap at the confluence)');}}
+          var exitPx=exitAt[entry];sig.push(srcNote+' drains to '+(creekSrc==='gsq'?'a GSQ watercourse':'a DEM-derived creek')+(exitPx!=null?' (exits the unit '+Math.round(Math.hypot(exitPx%W-entry%W,((exitPx/W)|0)-((entry/W)|0))*m)+' m upslope)':''));
+          if(bestS>=0.8){ptI=path[bestK];bestWhy.forEach(function(w){sig.push(w);});method='creek-trap';support+=Math.min(0.25,bestS*0.08);}else{ptI=entry;method='creek-entry';sig.push('point where the source drainage first meets the creek');}
+          if(hits[entry]>=3)support+=0.05;}
+        else placer=false;}
+      if(!placer){var bestB=-1;srcPx.forEach(function(s){var sx=s%W,sy=(s/W)|0,up=0;for(var d9=0;d9<8;d9++){var nx9=sx+DX[d9],ny9=sy+DY[d9];if(nx9<0||ny9<0||nx9>=W||ny9>=H)continue;var nj9=ny9*W+nx9;if(Sm[nj9]>Sm[s]&&S[nj9]>up)up=S[nj9];}
+          var edge=0;var dn=down(s,D,W);if(uIdx&&dn>=0&&U[dn]!==uIdx)edge=1;var b9=up-S[s]+edge*4;if(b9>bestB){bestB=b9;ptI=s;}});
+        var upS=0,s0=ptI%W,t0b=(ptI/W)|0;for(var d10=0;d10<8;d10++){var nx10=s0+DX[d10],ny10=t0b+DY[d10];if(nx10<0||ny10<0||nx10>=W||ny10>=H)continue;var j10=ny10*W+nx10;if(Sm[j10]>Sm[ptI]&&S[j10]>upS)upS=S[j10];}
+        method='slope-foot';sig.push(srcNote);sig.push('foot of slope below the outcrop: slope '+deg(upS)+'° → '+deg(S[ptI])+'° (material weathers out and collects here)');support+=Math.min(0.2,Math.max(0,upS-S[ptI])/60);
+        var cc=ptI,dc=0;while(cc>=0&&dc<Math.round(150/m)&&!CR[cc]){cc=down(cc,D,W);dc++;}if(cc>=0&&CR[cc])sig.push('creek '+Math.round(dc*m)+' m downslope');}
+      var c=ll(ptI),vh=null,c4=ptI;for(var s4=0;s4<Math.round(400/m)&&c4>=0;s4++){var v4=veinAt(c4);if(v4&&(S[c4]>=8||CR[c4])){vh=v4;break;}c4=down(c4,D,W);}
+      if(!vh){var vv=veinAt(ptI);if(vv)vh=vv;}
+      var vb=null;if(vh){vb={id:vh.id,kind:vh.p.kind,desc:vh.p.desc||vh.p.reef||'vein'};sig.push('vein boost: '+(vh.p.kind==='inferred'?'inferred trace on the '+(vh.p.reef||'reef'):'mapped '+String(vb.desc).toLowerCase())+' crosses '+(CR[c4]?'the creek':'the slope')+' here');support+=0.08;}
+      var ne=nearExpo(c,0.15);if(ne){sig.push('probable exposure ridge (terrain shape only, not confirmed quartz) '+Math.round(ne.d*1000)+' m away');support+=0.03;}
+      var nv=nearVeg(c,0.3);if(nv){sig.push('minor: canopy stress anomaly '+Math.round(nv.d*1000)+' m away (biogeochemical indicator, weak)');support+=0.01;}
+      return {id:h.id,c:c,method:method,signals:sig,support:Math.round(Math.min(0.95,support)*100)/100,offset_m:Math.round(distKm(c,h.c)*1000),zone_m:Math.round(Math.max(25,1.5*m)),vein:vb,expo:ne?ne.e.id:null,veg:nv?nv.a.id:null,
+        elev:Math.round(E[ptI]),slope:deg(S[ptI]),creek:!!CR[ptI]};});
+    /* ---------- predicted fossil outcrop points from fossil-bearing units ---------- */
+    var fosPred=[];if(units.length){var recU={};(P.fos||[]).forEach(function(L){var p=pxOf(L.c);if(inG(p)){var u=U[p[1]*W+p[0]];if(u){recU[u]=recU[u]||{n:0,cats:{}};recU[u].n+=L.recs.length;L.recs.forEach(function(r){recU[u].cats[r.cat]=(recU[u].cats[r.cat]||0)+1;});}}});
+      units.forEach(function(u,ix){var ui=ix+1,lith=FOSSIL_LITH.test((u.lith||'')+' '+(u.name||'')),nr=recU[ui]?recU[ui].n:0;if(!lith&&!nr)return;var cand=[];
+        for(i=0;i<N;i+=1){if(U[i]!==ui)continue;var sc2=(CR[i]&&S[i]>=6?0.5:0)+(S[i]>=15?S[i]/40:0);if(sc2>0.45)cand.push([i,sc2]);}
+        cand.sort(function(a,b){return b[1]-a[1];});var chosen=[];for(var k5=0;k5<cand.length&&chosen.length<2;k5++){var cc5=ll(cand[k5][0]);if(chosen.some(function(o){return distKm(o.c,cc5)<0.5;}))continue;
+          if((P.fos||[]).some(function(L){return distKm(L.c,cc5)<0.15;}))continue;chosen.push({c:cc5,q:Math.min(1,cand[k5][1]),i:cand[k5][0]});}
+        var cats=recU[ui]?recU[ui].cats:null,cat=cats?Object.keys(cats).sort(function(a,b){return cats[b]-cats[a];})[0]:fossilCatFromLith(u.lith+' '+u.name);
+        chosen.forEach(function(o,k6){var score=Math.round((0.35*(lith?1:0)+0.45*Math.min(1,nr/5)+0.2*o.q)*100)/100,s5=[];
+          if(nr)s5.push(nr+' recorded fossil record'+(nr===1?'':'s')+' in this unit inside the area');if(lith)s5.push('GSQ unit description mentions '+(((u.lith||'')+' '+(u.name||'')).match(FOSSIL_LITH)||[''])[0].toLowerCase());
+          s5.push(CR[o.i]?'creek cuts the unit here (bank exposure), slope '+deg(S[o.i])+'°':'steep exposure of the unit, slope '+deg(S[o.i])+'°');
+          fosPred.push({id:'fp-'+u.sym+'-'+(k6+1),c:o.c,kind:'predicted',cat:cat,unit:u.sym,uname:u.name,score:score,signals:s5,zone_m:Math.round(Math.max(30,2*m))});});});}
+    var rep={ok:true,res:res,label:label,why:why,z:g.z,mpp:Math.round(m*10)/10,grid:[W,H],tiles:g.tiles,creekSrc:creekSrc,creekWhy:P.creekWhy||null,geo:!!units.length,geoWhy:P.geoWhy||null,
+      pts:pts,fos:fosPred,expo:expo,expoAll:expoAll,vstat:vstat,ms:Date.now()-t0,intensity:{available:false,why:'The gridded DEMs used here (AWS Terrarium, the GF_DEM_1M hook) carry elevation only; LiDAR intensity lives in ELVIS LAZ point-cloud downloads, which this app does not read yet.',hook:'GF_LIDAR_INTENSITY'}};
+    return rep;});}
+
+/* ---------- Vegetation stress (biogeochemical indicator), on-device from DEA Sentinel-2 ARD COGs (online, only when a search asks) ---------- */
+var STAC='https://explorer.dea.ga.gov.au/stac/search',S3='https://dea-public-data.s3.ap-southeast-2.amazonaws.com/',VEG_MAX_KM2=150,VRES=0.0002;
+function rng(u,a,b){return fetch(u,{headers:{Range:'bytes='+a+'-'+b}}).then(function(r){if(!(r.status===206||r.status===200))throw new Error('COG HTTP '+r.status);return r.arrayBuffer();});}
+function inflate(buf){var ds=new DecompressionStream('deflate');var w=ds.writable.getWriter();w.write(new Uint8Array(buf));w.close();return new Response(ds.readable).arrayBuffer();}
+/* minimal classic-TIFF COG reader: tiled, single band, deflate, int16/uint8 (what DEA ARD publishes) */
+function cogOpen(u){return rng(u,0,65535).then(function(b){var dv=new DataView(b),le=dv.getUint16(0)===0x4949,u16=function(o){return dv.getUint16(o,le);},u32=function(o){return dv.getUint32(o,le);};
+  if(u16(2)!==42)throw new Error('not a classic TIFF');var off=u32(4),n=u16(off),tags={};
+  for(var i=0;i<n;i++){var e=off+2+i*12,tag=u16(e),typ=u16(e+2),cnt=u32(e+4),sz=[0,1,1,2,4,8,1,1,2,4,8,4,8][typ]||1,vo=cnt*sz<=4?e+8:u32(e+8);tags[tag]={typ:typ,cnt:cnt,vo:vo,inline:cnt*sz<=4};}
+  function val(t){var x=tags[t];if(!x)return null;return x.typ===3?u16(x.vo):u32(x.vo);}
+  function arr(t){var x=tags[t];if(!x)return Promise.resolve(null);var sz=x.typ===3?2:x.typ===16?8:4,len=x.cnt*sz;
+    var p=x.vo+len<=b.byteLength?Promise.resolve(b.slice(x.vo,x.vo+len)):rng(u,x.vo,x.vo+len-1);
+    return p.then(function(ab){var d=new DataView(ab),o=[];for(var k=0;k<x.cnt;k++)o.push(x.typ===3?d.getUint16(k*2,le):x.typ===16?Number(d.getBigUint64(k*8,le)):x.typ===12?d.getFloat64(k*8,le):d.getUint32(k*4,le));return o;});}
+  function dbl(t){var x=tags[t];if(!x)return Promise.resolve(null);var len=x.cnt*8,p=x.vo+len<=b.byteLength?Promise.resolve(b.slice(x.vo,x.vo+len)):rng(u,x.vo,x.vo+len-1);return p.then(function(ab){var d=new DataView(ab),o=[];for(var k=0;k<x.cnt;k++)o.push(d.getFloat64(k*8,le));return o;});}
+  return Promise.all([arr(324),arr(325),dbl(33550),dbl(33922)]).then(function(a){var bits=val(258)||16,sf=val(339)||1;
+    return {u:u,W:val(256),H:val(257),tw:val(322),th:val(323),comp:val(259),pred:val(317)||1,bits:bits,signed:sf===2,offs:a[0],cnts:a[1],scale:a[2],tie:a[3],le:le};});});}
+function cogTile(c,tx,ty){var nx=Math.ceil(c.W/c.tw),k=ty*nx+tx,o=c.offs[k],n=c.cnts[k];if(!n)return Promise.resolve(null);
+  return rng(c.u,o,o+n-1).then(function(b){return c.comp===8||c.comp===32946?inflate(b):b;}).then(function(ab){var d=new DataView(ab),N=c.tw*c.th,out=new Float32Array(N);
+    if(c.bits===16){for(var i=0;i<N;i++)out[i]=c.signed?d.getInt16(i*2,c.le):d.getUint16(i*2,c.le);if(c.pred===2)for(var y=0;y<c.th;y++)for(var x=1;x<c.tw;x++){var j=y*c.tw+x;out[j]=c.signed?((out[j]+out[j-1]+32768)&65535)-32768:(out[j]+out[j-1])&65535;}}
+    else{for(var i2=0;i2<N;i2++)out[i2]=d.getUint8(i2);if(c.pred===2)for(var y2=0;y2<c.th;y2++)for(var x2=1;x2<c.tw;x2++){var j2=y2*c.tw+x2;out[j2]=(out[j2]+out[j2-1])&255;}}return out;});}
+/* WGS84 -> UTM (Krüger series), zone and south from the item's EPSG:327zz */
+function utm(lon,lat,zone){var a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2),l0=((zone-1)*6-180+3)*Math.PI/180,p=lat*Math.PI/180,l=lon*Math.PI/180,
+  N=a/Math.sqrt(1-e2*Math.sin(p)*Math.sin(p)),T=Math.tan(p)*Math.tan(p),C=ep2*Math.cos(p)*Math.cos(p),A=Math.cos(p)*(l-l0),
+  M=a*((1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)*p-(3*e2/8+3*e2*e2/32+45*e2*e2*e2/1024)*Math.sin(2*p)+(15*e2*e2/256+45*e2*e2*e2/1024)*Math.sin(4*p)-(35*e2*e2*e2/3072)*Math.sin(6*p));
+  var x=k0*N*(A+(1-T+C)*A*A*A/6+(5-18*T+T*T+72*C-58*ep2)*Math.pow(A,5)/120)+500000,y=k0*(M+N*Math.tan(p)*(A*A/2+(5-T+9*C+4*C*C)*Math.pow(A,4)/24+(61-58*T+T*T+600*C-330*ep2)*Math.pow(A,6)/720));
+  return [x,lat<0?y+10000000:y];}
+function sampleCog(c,zone,bb,W,H,cache){var out=new Float32Array(W*H).fill(NaN),px=c.scale[0],py=c.scale[1],X0=c.tie[3],Y0=c.tie[4],need={},idx=new Int32Array(W*H).fill(-1),tk=[];
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++){var ll=[bb[0]+(x+0.5)*VRES,bb[3]-(y+0.5)*VRES],q=utm(ll[0],ll[1],zone),col=Math.floor((q[0]-X0)/px),row=Math.floor((Y0-q[1])/py);
+    if(col<0||row<0||col>=c.W||row>=c.H)continue;var tx=Math.floor(col/c.tw),ty=Math.floor(row/c.th),key=tx+'/'+ty;if(!(key in need)){need[key]=tk.length;tk.push([tx,ty]);}idx[y*W+x]=need[key]*1e7+(row%c.th)*c.tw+(col%c.tw);}
+  if(tk.length>64)return Promise.reject(new Error('area needs too many image tiles ('+tk.length+')'));
+  return Promise.all(tk.map(function(t){var k=c.u+'#'+t[0]+'/'+t[1];if(cache[k])return cache[k];return (cache[k]=cogTile(c,t[0],t[1]));})).then(function(T){
+    for(var i=0;i<W*H;i++){var v=idx[i];if(v<0)continue;var t=T[Math.floor(v/1e7)];if(!t)continue;out[i]=t[v%1e7];}return out;});}
+function zLocal(xa,valid,unit,W,H,r){var z=new Float32Array(W*H).fill(NaN),us={};for(var i=0;i<W*H;i++)if(valid[i])us[unit[i]]=1;
+  Object.keys(us).forEach(function(uk){var u=+uk,n=new Float64Array((W+1)*(H+1)),s=new Float64Array((W+1)*(H+1)),s2=new Float64Array((W+1)*(H+1));
+    for(var y=0;y<H;y++)for(var x=0;x<W;x++){var i2=y*W+x,m=valid[i2]&&unit[i2]===u?1:0,v=m?xa[i2]:0;var o=(y+1)*(W+1)+(x+1);n[o]=m+n[o-1]+n[o-W-1]-n[o-W-2];s[o]=v+s[o-1]+s[o-W-1]-s[o-W-2];s2[o]=v*v+s2[o-1]+s2[o-W-1]-s2[o-W-2];}
+    function B(a,x0,y0,x1,y1){return a[y1*(W+1)+x1]-a[y0*(W+1)+x1]-a[y1*(W+1)+x0]+a[y0*(W+1)+x0];}
+    for(var y3=0;y3<H;y3++)for(var x3=0;x3<W;x3++){var i3=y3*W+x3;if(!(valid[i3]&&unit[i3]===u))continue;var x0=Math.max(0,x3-r),y0=Math.max(0,y3-r),x1=Math.min(W,x3+r+1),y1=Math.min(H,y3+r+1),nn=B(n,x0,y0,x1,y1);if(nn<25)continue;
+      var mu=B(s,x0,y0,x1,y1)/nn,sd=Math.sqrt(Math.max(B(s2,x0,y0,x1,y1)/nn-mu*mu,1e-6));z[i3]=(xa[i3]-mu)/Math.max(sd,0.02);}});return z;}
+function arcGeo(path,bb,where,fields){var p=new URLSearchParams({f:'geojson',where:where,geometry:bb.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:fields,returnGeometry:'true',outSR:'4326',maxAllowableOffset:'0.0002',resultRecordCount:'2000'});
+  return fetch('https://spatial-gis.information.qld.gov.au/arcgis/rest/services/'+path+'/query',{method:'POST',body:p}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){return j.features||[];});}
+/* P = {A, geo:[{g,sym}]|null}. Returns anomalies like the precomputed ones, labelled with the scene date and the masks applied. */
+function vegLive(P){var A=P.A,bb=A.bb;if(A.km2>VEG_MAX_KM2)return Promise.resolve({ok:false,why:'area is '+Math.round(A.km2)+' km², over the '+VEG_MAX_KM2+' km² limit for computing vegetation stress on the phone'});
+  var t1=new Date(),t0=new Date(t1.getTime()-90*864e5),W=Math.ceil((bb[2]-bb[0])/VRES),H=Math.ceil((bb[3]-bb[1])/VRES);
+  var q=STAC+'?collections=ga_s2am_ard_3,ga_s2bm_ard_3,ga_s2cm_ard_3&bbox='+bb.join(',')+'&datetime='+t0.toISOString().slice(0,10)+'/'+t1.toISOString().slice(0,10)+'&limit=100';
+  return fetch(q).then(function(r){if(!r.ok)throw new Error('STAC HTTP '+r.status);return r.json();}).then(function(j){var by={};(j.features||[]).forEach(function(f){var d=f.properties.datetime.slice(0,10);(by[d]=by[d]||[]).push(f);});
+    var ds=Object.keys(by).sort(function(a,b){var ma=by[a].reduce(function(s,f){return s+(f.properties['fmask:clear']||0);},0)/by[a].length,mb=by[b].reduce(function(s,f){return s+(f.properties['fmask:clear']||0);},0)/by[b].length;return mb-ma;});
+    if(!ds.length)return {ok:false,why:'no Sentinel-2 scene over this area in the last 90 days'};var d=ds[0],items=by[d],cache={};
+    function band(asset){var acc=new Float32Array(W*H).fill(NaN);return items.reduce(function(p,f){return p.then(function(){var a=f.assets[asset];if(!a)return;var zone=+String(f.properties['proj:code']||f.properties['proj:epsg']).slice(-2);
+        return cogOpen(a.href.replace('s3://dea-public-data/',S3)).then(function(c){return sampleCog(c,zone,bb,W,H,cache);}).then(function(v){for(var i=0;i<W*H;i++)if(isNaN(acc[i])&&!isNaN(v[i])&&v[i]!==-999)acc[i]=v[i];});});},Promise.resolve()).then(function(){return acc;});}
+    return Promise.all([band('nbart_red'),band('nbart_nir_1'),band('nbart_red_edge_1'),band('nbart_nir_2'),band('oa_fmask'),
+        arcGeo('Environment/SLATS/MapServer/256',bb,'woody_extent_2024=1','objectid'),arcGeo('Environment/SLATS/MapServer/257',bb,"lower(broadgroup) like '%clearing%'",'broadgroup')]).then(function(a){
+      var b4=a[0],b8=a[1],b5=a[2],b8a=a[3],fm=a[4],N=W*H,WO=new Uint8Array(N),CL=new Uint8Array(N),U=new Int16Array(N),toPx=function(c){return [(c[0]-bb[0])/VRES-0.5,(bb[3]-c[1])/VRES-0.5];};
+      a[5].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(WO,W,H,pl,toPx,1);});});
+      a[6].forEach(function(f){var g=f.geometry;if(!g)return;(g.type==='Polygon'?[g.coordinates]:g.coordinates).forEach(function(pl){rasterPoly(CL,W,H,pl,toPx,1);});});
+      var syms=[];(P.geo||[]).forEach(function(u,ix){syms.push(u.sym);var g=u.g;(g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).forEach(function(pl){rasterPoly(U,W,H,pl,toPx,ix+1);});});
+      var ndvi=new Float32Array(N),ndre=new Float32Array(N),valid=new Uint8Array(N),cnt={cloud:0,water:0,nonwoody:0,cleared:0,nodata:0,valid:0};
+      for(var i=0;i<N;i++){ndvi[i]=(b8[i]-b4[i])/(b8[i]+b4[i]+1e-6);ndre[i]=(b8a[i]-b5[i])/(b8a[i]+b5[i]+1e-6);
+        if(isNaN(b4[i])||isNaN(b8[i])||isNaN(b5[i])||isNaN(b8a[i])||fm[i]===0||isNaN(fm[i]))cnt.nodata++;else if(fm[i]===2||fm[i]===3||fm[i]===4)cnt.cloud++;else if(fm[i]===5||ndvi[i]<0)cnt.water++;else if(CL[i])cnt.cleared++;else if(!WO[i])cnt.nonwoody++;else{valid[i]=1;cnt.valid++;}}
+      var zr=zLocal(ndre,valid,U,W,H,25),zv=zLocal(ndvi,valid,U,W,H,25),an=new Uint8Array(N);for(i=0;i<N;i++)if(valid[i]&&zr[i]<=-2&&zv[i]<=-1.5)an[i]=1;
+      var lab=new Int32Array(N),out=[],st=[];for(i=0;i<N;i++){if(!an[i]||lab[i])continue;var id=out.length+1,px=[];lab[i]=id;st.push(i);while(st.length){var c=st.pop();px.push(c);var cx=c%W,cy=(c/W)|0;for(var d8=0;d8<8;d8++){var nx=cx+DX[d8],ny=cy+DY[d8];if(nx<0||ny<0||nx>=W||ny>=H)continue;var nj=ny*W+nx;if(an[nj]&&!lab[nj]){lab[nj]=id;st.push(nj);}}}
+        if(px.length<6){out.push(null);continue;}var sx=0,sy=0,zm=0,zmin=0,nv=0,nr=0,zvv=0,x0=1e9,y0=1e9,x1=-1,y1=-1,uc={};px.forEach(function(p){var x=p%W,y=(p/W)|0;sx+=x;sy+=y;zm+=zr[p];if(zr[p]<zmin)zmin=zr[p];nv+=ndvi[p];nr+=ndre[p];zvv+=zv[p];x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);uc[U[p]]=(uc[U[p]]||0)+1;});
+        var n=px.length,u=+Object.keys(uc).sort(function(a,b){return uc[b]-uc[a];})[0];
+        out.push({id:'vsl-'+id,c:[r6(bb[0]+(sx/n+0.5)*VRES),r6(bb[3]-(sy/n+0.5)*VRES)],p:{id:'vsl-'+id,px:n,ha:Math.round(n*0.04*Math.cos((bb[1]+bb[3])/2*Math.PI/180)*100)/100,zmin:Math.round(zmin*100)/100,zmean:Math.round(zm/n*100)/100,zndvi:Math.round(zvv/n*100)/100,
+          ndvi:Math.round(nv/n*1000)/1000,ndre:Math.round(nr/n*1000)/1000,unit:u?syms[u-1]:null,bb:[r6(bb[0]+x0*VRES),r6(bb[3]-(y1+1)*VRES),r6(bb[0]+(x1+1)*VRES),r6(bb[3]-y0*VRES)],scene:d,cmp:'neighbour',live:1}});}
+      out=out.filter(Boolean).filter(function(o){return inArea(o.c,A);}).sort(function(a,b){return a.p.zmin-b.p.zmin;});
+      return {ok:true,scene:d,items:items.map(function(f){return f.id;}),grid:[W,H],counts:cnt,anom:out,burnt:'burnt ground not masked on the phone (dNBR needs a second scene; it is applied only in the precomputed focus areas)',
+        geology:syms.length?'compared within the same GSQ geology unit':'GSQ geology not available: canopy compared across all units',cmp:'neighbour-only comparison (no multi-year baseline for this area yet)'};});});}
+/* baseline hook: when data/vegbaseline/manifest.json lands (other worker), anomalies gain chronic vs transient flags; until then everything is labelled neighbour-only */
+function vegFlags(a){if(!X||!X.vbase)return {cmp:'neighbour-only comparison (no multi-year baseline for this area yet)'};var B=X.vbase,cov=(B.areas||[]).find(function(r){return a.c[0]>=r.bb[0]&&a.c[0]<=r.bb[2]&&a.c[1]>=r.bb[1]&&a.c[1]<=r.bb[3];});
+  if(!cov)return {cmp:'neighbour-only comparison (no multi-year baseline for this area yet)'};return {cmp:'baseline-corrected (seasonal p10/median/p90 from '+(B.period||'the archive')+')',baselineArea:cov.key||null};}
+
+/* vegMask: read the bundled index tile (RGBA: R=NDVI, G=NDRE, B=z, A=class) inside the searched box and count the mask classes, so the panel can say what was masked */
+function vegMask(P){var A=P.A,out={valid:0,cloud:0,water:0,nonwoody:0,cleared:0,burnt:0,nodata:0,tiles:[]},K={255:'valid',10:'cloud',20:'water',30:'nonwoody',40:'cleared',50:'burnt',0:'nodata'};
+  return Promise.all((P.areas||[]).map(function(a){return fetch(a.png+'?v='+V).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(createImageBitmap).then(function(bm){
+      var W=bm.width,H=bm.height,x0=Math.max(0,Math.floor((A.bb[0]-a.bb[0])/(a.bb[2]-a.bb[0])*W)),x1=Math.min(W,Math.ceil((A.bb[2]-a.bb[0])/(a.bb[2]-a.bb[0])*W)),y0=Math.max(0,Math.floor((a.bb[3]-A.bb[3])/(a.bb[3]-a.bb[1])*H)),y1=Math.min(H,Math.ceil((a.bb[3]-A.bb[1])/(a.bb[3]-a.bb[1])*H));
+      if(x1<=x0||y1<=y0)return;var cv=new OffscreenCanvas(x1-x0,y1-y0),cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(bm,x0,y0,x1-x0,y1-y0,0,0,x1-x0,y1-y0);
+      var d=cx.getImageData(0,0,x1-x0,y1-y0).data,n=0;for(var i=3;i<d.length;i+=4*2){var k=K[d[i]];if(k){out[k]++;n++;}}out.tiles.push({key:a.key,px:n});}).catch(function(e){out.err=(out.err?out.err+'; ':'')+a.key+': '+(e&&e.message||e);});})).then(function(){
+    var t=out.valid+out.cloud+out.water+out.nonwoody+out.cleared+out.burnt;out.total=t;out.frac={};['valid','cloud','water','nonwoody','cleared','burnt'].forEach(function(k){out.frac[k]=t?Math.round(1000*out[k]/t)/10:0;});return out;});}
+function run(m){return m.op==='compute'?compute(m.A,m.opt):m.op==='terrain'?terrain(m.A,m.dem):m.op==='extras'?extras(m.A):m.op==='predict'?predict(m.P):m.op==='vegLive'?vegLive(m.P):m.op==='vegMask'?vegMask(m.P):m.op==='surface'?Promise.resolve(surface(m.P)):Promise.reject(new Error('bad op'));}
+if(IS_W){G.onmessage=function(ev){var m=ev.data,p=run(m);
   p.then(function(r){G.postMessage({id:m.id,r:r});},function(e){G.postMessage({id:m.id,err:String(e&&e.message||e)});});};}
-else G.gfAreaCore={compute:compute,terrain:terrain};
+else G.gfAreaCore={compute:compute,terrain:terrain,extras:extras,predict:predict,vegLive:vegLive,vegMask:vegMask,surface:surface,run:run};
 })(self);

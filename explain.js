@@ -1,10 +1,10 @@
-/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261216a).
+/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261216b).
    Content pack: data/explain.json + build_reasoning.js (window.GFExplain), both bundled and precached (offline).
    Four sections: 1 reasoning chain (from the cell's own data), 2 the science (keyed by material + rock suite),
    3 comparable examples (with source links), 4 supporting sources + data layers used.
    Uses app.js globals (HOT_BY_ID, hesc, closeHot). Text is built from bundled data only; links need a network. */
 (function () {
-  const V = '20261216a';
+  const V = '20261216b';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let EX = null, exPromise = null, panel = null, openId = null, lastFocus = null;
   const STATUS = {
@@ -112,6 +112,16 @@
     return h;
   }
 
+  // 20261216b: extra composite signals recorded per cell (vegetation stress, lava proximity, licensed forum finds); shown in "Why this rank"
+  function sigs(p) {
+    const J = v => { if (typeof v === 'string') { try { return JSON.parse(v); } catch (e) { return null; } } return v; };
+    const v = J(p.veg_signal), l = J(p.lava_signal), f = J(p.forum_signal); if (!v && !l && !f && p.lava_group_id === undefined) return '';
+    let h = '<div class="sm-sec sm-sigs" data-sigs="1"><h3>Other signals in this score</h3><ul>';
+    if (v) h += '<li>Vegetation stress (biogeochemical indicator): ' + (v.delta ? '+' + v.delta + ', ' : '') + esc(v.text) + (v.scene ? ' (Sentinel-2 scene ' + esc(v.scene) + ')' : '') + '</li>';
+    h += '<li>Lava: lava_group_id <b>' + esc(p.lava_group_id || 'none') + '</b>, lava_field <b>' + esc(p.lava_field || 'none') + '</b>. ' + (l ? esc(l.text) + (l.weight ? ' Weight ' + l.weight + ', +' + l.delta + ' (' + esc(l.cap) + ').' : ' lava_proximity weight 0 for this cell' + (l.gem_class ? ' (no GSQ MinOcc gem record within 5 km).' : ' (not a gem class; never used for gold).')) : '') + '</li>';
+    if (f) h += '<li>' + esc(f.text) + (f.delta ? ' (licensed record in zone ' + esc((f.zones || []).join(', ')) + ')' : '') + '</li>';
+    return h + '</ul></div>';
+  }
   async function openFor(cid, trigger) {
     const p = (typeof HOT_BY_ID !== 'undefined' && HOT_BY_ID[cid]); if (!p) return;
     lastFocus = trigger || null;
@@ -125,7 +135,7 @@
       const ex = await loadEx(); if (openId !== cid) return;
       if (!window.GFExplain) throw new Error('build_reasoning.js not loaded');
       const sm = window.GFExplain.buildSeeMore({ properties: p }, ex);
-      body.innerHTML = render(p, sm, ex) + (window.gfSrc ? gfSrc(['explain', p.kind === 'unworked' ? 'unworked' : 'hotspot', 'geology', 'minocc_local']) : ''); body.scrollTop = 0; window.__smLast = { id: cid, sm };
+      body.innerHTML = render(p, sm, ex) + sigs(p) + (window.gfSrc ? gfSrc(['explain', p.kind === 'unworked' ? 'unworked' : 'hotspot', 'geology', 'minocc_local']) : ''); body.scrollTop = 0; window.__smLast = { id: cid, sm };
       try { body.focus({ preventScroll: true }); } catch (e) {}
     } catch (e) { console.warn('see more', e); body.innerHTML = '<p class="sm-note">Could not build the detail view (' + esc(e.message) + ').</p>'; }
   }

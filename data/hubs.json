@@ -15,7 +15,8 @@
     "id": "earth",
     "name": "Earth",
     "alloc_gb": 1.3,
-    "measured_bytes": 2313249
+    "measured_bytes": 19452566,
+    "note": "Includes (20261216b) bundled fossil localities (GSQ, PBDB, GBIF; data/fossils.geojson), GSQ veins (data/veins.geojson) and vegetation-stress index tiles plus anomalies for the four focus areas (data/vegstress, 16492579 bytes total for these three). Search-area geometry saved per search in IndexedDB is capped at 2.5 MB each. Also (20261216b) GSQ boreholes, lava flow groups, the Gympie mine-plan index (no PDFs) and the empty forum-finds hook: 646738 bytes."
    },
    {
     "id": "trail",

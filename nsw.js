@@ -1,4 +1,4 @@
-/* GeoFossick NSW corridor module (v=20261216e). Wallangarra-Tenterfield, about 50 km south of Stanthorpe into New South Wales.
+/* GeoFossick NSW corridor module (v=20261220a). Wallangarra-Tenterfield, about 50 km south of Stanthorpe into New South Wales.
    GSQ stops at the border, so this file supplies the NSW equivalents for Search this area, routing and the safety planner:
    NSW Seamless Geology (GSNSW), NSW Mineral Occurrences and titles (GSNSW), NSW Hydrography (Spatial Services), NPWS estate (DCCEEW) and
    Forestry Corporation State forests. All CC BY (licence checked on data.nsw.gov.au and the GSNSW service, 16 Dec 2026).
@@ -8,7 +8,7 @@
    Avoid stays official-only and routing-only. No NSW fossicking rules are quoted or invented. Loads only when asked (tap, toggle or search): no polling. */
 (function(){
 'use strict';
-var V='20261216e',C=[151.60,-29.12,152.30,-28.60],
+var V='20261220a',C=[151.60,-29.12,152.30,-28.60],
     SIX='https://maps.six.nsw.gov.au/arcgis/rest/services/public/',PG='https://public-gs.geoscience.nsw.gov.au/geoserver/ows',SG='https://gs-seamless.geoscience.nsw.gov.au/geoserver/ows',
     PER={0:'Not applicable',1:'Perennial',2:'Non-perennial',3:'Mainly dry'},cache={};
 function bbHit(a,b){return !(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]);}
@@ -43,7 +43,7 @@ function online(A,small){if(!hit(A.bb))return null;var bb=clip(A.bb),P={};
     g.forEach(function(f){var p=f.properties,c=(p.title_code||'').trim()||'Title';(by[c]=by[c]||[]).push((p.title||'')+' ('+(p.holder||'holder not given')+(p.expiry_date?', expires '+String(p.expiry_date).slice(0,10)+(String(p.expiry_date).slice(0,10)<today?' – past expiry, status may be out of date':''):'')+')');});
     var out=Object.keys(by).map(function(c){return {t:(c==='EL'?'Exploration licence':c==='ML'?'Mining lease':c==='MPL'?'Mineral property lease':c==='AL'?'Assessment lease':c)+' (NSW, granted)',k:c==='ML'||c==='MPL'?'ML':c,r:by[c],src:'nsw_titles'};});
     if(ap.length)out.push({t:'Title applications (NSW)',k:'APP',r:ap.map(function(f){return (f.properties.title||f.properties.application||'application');}),src:'nsw_titles'});return out;});
-  /* 20261216e: official NSW Land Tenure classes (DPIRD, Dec 2024) touching the area; falls back to the GeoFossick rule row if the file can't be read */
+  /* 20261220a: official NSW Land Tenure classes (DPIRD, Dec 2024) touching the area; falls back to the GeoFossick rule row if the file can't be read */
   P.dcdb=bundled('landtenure_nsw.geojson').then(function(j){var by={};j.features.forEach(function(f){if(touches(f.geometry,A.ring,A.bb)){var t=f.properties.t;if(!by[t])by[t]={tenure:t,n:0,nsw:1,lab:f.properties.lab,p:f.properties.p,src:'nsw_landten'};by[t].n++;}});
     var r=Object.keys(by).map(function(k){return by[k];}).sort(function(a,b){return b.p-a.p||b.n-a.n;});return r.length?r:[{tenure:'NSW land outside the NPWS estate and State forests',n:1,nsw:1}];},
     function(){return [{tenure:'NSW land outside the NPWS estate and State forests',n:1,nsw:1}];});

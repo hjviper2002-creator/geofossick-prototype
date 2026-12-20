@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261216e';
+var V='20261220a';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -32,7 +32,7 @@ var ROMAN=['I','II','III','IV','V','VI','VII','VIII'];
 function renderHome(){home.innerHTML=shell('GeoFossick',null,'<p class="hb-sub">Sheet index · SE Queensland</p><p class="hb-lead">Choose a hub. Everything works offline once loaded; no account needed.</p><div class="hb-grid hb-index">'+
   M.hubs.map(function(h,i){return card(h,'data-go="hub/'+h.id+'"',h.phase?'<div class="hb-ph">Phase '+h.phase+'</div>':'',ROMAN[i]);}).join('')+'</div>'+
   '<div class="hb-key"><b>Land access key</b><span><i class="av-sw av-sw-prot"></i>Protected / private: observe only</span><span><i class="av-sw av-sw-avoid"></i>Avoid: no-go for routing</span></div>'+
-  '<button type="button" class="hb-packs" data-go="packs">Offline packs and 5 GB budget</button>')+'<div class="hb-dock"><button type="button" class="hb-open" data-act="map">Open map</button></div>';home.dataset.view='home';}
+  '<button type="button" class="hb-packs" data-go="packs">Offline packs and 5 GB budget</button>'+(window.gfEngine?'<div class="gf-suite-box"><span class="gf-suite-lbl">App suite (shared core &amp; 5 GB cache)</span>'+window.gfEngine.renderSuiteSwitcherHtml('geofossick')+'</div>':''))+'<div class="hb-dock"><button type="button" class="hb-open" data-act="map">Open map</button></div>';home.dataset.view='home';}
 function renderHub(h){var body='<p class="hb-lead">'+esc(h.desc)+'</p>'+badge(h.badge)+'<div class="hb-grid">'+h.subs.map(function(s){
     var live=h.badge==='live'||s.badge==='live';return card(s,'data-go="hub/'+h.id+'/'+s.id+'"',s.gaps?'<ul class="hb-gaps">'+s.gaps.map(function(g){return '<li>'+esc(g)+'</li>';}).join('')+'</ul>':'');}).join('')+'</div>';
   if(h.badge!=='live')body+='<p class="hb-soon">'+esc(h.name)+' is planned for Phase '+h.phase+'. '+(h.subs.some(function(x){return x.badge==='live';})?'Cards marked Live work now; the others are placeholders.':'These cards are placeholders.')+'</p>';
@@ -109,7 +109,7 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261216e): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20261220a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true">⌖</span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);

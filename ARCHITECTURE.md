@@ -1,0 +1,69 @@
+# GeoFossick Suite — Three-App Shared-Core Architecture
+
+**Version:** `20261220a`  
+**Target Device:** Red Magic 12 Pro (Snapdragon 8 Elite, 12 GB RAM, 512 GB storage) — 60 fps terrain viewer, ≤ 5 GB unified offline cache.  
+**Hosting:** Zero-bundler static PWA on GitHub Pages (shared origin, single Service Worker `sw.js`).
+
+---
+
+## 1. Overview
+
+The GeoFossick suite splits user workflows into **three decoupled, standalone PWA entry points** that run on top of **one shared core engine (`core/`)** and **one shared offline storage & cache layer**, ensuring zero duplication of map tiles, DEM packs, geological datasets, or user records:
+
+| App | Entry Point | PWA Manifest | Primary Role | Prospecting Layers? |
+| :--- | :--- | :--- | :--- | :--- |
+| **GeoFossick** | `index.html` | `manifest-geofossick.json` (and `manifest.webmanifest`) | Prospecting, geological survey overlays, mineral occurrences, hotspots, mine shafts, boreholes, area search & field check-ins | Yes (full suite) |
+| **Outdoor Adventure Oz** | `nav.html` | `manifest-nav.json` | Outdoor navigation, GPS-origin routing, bushwalking / 4WD / trail bike / waterholes, hydrology, POIs, 3D terrain & hazard links | No (zero prospecting clutter) |
+| **Log** | `log.html` | `manifest-log.json` | Lightweight post-find specimen collection manager, valuation tracking, lapidary status, JSON/CSV export & GeoFossick find handoffs | No (loads zero map tiles) |
+
+---
+
+## 2. Shared Core Contract (`core/`)
+
+All shared modules are plain browser ES5/ES6 scripts attaching to `window` so they work natively on GitHub Pages without a build step:
+
+1. **`core/rules.js` (`window.gfRules`)** — Standing Safety, Legal & Attribution Invariants:
+   - **Tenure & Protected Land:** Always visible, labelled verbatim, drawn **amber** (`#d97b00` stroke / `rgba(255,176,0,0.25)` fill — **never green**).
+   - **Protected-Land Notice:** National parks, conservation parks, reserves, and State forests (outside GPAs) trigger a non-dismissible `"Observe and identify only, specimen removal prohibited"` notice.
+   - **Private / Leasehold Notice:** Freehold, private land, and leases trigger `"Landholder's or leaseholder's permission needed"`.
+   - **Avoid Layer Invariant:** Routing-only hard no-go (`checkAvoidIntersection`), drawn with red/black diagonal hatch, official government sources only (Defence, prohibited areas, open/unremediated shafts). Never masks predictions, pins, tenure, or geology.
+   - **Attribution Hard Rule:** `formatAttribution()` / `hasVerifiedLicence()` requires a confirmed source, licence, and data-as-of date. Any dataset with an unverified licence stays hidden (official link only).
+   - **No Background Polling:** `NO_POLLING = true`. GPS routing (`getGpsOrigin`) uses a single-shot `getCurrentPosition` fix on user tap.
+
+2. **`core/storage.js` (`window.gfStorage`)** — Shared Storage Namespace & Cross-App Handoff Bridge:
+   - **Namespace:** `geofossick_suite_v1` in shared-origin `localStorage`:
+     - `geofossick_suite_v1:meta` — Suite version & app-open timestamps.
+     - `geofossick_suite_v1:handoff` — Queued one-click find handoffs from GeoFossick → Log.
+     - `geofossick_suite_v1:collection` — Specimen inventory & valuation records managed by Log.
+     - `geofossick_suite_v1:saved_places` — Shared waypoints between GeoFossick and Outdoor Adventure Oz.
+   - **IndexedDB Bridge:** `readGeoFossickFinds()` reads GeoFossick's existing `fossick-personal` IndexedDB `finds` store non-destructively so existing field check-ins can be imported into Log at any time.
+   - **Handoff Flow (GeoFossick → Log):**
+     1. In GeoFossick's Find Log (`findlog.js`), tapping **Send to Log** calls `gfStorage.handoffFindToLog(record)`.
+     2. The payload is persisted in `geofossick_suite_v1:handoff` AND encoded as URL query fallback parameters (`log.html?handoff=<id>&material=...&lat=...&lon=...#import`).
+     3. When `log.html` opens, `gfStorage.parseHandoffFromLocation()` / `peekPendingHandoffs()` renders an incoming handoff card allowing 1-tap direct save or form pre-fill.
+
+3. **`core/engine.js` (`window.gfEngine`)** — Shared Map, Terrain & UI Helpers:
+   - Canonical QLD (`QG`, `QI`) and NSW (`SIXP`, `PGW`, `SGW`) service URLs and CC BY 4.0 attribution strings.
+   - Canonical `REGIONS`, `BASES` (Satellite, QLD Aerial, QLD Relief, OpenTopoMap, NSW Topo, NSW Imagery, Hillshade, Live DEM shading), and AWS Terrarium `DEM`.
+   - `QPWS_AMBER_DYNAMIC` renderer parameter enforcing amber-only QPWS protected areas.
+   - `ensureAvoidHatchImage()` generating the canonical red/black diagonal hatch pattern on MapLibre GL canvases.
+   - `computeRegionCredits()` for region-aware QLD / NSW / straddling attribution.
+   - `renderSuiteSwitcherHtml()` for the subtle cross-app navigation pills.
+
+4. **`core/search.js` (`window.gfLocSearch` (and `window.gfSearch` on apps without mineral search))** — Shared Location & Coordinate Search:
+   - **100% Offline Coordinate Parsing:** Decimal degrees (`-26.688, 152.960`, `26.688 S, 152.960 E`), DMS (`26°41'16.8"S 152°57'36"E`), and DDM (`26 41.28 S 152 57.6 E`) with strict lat/lon bounds validation.
+   - **User-Triggered Address Search:** Queries OpenStreetMap Nominatim (AU-scoped, ODbL 1.0 attribution) on Submit/Enter only — zero background polling or keystroke spam — with graceful offline fallback messaging.
+   - **Shared Map Control:** Mounted in both `index.html` and `nav.html` with smooth `flyTo`, dismissible coordinate marker, and one-tap **Route here** in `nav.html` (checked against the Avoid hard no-go layer).
+
+5. **`core/theme.css`** — Shared CSS custom properties, amber tenure banner styles, red/black Avoid banner styles, attribution chevron styles, and suite-switcher pills.
+
+---
+
+## 3. Shared Offline Cache & 5 GB Budget
+
+All three apps live under the same origin and register the single Service Worker (`sw.js`, scope `./`):
+
+- **`gf-shell-<V>`**: Precaches shared `core/*` modules, `index.html`, `nav.html`, `log.html`, all three manifests, and core scripts/data.
+- **`gf-packs-v1`**: User-downloaded offline DEM, trail, vector, and heritage area packs. Survives version bumps and is shared transparently by GeoFossick and Outdoor Adventure Oz with **zero tile duplication**.
+- **`gf-tiles-<V>` / `gf-data-<V>`**: Runtime stale-while-revalidate tile and data caches shared across both map apps.
+- **`log.html`** intentionally omits MapLibre GL JS and fetches zero map tiles, keeping memory and cache overhead near zero while still reporting the unified `geofossick_suite_v1` 5 GB budget via `gfStorage.getCacheSummary()`.

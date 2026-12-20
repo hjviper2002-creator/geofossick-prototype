@@ -1,4 +1,4 @@
-/* GeoFossick find log and worked ground (v=20261216e). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
+/* GeoFossick find log and worked ground (v=20261220a). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
    Private: entries live only in IndexedDB 'fossick-personal' (personal.js). This module has no network code and adds nothing to the service worker cache.
    Loaded lazily when opened. One GPS fix per tap (getCurrentPosition), never a watch; tap-to-pin is the fallback. No polling.
    The worked-ground score is shown on its own layer and readout only; it is NOT linked into hotspot ranking or the composite surfaces yet. */
@@ -106,7 +106,7 @@ function checkinHtml(){var r=editRef?findRec(editRef):null,p=pin||(r?{lat:r.lat,
 function historyHtml(){var E=entries();
   return '<div class="ep-row"><button type="button" data-fl="hist">'+(on.hist?'Hide':'Show')+' my history on the map</button></div>'+
    (E.length?'<ol class="fl-list">'+E.map(function(e){var r=e.r;return '<li data-id="'+e.id+'"><b>'+(e.k==='find'?'✔ Found '+esc(r.material||'something'):'○ Found nothing')+'</b>'+(r.weight_g!=null?' · '+r.weight_g+' g':'')+'<br><small>'+fmtT(r.ts)+' · cell '+esc(r.cell)+' · '+esc(r.pin.source)+(r.pin.accuracy_m!=null?' ±'+r.pin.accuracy_m+' m':'')+' · h '+r.ground.h+' d'+(r.note?'<br>'+esc(r.note):'')+'<br><span class="fl-id">'+esc(e.id)+'</span></small>'+
-     '<div class="ep-row"><button type="button" data-fl="go">Show</button><button type="button" data-fl="edit">Edit</button><button type="button" data-fl="del">'+(delArm===e.id?'Tap again to delete':'Delete')+'</button></div></li>';}).join('')+'</ol>':'<div class="hb-note">No entries yet. Use Check in after each search.</div>');}
+     '<div class="ep-row"><button type="button" data-fl="go">Show</button>'+(e.k==='find'?'<button type="button" data-fl="handoff">Send to Log</button>':'')+'<button type="button" data-fl="edit">Edit</button><button type="button" data-fl="del">'+(delArm===e.id?'Tap again to delete':'Delete')+'</button></div></li>';}).join('')+'</ol>':'<div class="hb-note">No entries yet. Use Check in after each search.</div>');}
 function workedHtml(){var m=scores(),L=Object.keys(m).map(function(k){return m[k];}).sort(function(a,b){return b.P-a.P;});
   return '<div class="hb-note"><b>Worked ground (your search history).</b> Each check-in stamps the 200 m ranking cell under the pin; neighbouring cells within max(pin accuracy, 50 m) get half. P = P0 × 2^(−t/h): P0 0.30 for a find, 0.15 for an empty visit; h 45 d for creek bed or alluvial ground, 120 d elsewhere. Stamps in a cell combine as 1 − Π(1 − Pi), capped at 50%.</div>'+
    '<div class="gf-stale">Shown on its own. Not linked into hotspot ranking or the composite probability surfaces yet.</div>'+
@@ -128,8 +128,9 @@ function onClick(ev){var b=ev.target.closest('[data-fl]');if(!b||!panelEl().quer
   if(a==='hist')return toggle('hist');if(a==='worked')return toggle('worked');
   if(a==='go'&&id){var r=findRec(id);if(r){map.jumpTo({center:[r.lon,r.lat],zoom:Math.max(map.getZoom(),15)});if(!on.hist)toggle('hist',true);}return;}
   if(a==='gocell'){var bx=boxOfId(b.dataset.cell);map.jumpTo({center:[(bx[0]+bx[2])/2,(bx[1]+bx[3])/2],zoom:Math.max(map.getZoom(),15)});if(!on.worked)toggle('worked',true);return;}
+  if(a==='handoff'&&id){var hr=findRec(id);if(hr&&window.gfStorage){var ho=window.gfStorage.handoffFindToLog(hr);if(ho&&ho.url)location.href=ho.url;}return;}
   if(a==='edit'&&id){editRef=id;clearPin();view='checkin';render();return;}
   if(a==='del'&&id){if(delArm!==id){delArm=id;render();return;}delArm=null;del(id).then(render);return;}}
-window.gfFind={open:open,load:load,save:function(kind,f,p){if(p)pin=p;return save(kind,f||{});},del:del,entries:entries,scores:scores,cellOf:cellOf,cellBox:cellBox,stampCells:stampCells,classify:classify,pOf:pOf,toggle:toggle,setPin:setPin,gps:gpsPin,
+window.gfFind={open:open,handoff:function(id){var hr=findRec(id);return hr&&window.gfStorage?window.gfStorage.handoffFindToLog(hr):null;},load:load,save:function(kind,f,p){if(p)pin=p;return save(kind,f||{});},del:del,entries:entries,scores:scores,cellOf:cellOf,cellBox:cellBox,stampCells:stampCells,classify:classify,pOf:pOf,toggle:toggle,setPin:setPin,gps:gpsPin,
   state:function(){return {finds:ST.finds.length,visits:ST.visits.length,stamps:ST.stamps.length,view:view,on:on,pin:pin};},GRID:GRID,P0:P0,HL:HL,CAP:CAP};
 })();

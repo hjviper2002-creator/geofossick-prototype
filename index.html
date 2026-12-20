@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta http-equiv="Cache-Control" content="no-cache"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GeoFossick prototype – SE Queensland</title>
 <link rel="icon" href="data:,"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1b6b2d">
-<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="style.css?v=20261216e">
+<link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="core/theme.css?v=20261220a"><link rel="stylesheet" href="style.css?v=20261220a">
 </head><body>
 <div id="map"></div><div id="gf-frame" aria-hidden="true"></div><div id="gf-margin"><div id="gf-mg-legend"><div id="av-legend" hidden><span class="av-sw av-sw-avoid"></span> Avoid: no-go for routing <span class="av-sw av-sw-prot"></span> Protected / private: observe only</div></div><div id="gf-mg-attr"></div></div>
 <button id="panelToggle" type="button" aria-label="Show or hide layer menu" aria-expanded="true"><span>&#9776;</span></button>
@@ -14,6 +14,7 @@
     <div id="srchAuto" role="listbox"></div><div id="srchActive"></div>
     <label class="row small" id="srchOnlyRow"><input type="checkbox" id="srchOnly"> Show matches only (hide non-matching hotspot cells and MinOcc dots)</label>
     <details id="srchResults" open style="display:none"><summary>Results by area</summary><div id="srchList"></div></details></div>
+  <details id="locSearchSec"><summary>Location &amp; coordinate search</summary><div id="gf-loc-search"></div></details>
   <div id="jump"></div>
   <details id="baseSec"><summary>Base layer: <span id="baseName"></span></summary><div id="bases"></div>
     <label class="row"><input type="checkbox" id="t3d"> 3D terrain (AWS Terrarium DEM)</label></details>
@@ -21,6 +22,7 @@
   <details><summary>Status &amp; notes</summary>
     <div id="status" class="small"></div>
     <p class="small">Dot: grey = off; hollow grey ring = switched on but zoom in to see it (the row is greyed and says "zoom in to see"); amber = loading; green = showing / data received; red = error (see console). Tap the round <b>i</b> button under the menu button for a key to the layers that are switched on. Press and hold the map (half a second) for feature info on active overlays; tap elsewhere or the × to close it.</p></details>
+  <div class="gf-suite-box"><span class="gf-suite-lbl">GeoFossick Suite (shared core &amp; offline cache)</span><nav class="gf-suite-nav" aria-label="GeoFossick app suite"><span class="gf-suite-pill gf-suite-active" aria-current="page">GeoFossick</span><a class="gf-suite-pill" href="nav.html">Adventure Oz</a><a class="gf-suite-pill" href="log.html">Log</a></nav></div>
   <p class="small">Fossicking licence required in Queensland (hand tools only, 2 m depth max). Mapped area ≠ permission: check tenure, land owner and Fossicking Act rules. Data © State of Queensland, CC BY 4.0 unless stated.</p>
 </div>
 <script>(function(){var b=document.getElementById('panelToggle'),kb=document.getElementById('keyToggle'),k='gf-panel-collapsed',s=localStorage.getItem(k);
@@ -28,5 +30,6 @@ var c=s===null?window.innerWidth<700:s==='1';function set(v){document.body.class
 set(c);b.addEventListener('click',function(){c=!c;set(c);try{localStorage.setItem(k,c?'1':'0')}catch(e){}});
 var n=0,t=setInterval(function(){if(++n>40){clearInterval(t);b.classList.add('gf-fallback');kb.classList.add('gf-fallback');return;}var r=document.querySelector('.maplibregl-ctrl-top-right');if(!r||!r.querySelector('.maplibregl-ctrl-geolocate'))return;clearInterval(t);var w=document.createElement('div');w.className='maplibregl-ctrl gf-dot-ctrl';w.appendChild(b);w.appendChild(kb);r.appendChild(w);},100);})();</script>
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(function(e){console.warn('service worker',e)})})}</script>
-<script src="vendor/maplibre-gl.js"></script><script src="attr.js?v=20261216e"></script><script src="nsw.js?v=20261216e"></script><script src="app.js?v=20261216e"></script><script src="search.js?v=20261216e"></script><script src="transport.js?v=20261216e"></script><script src="disturbance.js?v=20261216e"></script><script src="list.js?v=20261216e"></script><script src="build_reasoning.js?v=20261216e"></script><script src="explain.js?v=20261216e"></script><script src="route.js?v=20261216e"></script><script src="hubs.js?v=20261216e"></script><script src="trails.js?v=20261216e"></script><script src="sky.js?v=20261216e"></script>
+<script src="vendor/maplibre-gl.js"></script><script src="core/rules.js?v=20261220a"></script><script src="core/storage.js?v=20261220a"></script><script src="core/engine.js?v=20261220a"></script><script src="core/search.js?v=20261220a"></script><script src="attr.js?v=20261220a"></script><script src="nsw.js?v=20261220a"></script><script src="app.js?v=20261220a"></script><script src="search.js?v=20261220a"></script><script src="transport.js?v=20261220a"></script><script src="disturbance.js?v=20261220a"></script><script src="list.js?v=20261220a"></script><script src="build_reasoning.js?v=20261220a"></script><script src="explain.js?v=20261220a"></script><script src="route.js?v=20261220a"></script><script src="hubs.js?v=20261220a"></script><script src="trails.js?v=20261220a"></script><script src="sky.js?v=20261220a"></script>
+<script>addEventListener("load",function(){if(window.gfLocSearch&&window.map){window.__gfLocSearch=window.gfLocSearch.mount({container:"#gf-loc-search",map:function(){return window.map;}});}});</script>
 </body></html>

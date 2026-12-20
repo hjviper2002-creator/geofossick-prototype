@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Outdoor Adventure Oz — Navigation &amp; Field Trips</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest-nav.json">
+  <meta name="theme-color" content="#1d5b79">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="core/theme.css?v=20261220a">
+  <style>
+    html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
+    #nav-map { position: absolute; inset: 0 0 34px 0; }
+    #nav-topbar { position: absolute; top: 10px; left: 10px; right: 58px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+    #nav-topbar > * { pointer-events: auto; }
+    .nav-brand { background: rgba(29, 91, 121, 0.96); color: #fff; padding: 6px 11px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 6px; }
+    .nav-btn { border: 1px solid var(--gf-border); background: rgba(255,255,255,0.95); color: var(--gf-ink); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.14); }
+    .nav-btn.active { background: #1d5b79; border-color: #1d5b79; color: #fff; }
+    .nav-btn-gps { background: #1b6b2d; border-color: #1b6b2d; color: #fff; }
+    #nav-drawer { position: absolute; top: 54px; left: 10px; width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 102px); overflow-y: auto; z-index: 6; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 10px; }
+    #nav-drawer.collapsed { display: none; }
+    .nav-sec { border-top: 1px solid #e5e0d4; padding-top: 8px; }
+    .nav-sec:first-child { border-top: 0; padding-top: 0; }
+    .nav-sec h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-muted); }
+    .nav-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .nav-mode-btn { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--gf-border); background: #f8f5ee; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+    .nav-mode-btn.active { background: #1d5b79; border-color: #1d5b79; color: #fff; }
+    .nav-chk { display: flex; align-items: center; gap: 7px; margin: 4px 0; font-size: 12.5px; cursor: pointer; }
+    .nav-chk input { margin: 0; }
+    .nav-regions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .nav-regions button { flex: 1 1 46%; padding: 5px 6px; border: 1px solid var(--gf-border); border-radius: 6px; background: #f5f1e7; font-size: 11.5px; cursor: pointer; }
+    .nav-regions button:hover { background: #e8e1d2; }
+    .nav-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .nav-small { font-size: 11.5px; color: var(--gf-muted); }
+    #nav-route-status { font-size: 12px; }
+    #nav-footer { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: rgba(246, 243, 235, 0.98); border-top: 1px solid var(--gf-border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 8px; font-size: 11px; color: var(--gf-muted); z-index: 6; }
+    #nav-credits { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #nav-src-pop { position: absolute; bottom: 38px; right: 10px; width: min(360px, calc(100vw - 20px)); max-height: 55vh; overflow-y: auto; background: #fff; border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.22); z-index: 8; font-size: 11.5px; }
+    .nav-select { width: 100%; padding: 6px 8px; border: 1px solid var(--gf-border); border-radius: 6px; background: #fff; font-size: 12.5px; }
+  </style>
+</head>
+<body>
+  <div id="nav-map" role="application" aria-label="Outdoor Adventure Oz interactive map"></div>
+
+  <div id="nav-topbar">
+    <span class="nav-brand">🧭 Outdoor Adventure Oz</span>
+    <button type="button" id="nav-toggle-drawer" class="nav-btn active" aria-expanded="true">Menu</button>
+    <button type="button" id="nav-gps-btn" class="nav-btn nav-btn-gps">📍 My GPS</button>
+    <button type="button" id="nav-3d-btn" class="nav-btn">3D Terrain</button>
+  </div>
+
+  <aside id="nav-drawer" aria-label="Navigation controls">
+    <div class="nav-sec">
+      <div class="gf-tenure-banner" id="nav-standing-notice" role="status">
+        <b>Standing Land-Access Notice:</b> Protected land &amp; tenure are always visible and drawn amber (never green). National parks, conservation parks, reserves &amp; State forests: <b>observe and identify only, specimen removal prohibited</b>. Private freehold &amp; leases: <b>landholder's or leaseholder's permission needed</b>.
+      </div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Location &amp; Coordinate Search</h2>
+      <div id="nav-loc-search"></div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Activity Mode</h2>
+      <div class="nav-modes" id="nav-modes">
+        <button type="button" class="nav-mode-btn active" data-mode="walk">🥾 Bushwalk</button>
+        <button type="button" class="nav-mode-btn" data-mode="4wd">🚙 4WD Tracks</button>
+        <button type="button" class="nav-mode-btn" data-mode="bike">🏍️ Trail Bike</button>
+        <button type="button" class="nav-mode-btn" data-mode="water">💧 Waterholes</button>
+      </div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>GPS-Origin Route Planner</h2>
+      <p class="nav-small" style="margin:0 0 6px">Starts from your current GPS position (single-shot fix, no background polling) or tap a start &amp; destination on the map. Routes crossing official Avoid zones are refused.</p>
+      <div class="nav-row" style="margin-bottom:6px">
+        <button type="button" class="nav-btn" id="nav-route-gps">Start from GPS</button>
+        <button type="button" class="nav-btn" id="nav-route-tap">Tap Start / End</button>
+        <button type="button" class="nav-btn" id="nav-route-clear">Clear</button>
+      </div>
+      <div id="nav-route-status" class="nav-small">No active route.</div>
+      <div id="nav-avoid-alert" class="gf-avoid-banner" hidden style="margin-top:6px"></div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Base Map &amp; Terrain</h2>
+      <select id="nav-base-sel" class="nav-select" aria-label="Base layer"></select>
+      <label class="nav-chk" style="margin-top:6px"><input type="checkbox" id="nav-3d-chk"> 3D Terrain &amp; Hillshade (AWS Terrarium DEM)</label>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Outdoor Layers (Shared Core)</h2>
+      <label class="nav-chk"><input type="checkbox" data-layer="parks" checked> <span class="gf-sw-amber"></span> Protected areas &amp; forests (QPWS, amber)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="nsw_tenure" checked> <span class="gf-sw-amber"></span> NSW NPWS &amp; DPIRD Land Tenure (amber)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="avoid" checked> <span class="gf-sw-avoid"></span> Avoid: routing hard no-go (official)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="streams" checked> Hydrology: QLD &amp; NSW watercourses / waterfalls</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="trails" checked> Bushwalking tracks, access points &amp; POIs</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="roads" checked> Roads &amp; townships reference</label>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Weather &amp; Hazards</h2>
+      <p class="nav-small" style="margin:0 0 6px">On-demand links only (no background polling). Check conditions before heading off-grid.</p>
+      <div class="nav-row">
+        <a class="gf-suite-pill" href="https://www.qfes.qld.gov.au/Current-Incidents" target="_blank" rel="noopener">QFES Bushfire Warnings ↗</a>
+        <a class="gf-suite-pill" href="http://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
+        <a class="gf-suite-pill" href="https://www.rfs.nsw.gov.au/fire-information/fires-near-me" target="_blank" rel="noopener">NSW RFS Fires Near Me ↗</a>
+      </div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Jump to Region</h2>
+      <div class="nav-regions" id="nav-regions"></div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>Shared Offline Cache</h2>
+      <div id="nav-cache-info" class="nav-small">Reading shared 5 GB suite cache…</div>
+    </div>
+
+    <div class="nav-sec">
+      <div class="gf-suite-box" style="margin-top:0">
+        <span class="gf-suite-lbl">GeoFossick App Suite (shared core &amp; offline cache)</span>
+        <div id="nav-suite-slot"></div>
+      </div>
+    </div>
+  </aside>
+
+  <div id="nav-src-pop" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b>Sources, Licences &amp; Data As-Of</b>
+      <button type="button" id="nav-src-close" class="nav-btn" style="padding:2px 8px">×</button>
+    </div>
+    <div id="nav-src-list"></div>
+  </div>
+
+  <footer id="nav-footer">
+    <span id="nav-credits">© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0</span>
+    <button type="button" id="nav-src-btn" class="nav-btn" style="padding:3px 9px;font-size:11px" aria-expanded="false">Source ▸</button>
+  </footer>
+
+  <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="core/rules.js?v=20261220a"></script>
+  <script src="core/storage.js?v=20261220a"></script>
+  <script src="core/engine.js?v=20261220a"></script>
+  <script src="core/search.js?v=20261220a"></script>
+  <script src="attr.js?v=20261220a"></script>
+  <script src="nav.js?v=20261220a"></script>
+</body>
+</html>

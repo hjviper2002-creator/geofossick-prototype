@@ -1,0 +1,18 @@
+{
+  "name": "Outdoor Adventure Oz",
+  "short_name": "Adventure Oz",
+  "description": "Australian outdoor navigation, bushwalking trails, waterholes, hydrology, tenure & hazard map sharing the GeoFossick offline core",
+  "start_url": "./nav.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e4d8",
+  "theme_color": "#1d5b79",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

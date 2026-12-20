@@ -1,0 +1,213 @@
+{
+ "schema": "geofossick.nav_hubs/1",
+ "built": "2026-12-20",
+ "app_scope": "nav.html ONLY (Outdoor Adventure Oz \u2014 isolated from index.html & log.html)",
+ "canonical_bbox": [
+  151.15,
+  -28.95,
+  154.46,
+  -25.29
+ ],
+ "areas": [
+  {
+   "id": "r00",
+   "name": "North Burnett",
+   "pack": "r00"
+  },
+  {
+   "id": "r01",
+   "name": "Gympie / Wide Bay / Maryborough",
+   "pack": "r01"
+  },
+  {
+   "id": "r10",
+   "name": "South Burnett",
+   "pack": "r10"
+  },
+  {
+   "id": "r11",
+   "name": "Mary Valley / Sunshine Coast / Noosa",
+   "pack": "r11"
+  },
+  {
+   "id": "r20",
+   "name": "Toowoomba / Lockyer / Somerset West",
+   "pack": "r20"
+  },
+  {
+   "id": "r20_w",
+   "name": "Western Toowoomba / Darling Downs",
+   "pack": "r20_w"
+  },
+  {
+   "id": "r21",
+   "name": "Brisbane / Moreton Bay / Redland / Logan / Ipswich",
+   "pack": "r21"
+  },
+  {
+   "id": "r31",
+   "name": "Gold Coast / Scenic Rim / Border Ranges",
+   "pack": "r31"
+  },
+  {
+   "id": "r30",
+   "name": "Southern Downs / Warwick / Main Range",
+   "pack": "r30"
+  },
+  {
+   "id": "stanthorpe",
+   "name": "Stanthorpe / Granite Belt",
+   "pack": "stanthorpe"
+  },
+  {
+   "id": "nsw_tenterfield",
+   "name": "Tenterfield / NSW Corridor",
+   "pack": "nsw_tenterfield"
+  }
+ ],
+ "hubs": [
+  {
+   "id": "nav-gc-hinterland",
+   "name": "Gold Coast Hinterland (Springbrook / Lamington)",
+   "area": "r31",
+   "lga": "Gold Coast City / Scenic Rim Regional",
+   "centre": [
+    153.21,
+    -28.22
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-scenic-rim",
+   "name": "Scenic Rim / Mt Barney / Maroon",
+   "area": "r31",
+   "lga": "Scenic Rim Regional",
+   "centre": [
+    152.71,
+    -28.28
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-main-range",
+   "name": "Main Range / Cunningham's Gap / Spicers",
+   "area": "r30",
+   "lga": "Southern Downs Regional / Scenic Rim Regional",
+   "centre": [
+    152.39,
+    -28.05
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-warwick-killarney",
+   "name": "Warwick / Killarney / Queen Mary Falls",
+   "area": "r30",
+   "lga": "Southern Downs Regional",
+   "centre": [
+    152.35,
+    -28.34
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-daguilar",
+   "name": "D'Aguilar Range / Mt Nebo / Mt Mee",
+   "area": "r21",
+   "lga": "Brisbane City / Moreton Bay City / Somerset Regional",
+   "centre": [
+    152.77,
+    -27.31
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-moreton-islands",
+   "name": "Moreton Bay / Bribie / North Stradbroke",
+   "area": "r21",
+   "lga": "Moreton Bay City / Redland City",
+   "centre": [
+    153.39,
+    -27.45
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-ipswich-logan",
+   "name": "Ipswich / Flinders Peak / Logan",
+   "area": "r21",
+   "lga": "Ipswich City / Logan City",
+   "centre": [
+    152.81,
+    -27.79
+   ],
+   "zoom": 11
+  },
+  {
+   "id": "nav-lockyer-somerset",
+   "name": "Lockyer Valley / Somerset / Wivenhoe",
+   "area": "r20",
+   "lga": "Lockyer Valley Regional / Somerset Regional",
+   "centre": [
+    152.38,
+    -27.51
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-toowoomba-range",
+   "name": "Toowoomba / Ravensbourne / Crows Nest",
+   "area": "r20",
+   "lga": "Toowoomba Regional",
+   "centre": [
+    152.07,
+    -27.42
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-toowoomba-west",
+   "name": "Western Toowoomba / Millmerran / Pittsworth",
+   "area": "r20_w",
+   "lga": "Toowoomba Regional",
+   "centre": [
+    151.32,
+    -27.68
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-sunshine-noosa",
+   "name": "Sunshine Coast / Conondale / Noosa",
+   "area": "r11",
+   "lga": "Sunshine Coast Regional / Noosa Shire",
+   "centre": [
+    152.84,
+    -26.64
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-gympie-cooloola",
+   "name": "Gympie / Cooloola / Amamoor",
+   "area": "r01",
+   "lga": "Gympie Regional",
+   "centre": [
+    152.82,
+    -26.15
+   ],
+   "zoom": 10.5
+  },
+  {
+   "id": "nav-stanthorpe",
+   "name": "Stanthorpe / Girraween / Sundown",
+   "area": "stanthorpe",
+   "lga": "Southern Downs Regional",
+   "centre": [
+    151.93,
+    -28.75
+   ],
+   "zoom": 10.5
+  }
+ ]
+}

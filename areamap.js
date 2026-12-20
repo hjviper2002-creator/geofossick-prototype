@@ -1,4 +1,4 @@
-/* GeoFossick map-first pins (v=20261220a). Shared by Search this area and Favourite lists.
+/* GeoFossick map-first pins (v=20261221a). Shared by Search this area and Favourite lists.
    Draws numbered pins (canvas icons in a MapLibre symbol layer, not DOM markers), predicted-erosion zones, quartz-vein traces, terrain exposure overlays
    and vegetation-stress zones, plus an on-map legend for just the types on screen. Everything sits ABOVE the Avoid hatch: Avoid is routing only and never
    hides or masks a pin, zone, vein or prediction. Survey Sheet palette; nothing tenure or park related is ever green (protected land stays amber in the sheets).
@@ -58,11 +58,11 @@ function ensure(){if(ready&&map.getSource('gp-pts'))return;['gp-pts','gp-zones',
     map.getCanvasContainer().addEventListener('pointerdown',function(e){var r=map.getCanvasContainer().getBoundingClientRect();lastPt=[e.clientX-r.left,e.clientY-r.top];},true);
     map.on('touchstart',function(e){lastPt=[e.point.x,e.point.y];});map.on('mousedown',function(e){lastPt=[e.point.x,e.point.y];});map.on('styledata',function(){if(cur&&!map.getSource('gp-pts')){ready=false;setTimeout(function(){render(cur.set,cur.d);},0);}});}
   ready=true;}
-function toTop(){LAYERS.forEach(function(l){if(map.getLayer(l))map.moveLayer(l);});}
+function toTop(){var sl=(map.getStyle()&&map.getStyle().layers)||[],n=LAYERS.length,tail=sl.slice(-n).map(function(x){return x.id;});if(tail.length===n&&LAYERS.every(function(l,i){return tail[i]===l;}))return;LAYERS.forEach(function(l){if(map.getLayer(l))map.moveLayer(l);});}
 function veinOn(){try{return localStorage.getItem('gfVeinLayer')!=='0';}catch(e){return true;}}
 function expoOn(){try{return localStorage.getItem('gfExpoLayer')!=='0';}catch(e){return true;}}
-function applyVis(){var v=veinOn(),x=expoOn();['gp-vein-mapped','gp-vein-solid','gp-vein-inf','gp-tick'].forEach(function(l){if(map.getLayer(l))map.setLayoutProperty(l,'visibility',v?'visible':'none');});
-  if(map.getLayer('gp-expo-f'))map.setLayoutProperty('gp-expo-f','visibility',v&&x?'visible':'none');window.__veinLayer=v;window.__expoLayer=v&&x;}
+function applyVis(){var v=veinOn(),x=expoOn(),sv=function(l,on){var want=on?'visible':'none';if(map.getLayer(l)&&(map.getLayoutProperty(l,'visibility')||'visible')!==want)map.setLayoutProperty(l,'visibility',want);};['gp-vein-mapped','gp-vein-solid','gp-vein-inf','gp-tick'].forEach(function(l){sv(l,v);});
+  sv('gp-expo-f',v&&x);window.__veinLayer=v;window.__expoLayer=v&&x;}
 /* d = {pins:[{id,num,type,c,zone_m?,sk}], zones:[{id,ring,kind:'zone'|'veg'|'expo',type?}], lines:[{id,cs,st}], ticks:[{id,c,az,dip}], legendExtra:{...}} */
 function render(set,d){ensure();if(set!=='area')surfClear();cur={set:set,d:d};
   var pts=(d.pins||[]).map(function(p,i){return {type:'Feature',properties:{id:p.id,icon:icon(p.type,p.num),sk:p.sk!=null?p.sk:i,type:p.type},geometry:{type:'Point',coordinates:p.c}};});

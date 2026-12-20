@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261220a">
+  <link rel="stylesheet" href="core/theme.css?v=20261221a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 34px 0; }
@@ -99,6 +99,10 @@
       <label class="nav-chk"><input type="checkbox" data-layer="streams" checked> Hydrology: QLD &amp; NSW watercourses / waterfalls</label>
       <label class="nav-chk"><input type="checkbox" data-layer="trails" checked> Bushwalking tracks, access points &amp; POIs</label>
       <label class="nav-chk"><input type="checkbox" data-layer="roads" checked> Roads &amp; townships reference</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_waterholes"> Waterholes, falls &amp; camps (SEQ, 2,040)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_access"> SEQ trailheads &amp; access points (155)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fuel"> Fuel stations (SEQ, 1,168)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_lgas"> SEQ council boundaries (14 LGAs)</label>
     </div>
 
     <div class="nav-sec">
@@ -114,6 +118,12 @@
     <div class="nav-sec">
       <h2>Jump to Region</h2>
       <div class="nav-regions" id="nav-regions"></div>
+    </div>
+
+    <div class="nav-sec">
+      <h2>SEQ Outdoor Hubs &amp; Trail Packs</h2>
+      <div id="nav-seq-packs-note" class="nav-small" style="margin-bottom:6px">Full SEQ hiking, 4WD &amp; camp packs load on demand (isolated to Outdoor Adventure Oz).</div>
+      <div class="nav-regions" id="nav-seq-hubs"></div>
     </div>
 
     <div class="nav-sec">
@@ -144,11 +154,13 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261220a"></script>
-  <script src="core/storage.js?v=20261220a"></script>
-  <script src="core/engine.js?v=20261220a"></script>
-  <script src="core/search.js?v=20261220a"></script>
-  <script src="attr.js?v=20261220a"></script>
-  <script src="nav.js?v=20261220a"></script>
+  <script src="core/rules.js?v=20261221a"></script>
+  <script src="core/storage.js?v=20261221a"></script>
+  <script src="core/engine.js?v=20261221a"></script>
+  <script src="core/search.js?v=20261221a"></script>
+  <script src="core/quickrail.js?v=20261221a"></script>
+  <script src="core/lidar_lod.js?v=20261221a"></script>
+  <script src="attr.js?v=20261221a"></script>
+  <script src="nav.js?v=20261221a"></script>
 </body>
 </html>

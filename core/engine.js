@@ -1,11 +1,11 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261220a).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261221a).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261220a';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261221a';
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
   var QI = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/';
   var SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/';
@@ -21,8 +21,12 @@
     ['Sunshine Coast / Palmwoods', [152.96, -26.69], 11],
     ['Gympie goldfield', [152.67, -26.19], 11.5],
     ['Mary Valley', [152.67, -26.43], 11],
+    ["Brisbane / D'Aguilar / Moreton", [152.95, -27.45], 10],
+    ['Gold Coast / Scenic Rim', [153.10, -28.18], 10],
+    ['Ipswich / Lockyer / Somerset', [152.55, -27.55], 10],
+    ['Toowoomba / Darling Downs', [151.85, -27.56], 9.5],
     ['Stanthorpe / Granite Belt', [151.93, -28.65], 10.5],
-    ['SE Queensland (all)', [152.5, -27.3], 7],
+    ['SE Queensland (all)', [152.80, -27.12], 7.5],
     ['Tenterfield / NSW corridor', [152.0, -28.93], 10.5]
   ];
 

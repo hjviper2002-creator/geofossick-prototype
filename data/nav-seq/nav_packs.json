@@ -1,0 +1,85 @@
+{
+ "schema": "geofossick.nav_packs/1",
+ "built": "2026-12-20",
+ "app_scope": "nav.html ONLY (Outdoor Adventure Oz \u2014 isolated from index.html & log.html)",
+ "new_packs": [
+  {
+   "id": "r31",
+   "name": "Gold Coast / Scenic Rim / Border Ranges",
+   "bbox": [
+    152.4475,
+    -28.95,
+    153.65,
+    -28.0066
+   ],
+   "url": "data/trails/r31.json",
+   "bytes": 1844319,
+   "counts": {
+    "walk": {
+     "tracks": 798,
+     "named": 654,
+     "km": 357.6
+    },
+    "4wd": {
+     "tracks": 2148,
+     "named": 716,
+     "km": 1825.6
+    },
+    "bike": {
+     "tracks": 2,
+     "named": 1,
+     "km": 0.9
+    }
+   }
+  },
+  {
+   "id": "r30",
+   "name": "Southern Downs / Warwick / Main Range",
+   "bbox": [
+    151.15,
+    -28.95,
+    152.4475,
+    -28.0066
+   ],
+   "url": "data/trails/r30.json",
+   "bytes": 1387202,
+   "counts": {
+    "walk": {
+     "tracks": 124,
+     "named": 96,
+     "km": 138.9
+    },
+    "4wd": {
+     "tracks": 1626,
+     "named": 643,
+     "km": 1889.2
+    },
+    "bike": {
+     "tracks": 2,
+     "named": 2,
+     "km": 1.9
+    }
+   }
+  },
+  {
+   "id": "r20_w",
+   "name": "Western Toowoomba / Darling Downs",
+   "bbox": [
+    151.15,
+    -28.0066,
+    151.4424,
+    -27.1022
+   ],
+   "url": "data/trails/r20_w.json",
+   "bytes": 35663,
+   "counts": {
+    "4wd": {
+     "tracks": 58,
+     "named": 28,
+     "km": 77.6
+    }
+   }
+  }
+ ],
+ "note": "Merge new_packs into nav.html pack loader; do NOT precache in index.html or log.html service worker boot list."
+}

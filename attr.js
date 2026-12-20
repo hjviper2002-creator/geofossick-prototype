@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261220a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261221a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -12,6 +12,11 @@ var NSWR='© State of New South Wales (NSW Resources, Geological Survey of NSW)'
 var BUILT='2026-12-11',T0=new Date();
 /* live:1 = fetched from the provider's service when shown; asof = date of the bundled copy (asofNote explains it); stale = days before a warning */
 var S={
+ lidar_sc2022:{n:'Sunshine Coast 2022 LiDAR (1 m, 12.10 pts/m², ±0.3 m V)',c:QLD,l:BY,u:'https://elevation.fsdf.org.au/',asof:'2026-12-20',asofNote:'verified 20 Dec 2026 via QSpatial ISO 19115 metadata'},
+ lidar_gympie2023:{n:'Gympie 2023 LGA LiDAR (1 m, 10.5 pts/m², ±0.2 m V; CC BY 4.0 record)',c:QLD,l:BY,u:'https://elevation.fsdf.org.au/',asof:'2026-12-20',asofNote:'verified 20 Dec 2026; separate Limited Use record excluded'},
+ lidar_mary2018:{n:'Mary River 2018 LiDAR (0.5 m Gympie town, 26.76/m², Commonwealth/CSIRO)',c:'© Commonwealth of Australia (CSIRO) / QSpatial',l:BY,u:'https://elevation.fsdf.org.au/',asof:'2026-12-20',asofNote:'verified 20 Dec 2026'},
+ lidar_dumaresq2023:{n:'Dumaresq River Catchment 2023 LiDAR (0.5 m footprint, >16 pts/m², around Stanthorpe)',c:QLD,l:BY,u:'https://elevation.fsdf.org.au/',asof:'2026-12-20',asofNote:'verified 20 Dec 2026; Stanthorpe 2023 Town Limited Use excluded'},
+ open_meteo:{n:'Open-Meteo current weather (BoM ACCESS-G / ECMWF)',c:'Open-Meteo.com weather API',l:BY,u:'https://open-meteo.com/en/terms',live:1},
  geology:{n:'GSQ detailed surface geology 1:100k (GeologyDetailed MapServer)',c:QLD,l:BY,u:CK+'queensland-geology-detailed-web-map-service',live:1},
  minocc:{n:'GSQ mineral occurrences (MinOcc, MiningResources MapServer)',c:QLD,l:BY,u:CK+'queensland-coal-petroleum-mineral-occurrence-series',live:1,warn:'GSQ MinOcc is stale: the newest record update in the whole State layer is July 2020 (date_current, checked 2026-12-16).'},
  minocc_local:{n:'GSQ MinOcc, local copy on this phone (used by search)',c:QLD,l:BY,u:CK+'queensland-coal-petroleum-mineral-occurrence-series',asof:'2026-12-11',asofNote:'Stanthorpe part fetched 2026-12-11; SEQ part copied from the older private-app bundle, original fetch date unknown',warn:'GSQ MinOcc is stale: the newest record update in the whole State layer is July 2020 (date_current, checked 2026-12-16). SEQ part: data-as-of date unknown (older private-app copy). Check the live MinOcc layer.'},

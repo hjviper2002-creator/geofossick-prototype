@@ -1,17 +1,19 @@
 {
- "schema": "geofossick.region/1",
- "built": "2026-12-11",
+ "schema": "geofossick.region/2",
+ "built": "2026-12-20",
+ "data_as_of": "2026-12-20",
  "centre": [
-  152.95,
-  -26.65
+  152.805,
+  -27.12
  ],
- "half_km": 150.0,
  "bounds": [
-  151.4424,
-  -28.0066,
-  154.4576,
-  -25.2934
+  151.15,
+  -28.95,
+  154.46,
+  -25.29
  ],
+ "lgas_file": "data/seq_lgas.geojson",
+ "lga_count": 14,
  "stanthorpe": {
   "bounds": [
    151.6,
@@ -27,6 +29,88 @@
   "km_south_of_square_edge": 71.8,
   "km_from_centre": 244.6
  },
+ "nsw_corridor": {
+  "bounds": [
+   151.6,
+   -29.12,
+   152.3,
+   -28.6
+  ],
+  "lga": {
+   "id": "nsw_tenterfield",
+   "name": "Tenterfield Shire (NSW)",
+   "bbox": [
+    151.3655,
+    -29.4275,
+    152.6314,
+    -28.2491
+   ],
+   "km2": null,
+   "url": "data/nsw/tenterfield_lga.geojson",
+   "asof": "2026-11-12"
+  },
+  "town": [
+   152.016,
+   -29.049
+  ],
+  "module": "data/nsw/region_nsw.json",
+  "built": "2026-12-16"
+ },
+ "lidar_note": "SEQ + Stanthorpe open LiDAR lookup (ELVIS & QSpatial) is owned by GeoFossick; existing Gympie 1 m LiDAR candidates (419) preserved in historic_mines.geojson.",
+ "counts": {
+  "amp_points": 1072,
+  "amp_in_square": 1051,
+  "amp_stanthorpe": 10,
+  "minocc": 2578,
+  "lidar_candidates": 419,
+  "amp_45": 997,
+  "amp_75": 75,
+  "nsw_workings": 164,
+  "minocc_seq": 2578,
+  "boreholes_seq": 1838,
+  "veins_seq": 2173,
+  "fossils_seq": 2859,
+  "lavaflow_groups_seq": 33,
+  "heritage_sites": 95
+ },
+ "sources": [
+  {
+   "name": "QLD Administrative Boundaries \u2014 LGAs (layer 1)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Boundaries/AdministrativeBoundaries/MapServer/1",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "QPWS Protected Areas & State Forests (layer 10)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Environment/ParksTerrestrialProtectedAreas/MapServer/10",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "QLD Mining Administrative Areas \u2014 Fossicking / GPAs (layers 11, 15, 20)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Boundaries/MiningAdministrativeAreas/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "QLD Abandoned Mines Program (layers 14, 45, 75, 110)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/AbandonedMines/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "GSQ Mineral Occurrences (MinOcc, layer 12)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/MiningResources/MapServer/12",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "GSQ Borehole Series (all layers)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/Boreholes/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  },
+  {
+   "name": "GSQ Detailed Geology (layers 6, 15) & Observations (layers 1, 2, 3, 5)",
+   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/GeologyDetailed/MapServer",
+   "licence": "CC BY 4.0, State of Queensland"
+  }
+ ],
+ "half_km": 150.0,
  "lidar": {
   "square_km2": 90001,
   "land_km2": 50967,
@@ -75,66 +159,5 @@
   ],
   "candidates_processed_area": "Gympie 1 m windows only (about 9 x 12 km); no depression detection run elsewhere yet",
   "candidates": 419
- },
- "counts": {
-  "amp_points": 1061,
-  "amp_in_square": 1051,
-  "amp_stanthorpe": 10,
-  "minocc": 2261,
-  "lidar_candidates": 419
- },
- "sources": [
-  {
-   "name": "Abandoned Mines Program: mine openings (layer 45), shallow workings (layer 75)",
-   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/AbandonedMines/MapServer",
-   "licence": "CC BY 4.0, State of Queensland"
-  },
-  {
-   "name": "GSQ Mineral occurrences (MinOcc, layer 12)",
-   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/GeoscientificInformation/MiningResources/MapServer/12",
-   "licence": "CC BY 4.0, State of Queensland"
-  },
-  {
-   "name": "Elevation project extents (LiDAR capture footprints)",
-   "url": "https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Elevation/ElevationProjectExtents/MapServer",
-   "licence": "CC BY 4.0, State of Queensland"
-  },
-  {
-   "name": "QldDem ImageServer (land mask only)",
-   "url": "https://spatial-img.information.qld.gov.au/arcgis/rest/services/Elevation/QldDem/ImageServer",
-   "licence": "CC BY 4.0, State of Queensland"
-  },
-  {
-   "name": "LiDAR depression candidates (existing Gympie 1 m windows, Noosa-Gympie 2015 LiDAR)",
-   "url": "local analysis",
-   "licence": "derived from CC BY 4.0 data"
-  }
- ],
- "nsw_corridor": {
-  "bounds": [
-   151.6,
-   -29.12,
-   152.3,
-   -28.6
-  ],
-  "lga": {
-   "id": "nsw_tenterfield",
-   "name": "Tenterfield Shire (NSW)",
-   "bbox": [
-    151.3655,
-    -29.4275,
-    152.6314,
-    -28.2491
-   ],
-   "km2": null,
-   "url": "data/nsw/tenterfield_lga.geojson",
-   "asof": "2026-11-12"
-  },
-  "town": [
-   152.016,
-   -29.049
-  ],
-  "module": "data/nsw/region_nsw.json",
-  "built": "2026-12-16"
  }
 }

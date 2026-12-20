@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261220a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261221a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261220a';
+  var V = '20261221a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -20,7 +20,10 @@
     { name: 'QPWS Protected Areas & Walking Tracks', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: 'live' },
     { name: 'QLD Watercourses & Bodies (Hydrography)', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: 'live' },
     { name: 'NSW NPWS Estate, DPIRD Land Tenure & POIs', source: E.ATTR_NSW + ' / ' + E.ATTR_DPIRD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2024-12 / 2026-12-16' },
-    { name: 'Official Avoid Zones (Defence, Prohibited, Open Shafts)', source: 'Geoscience Australia; State of Queensland', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-16' },
+    { name: 'Official Avoid Zones (Defence, Prohibited, Open Shafts)', source: 'Geoscience Australia; State of Queensland', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
+    { name: 'SEQ Waterholes, Falls, Camps & Trailheads (Outdoor Adventure Oz)', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
+    { name: 'SEQ Fuel Stations & Trail Packs (r31, r30, r20_w)', source: 'QPWS / QLD Roads & Tracks (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
+    { name: 'SEQ Local Government Boundaries (14 LGAs)', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
     { name: 'AWS Terrarium Elevation Tiles (3D DEM)', source: 'Mapzen / AWS Terrain Tiles (SRTM, GA, USGS)', licence: 'Open Data / Public Domain', asOf: '2026-12-16' }
   ];
 
@@ -323,7 +326,17 @@
   });
 
   // UI bindings
-  baseSel.addEventListener('change', function () { setBase(baseSel.value); });
+  baseSel.addEventListener('change', function () { setBase(baseSel.value); if (window.__navQuickRail) window.__navQuickRail.syncExternalBase(baseSel.value); });
+  if (window.gfQuickRail) {
+    window.__navQuickRail = window.gfQuickRail.mount({
+      map: function () { return map; },
+      setBase: function (id) { setBase(id); },
+      getBaseId: function () { return state.baseId; }
+    });
+  }
+  if (window.gfLidarLOD) {
+    window.__navLidarLOD = window.gfLidarLOD.mount({ map: function () { return map; } });
+  }
   document.getElementById('nav-3d-chk').addEventListener('change', function (e) { set3D(e.target.checked); });
   document.getElementById('nav-3d-btn').addEventListener('click', function () { set3D(!document.getElementById('nav-3d-chk').checked); });
 
@@ -343,7 +356,70 @@
     });
   });
 
+  var seqLoaded = {};
+  function ensureSeqLayer(group, on) {
+    if (!on || seqLoaded[group]) return;
+    seqLoaded[group] = true;
+    if (group === 'seq_waterholes') {
+      fetch('data/nav-seq/safety/waterholes_pois.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
+        map.addLayer({ id: 'lyr-seq-waterholes', type: 'circle', source: 'ov-seq-waterholes',
+          paint: { 'circle-radius': 4.5, 'circle-color': '#0b7285', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-waterholes', function (e) {
+          var p = (e.features && e.features[0] && e.features[0].properties) || {};
+          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
+            '<b>' + R.esc(p.name || 'Outdoor POI') + '</b>' +
+            (p.k ? '<div>' + R.esc(p.k) + (p.toilets ? ' · toilets: ' + R.esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + R.esc(p.drinking_water) : '') + '</div>' : '') +
+            R.formatAttribution(SOURCES[4])
+          ).addTo(map);
+        });
+      }).catch(function () {});
+    } else if (group === 'seq_access') {
+      fetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.points || !map.getStyle()) return;
+        var gj = { type: 'FeatureCollection', features: d.points.map(function (pt) {
+          return { type: 'Feature', geometry: { type: 'Point', coordinates: [pt.lon, pt.lat] }, properties: pt };
+        }) };
+        map.addSource('ov-seq-access', { type: 'geojson', data: gj });
+        map.addLayer({ id: 'lyr-seq-access', type: 'circle', source: 'ov-seq-access',
+          paint: { 'circle-radius': 4.5, 'circle-color': '#2b8a3e', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-access', function (e) {
+          var p = (e.features && e.features[0] && e.features[0].properties) || {};
+          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
+            '<b>' + R.esc(p.name || 'Trailhead / Access Point') + '</b>' +
+            (p.kind ? '<div>' + R.esc(p.kind.replace(/_/g, ' ')) + '</div>' : '') +
+            R.formatAttribution(SOURCES[4])
+          ).addTo(map);
+        });
+      }).catch(function () {});
+    } else if (group === 'seq_fuel') {
+      fetch('data/nav-seq/safety/fuel.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        map.addSource('ov-seq-fuel', { type: 'geojson', data: gj });
+        map.addLayer({ id: 'lyr-seq-fuel', type: 'circle', source: 'ov-seq-fuel',
+          paint: { 'circle-radius': 4, 'circle-color': '#c92a2a', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-fuel', function (e) {
+          var p = (e.features && e.features[0] && e.features[0].properties) || {};
+          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
+            '<b>' + R.esc(p.name || p.brand || 'Fuel Station') + '</b>' +
+            (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + R.esc(p.diesel) : '') + (p.hours ? ' · ' + R.esc(p.hours) : '') + '</div>' : '') +
+            R.formatAttribution(SOURCES[5])
+          ).addTo(map);
+        });
+      }).catch(function () {});
+    } else if (group === 'seq_lgas') {
+      fetch('data/seq_lgas.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        map.addSource('ov-seq-lgas', { type: 'geojson', data: gj });
+        map.addLayer({ id: 'lyr-seq-lgas', type: 'line', source: 'ov-seq-lgas',
+          paint: { 'line-color': '#495057', 'line-width': 1.4, 'line-dasharray': [4, 3], 'line-opacity': 0.8 } });
+      }).catch(function () {});
+    }
+  }
+
   function setLayerGroup(group, on) {
+    ensureSeqLayer(group, on);
     var v = on ? 'visible' : 'none';
     var mapIds = {
       parks: ['lyr-parks-qld'],
@@ -351,12 +427,42 @@
       avoid: ['lyr-avoid-fill', 'lyr-avoid-line'],
       streams: ['lyr-streams-qld', 'lyr-streams-nsw'],
       trails: ['lyr-trails-qld', 'lyr-poi-nsw'],
-      roads: ['lyr-roads', 'lyr-towns']
+      roads: ['lyr-roads', 'lyr-towns'],
+      seq_waterholes: ['lyr-seq-waterholes'],
+      seq_access: ['lyr-seq-access'],
+      seq_fuel: ['lyr-seq-fuel'],
+      seq_lgas: ['lyr-seq-lgas']
     };
     (mapIds[group] || []).forEach(function (lid) {
       if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
     });
   }
+
+  // Load isolated Outdoor Adventure Oz SEQ hubs & pack metadata (never loaded by index.html or log.html)
+  Promise.all([
+    fetch('data/nav-seq/nav_hubs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    fetch('data/nav-seq/nav_packs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+  ]).then(function (res) {
+    var hubsDoc = res[0], packsDoc = res[1];
+    var hubsSlot = document.getElementById('nav-seq-hubs');
+    var packsNote = document.getElementById('nav-seq-packs-note');
+    if (packsNote && packsDoc && packsDoc.new_packs) {
+      var names = packsDoc.new_packs.map(function (p) { return p.id + ' (' + p.tracks + ' tracks)'; }).join(', ');
+      packsNote.textContent = 'Isolated SEQ trail packs ready on demand: ' + names + '.';
+    }
+    if (hubsSlot && hubsDoc && Array.isArray(hubsDoc.hubs)) {
+      hubsDoc.hubs.forEach(function (h) {
+        if (!Array.isArray(h.centre)) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = h.name;
+        b.addEventListener('click', function () {
+          map.flyTo({ center: h.centre, zoom: h.zoom || 11, duration: 600 });
+        });
+        hubsSlot.appendChild(b);
+      });
+    }
+  });
 
   document.querySelectorAll('#nav-drawer input[data-layer]').forEach(function (chk) {
     chk.addEventListener('change', function () { setLayerGroup(chk.dataset.layer, chk.checked); });

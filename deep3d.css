@@ -1,0 +1,338 @@
+/* GeoFossick — DrillResults-inspired 3D Deep-Dive, Cross-Section Slice & 3D Weather (v=20261221a)
+   Preserves the Survey Sheet aesthetic: warm parchment (#F4EBD3), sepia ink (#2B2015), Georgia serif titles,
+   double-rule cartographic framing, high-contrast gold active intercepts over dimmed historical context. */
+
+/* 3D Deep-Dive entry button on Survey Sheet frame (bottom-right beside Quick-Switch rail, never overlapping top-right map controls) */
+#gf-3d-btn {
+  position: absolute;
+  right: 68px;
+  bottom: calc(var(--gf-mg, 56px) + 14px);
+  z-index: 5;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 11px;
+  border: 2px solid var(--ink, #2B2015);
+  border-radius: 6px;
+  background: var(--pp, #F4EBD3);
+  color: var(--ink, #2B2015);
+  font: 700 13px/1 var(--serif, Georgia, serif);
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 8px rgba(43, 32, 21, 0.28), inset 0 0 0 1px rgba(43, 32, 21, 0.16);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+#gf-3d-btn:hover { background: var(--pp2, #EADFC2); }
+#gf-3d-btn[aria-pressed="true"] {
+  background: #231a12;
+  color: #f7c948;
+  border-color: #d49a1a;
+  box-shadow: 0 0 0 2px rgba(247, 201, 72, 0.35), 0 3px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* Frame accent when 3D Deep-Dive is active */
+body.gf-3d-active #gf-frame {
+  border-color: #c8941e;
+  box-shadow: inset 0 0 0 1px rgba(247, 201, 72, 0.35);
+}
+
+/* Floating Survey Sheet 3D Instrument Bar */
+#gf-3d-bar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 130px);
+  padding: 6px 10px;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  box-shadow: 0 4px 16px rgba(20, 14, 8, 0.36), inset 0 0 0 1px rgba(43, 32, 21, 0.18);
+  color: var(--ink, #2B2015);
+  font: 12px/1.2 system-ui, sans-serif;
+}
+#gf-3d-bar[hidden] { display: none; }
+.gf-3d-title {
+  font: 700 13px/1 var(--serif, Georgia, serif);
+  letter-spacing: 0.02em;
+  padding-right: 6px;
+  border-right: 1px solid rgba(43, 32, 21, 0.3);
+  white-space: nowrap;
+}
+.gf-3d-title small {
+  display: block;
+  font: 600 10px/1.1 system-ui, sans-serif;
+  color: var(--mut, #54432C);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+#gf-3d-bar button {
+  padding: 5px 9px;
+  border: 1.5px solid var(--ink, #2B2015);
+  border-radius: 3px;
+  background: #fbf6e8;
+  color: var(--ink, #2B2015);
+  font: 600 12px/1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+#gf-3d-bar button:hover { background: var(--pp2, #EADFC2); }
+#gf-3d-bar button[aria-pressed="true"] {
+  background: #2b2015;
+  color: #f7c948;
+  border-color: #c8941e;
+}
+#gf-3d-bar button.gf-3d-exit {
+  background: #7c241b;
+  color: #fff8eb;
+  border-color: #4d130d;
+}
+#gf-3d-bar button.gf-3d-exit:hover { background: #962b21; }
+
+/* Interactive Cross-Section Slice Plate Drawer */
+#gf-3d-slice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--gf-mg, 56px) + 8px);
+  width: min(740px, calc(100% - 140px));
+  z-index: 8;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  box-shadow: 0 -4px 20px rgba(20, 14, 8, 0.35), inset 0 0 0 1px rgba(43, 32, 21, 0.16);
+  color: var(--ink, #2B2015);
+  padding: 8px 12px 10px;
+  box-sizing: border-box;
+  font: 12px/1.35 system-ui, sans-serif;
+}
+#gf-3d-slice[hidden] { display: none; }
+.gf-sl-hd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1.5px solid var(--ink, #2B2015);
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+}
+.gf-sl-hd h3 {
+  margin: 0;
+  font: 700 14px/1.15 var(--serif, Georgia, serif);
+  color: var(--ink, #2B2015);
+}
+.gf-sl-hd small {
+  font: 600 11px/1.1 system-ui, sans-serif;
+  color: var(--mut, #54432C);
+  margin-left: 6px;
+}
+.gf-sl-ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+.gf-sl-ctrls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: var(--ink, #2B2015);
+}
+.gf-sl-ctrls input[type="range"] {
+  width: 96px;
+  accent-color: #9c6a10;
+}
+.gf-sl-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: 168px;
+  background: #1b1713;
+  border: 1.5px solid var(--ink, #2B2015);
+  overflow: hidden;
+}
+#gf-3d-slice-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.gf-sl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--mut, #54432C);
+}
+.gf-sl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px solid rgba(43, 32, 21, 0.35);
+  background: #fbf6e8;
+  color: var(--ink, #2B2015);
+  border-radius: 3px;
+  cursor: pointer;
+  font-size: 11px;
+}
+.gf-sl-chip:hover { background: var(--pp2, #EADFC2); }
+.gf-sl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.gf-sl-rec {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: #fbf6e8;
+  border-left: 3px solid #c8941e;
+  border-top: 1px solid rgba(43, 32, 21, 0.22);
+  border-right: 1px solid rgba(43, 32, 21, 0.22);
+  border-bottom: 1px solid rgba(43, 32, 21, 0.22);
+  font-size: 11.5px;
+}
+.gf-sl-rec b { color: var(--ink, #2B2015); }
+.gf-sl-src {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--mut, #54432C);
+}
+
+/* 3D Weather Survey Sheet Scale Card */
+#gf-3d-wx-card {
+  position: absolute;
+  left: 14px;
+  top: 66px;
+  width: 244px;
+  z-index: 8;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  box-shadow: 0 4px 14px rgba(20, 14, 8, 0.32), inset 0 0 0 1px rgba(43, 32, 21, 0.16);
+  padding: 8px 10px;
+  color: var(--ink, #2B2015);
+  font: 11.5px/1.35 system-ui, sans-serif;
+}
+#gf-3d-wx-card[hidden] { display: none; }
+.gf-wx-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid var(--ink, #2B2015);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+.gf-wx-hd b { font: 700 13px/1 var(--serif, Georgia, serif); }
+.gf-wx-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.gf-wx-cell {
+  background: #fbf6e8;
+  border: 1px solid rgba(43, 32, 21, 0.25);
+  padding: 4px 6px;
+}
+.gf-wx-cell span {
+  display: block;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mut, #54432C);
+}
+.gf-wx-cell strong { font-size: 13px; color: var(--ink, #2B2015); }
+.gf-wx-scale {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10.5px;
+  margin: 5px 0;
+}
+.gf-wx-scale i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border: 1px solid rgba(43, 32, 21, 0.45);
+}
+.gf-wx-src {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(43, 32, 21, 0.2);
+  font-size: 10px;
+  color: var(--mut, #54432C);
+}
+.gf-wx-btn {
+  padding: 3px 7px;
+  border: 1px solid var(--ink, #2B2015);
+  background: #fbf6e8;
+  color: var(--ink, #2B2015);
+  font: 600 11px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.gf-wx-btn:hover { background: var(--pp2, #EADFC2); }
+
+/* Wind Streamlines Canvas Overlay (pointer-events none, active only when 3D Weather is on) */
+#gf-3d-wind-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+#gf-3d-wind-canvas[hidden] { display: none; }
+
+/* Inspect in 3D button inside popups & hotspot sheets */
+.gf-inspect3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  margin-right: 4px;
+  padding: 4px 9px;
+  border: 1.5px solid #2B2015;
+  border-radius: 3px;
+  background: #231a12;
+  color: #f7c948;
+  font: 700 11.5px/1.2 Georgia, serif;
+  cursor: pointer;
+}
+.gf-inspect3d-btn:hover {
+  background: #3a2c1c;
+  color: #ffe285;
+}
+
+@media (max-width: 700px) {
+  #gf-3d-bar {
+    top: 8px;
+    max-width: calc(100% - 70px);
+    padding: 4px 6px;
+    gap: 4px;
+  }
+  #gf-3d-slice {
+    width: calc(100% - 20px);
+  }
+  #gf-3d-wx-card {
+    left: 10px;
+    top: auto;
+    bottom: calc(var(--gf-mg, 56px) + 12px);
+    width: calc(100% - 20px);
+    max-width: 280px;
+  }
+  .gf-sl-canvas-wrap { height: 138px; }
+}

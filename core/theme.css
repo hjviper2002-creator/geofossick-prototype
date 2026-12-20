@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261220a) */
+/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261221a) */
 :root {
   --gf-bg: #e9e4d8;
   --gf-surface: rgba(255, 255, 255, 0.96);
@@ -242,3 +242,136 @@ details.gf-src summary::-webkit-details-marker {
   color: var(--gf-muted);
   margin-top: 4px;
 }
+
+/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261221a) ==== */
+.gf-quick-rail {
+  position: absolute;
+  right: 12px;
+  bottom: calc(var(--gf-mg, 56px) + 14px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(43, 32, 21, 0.28), inset 0 0 0 1px rgba(43, 32, 21, 0.14);
+}
+.gf-qr-cycle, .gf-qr-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 36px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink, #2B2015);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: var(--serif, Georgia, serif);
+}
+.gf-qr-cycle {
+  border-bottom: 1.5px solid rgba(43, 32, 21, 0.35);
+  border-radius: 3px 3px 0 0;
+  background: var(--pp2, #EADFC2);
+}
+.gf-qr-cycle:hover, .gf-qr-tab:hover { background: var(--pp2, #EADFC2); }
+.gf-qr-tab.is-active {
+  background: #2b2015;
+  color: #f7c948;
+  border-color: #c8941e;
+}
+.gf-qr-ic { font-size: 14px; line-height: 1.1; }
+.gf-qr-lbl { font: 700 9.5px/1.1 system-ui, sans-serif; letter-spacing: 0.02em; margin-top: 1px; }
+
+.gf-base-pill {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) translateY(6px);
+  bottom: calc(var(--gf-mg, 56px) + 18px);
+  z-index: 9;
+  max-width: min(440px, calc(100% - 110px));
+  padding: 7px 12px;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  box-shadow: 0 4px 16px rgba(20, 14, 8, 0.35), inset 0 0 0 1px rgba(43, 32, 21, 0.18);
+  color: var(--ink, #2B2015);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.gf-base-pill.is-shown { opacity: 1; transform: translateX(-50%) translateY(0); }
+.gf-bp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gf-bp-title { font: 700 13px/1.2 var(--serif, Georgia, serif); }
+.gf-bp-res { font: 600 10.5px/1.1 system-ui, sans-serif; color: #7c4d08; background: #fbf6e8; border: 1px solid rgba(43,32,21,0.28); padding: 1px 6px; border-radius: 3px; }
+.gf-bp-meta { margin-top: 2px; font: 10.5px/1.3 system-ui, sans-serif; color: var(--mut, #54432C); }
+
+/* Viewport LOD & Verified QLD LiDAR Coverage Registry Badge + Popover */
+.gf-lod-badge {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(360px, calc(100% - 92px));
+  padding: 5px 10px;
+  background: var(--pp, #F4EBD3);
+  border: 1.5px solid var(--ink, #2B2015);
+  border-radius: 3px;
+  box-shadow: 0 2px 8px rgba(43, 32, 21, 0.24);
+  color: var(--ink, #2B2015);
+  font: 600 11px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  text-align: left;
+}
+.gf-lod-badge:hover { background: var(--pp2, #EADFC2); }
+.gf-lod-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #234B2F; }
+.gf-lod-badge[data-lod-tier="2"] .gf-lod-dot { background: #c8941e; box-shadow: 0 0 0 2px rgba(200, 148, 30, 0.3); }
+.gf-lod-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gf-lod-pop {
+  position: absolute;
+  left: 14px;
+  top: 48px;
+  z-index: 9;
+  width: min(380px, calc(100% - 28px));
+  max-height: 62vh;
+  overflow: auto;
+  background: var(--pp, #F4EBD3);
+  border: 2px solid var(--ink, #2B2015);
+  box-shadow: 0 6px 22px rgba(20, 14, 8, 0.38), inset 0 0 0 1px rgba(43, 32, 21, 0.16);
+  color: var(--ink, #2B2015);
+  padding: 10px 12px;
+  font: 11.5px/1.38 system-ui, sans-serif;
+}
+.gf-lod-pop[hidden] { display: none; }
+.gf-lod-pop-hd { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid var(--ink, #2B2015); padding-bottom: 5px; margin-bottom: 7px; }
+.gf-lod-pop-hd b { font: 700 13.5px/1.1 var(--serif, Georgia, serif); }
+.gf-lod-x { border: 1px solid var(--ink, #2B2015); background: #fbf6e8; color: var(--ink, #2B2015); width: 26px; height: 26px; font-size: 16px; line-height: 1; cursor: pointer; }
+.gf-lod-sec { margin-bottom: 8px; }
+.gf-lod-sub { font: 700 10.5px/1.2 system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mut, #54432C); margin-bottom: 4px; }
+.gf-lod-card { background: #fbf6e8; border: 1px solid rgba(43, 32, 21, 0.28); padding: 6px 8px; margin-bottom: 5px; }
+.gf-lod-ctitle { font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.gf-lod-pill { background: #234B2F; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+.gf-lod-cmeta, .gf-lod-note { font-size: 11px; color: var(--mut, #54432C); margin-top: 2px; }
+.gf-lod-warn { color: #7c241b; font-weight: 600; }
+.gf-lod-stale { background: #fff4df; border-left: 3px solid #d97b00; padding: 6px 8px; font-size: 11px; color: #5c3400; }
+.gf-lod-ex { font-size: 10.5px; color: var(--mut, #54432C); margin-bottom: 3px; }
+.gf-lod-ex span { color: #7c241b; font-weight: 600; }
+@media (max-width: 700px) {
+  .gf-quick-rail { right: 8px; bottom: calc(var(--gf-mg, 56px) + 10px); }
+  .gf-qr-cycle, .gf-qr-tab { min-width: 38px; min-height: 32px; }
+  .gf-lod-badge { left: 8px; max-width: calc(100% - 76px); }
+}
+
+body.home-open .gf-quick-rail, body.home-open .gf-lod-badge, body.home-open #gf-3d-btn { visibility: hidden; }
+
+body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 320px; }
+@media (max-width: 700px) { body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 8px; } }

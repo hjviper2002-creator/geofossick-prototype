@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261221b). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20261222a). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261221b', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261222a', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -60,11 +60,37 @@ function hsRow(r){var R=last,adj=R.adjBy&&R.adjBy[r.id];return '<li class="ar-re
   (adj&&R.useAdj?'<br><small class="ar-adj">With your finds (this panel only): '+adj.score+(adj.n?' from '+adj.n+' same-material find'+(adj.n===1?'':'s')+' within 2 km':' (no matching finds)')+'</small>':'')+'</span></button>'+
   '<div class="ar-acts"><button type="button" class="rt-here ar-act" data-cell="'+esc(r.id)+'">Route to</button><button type="button" class="ar-act" data-why="'+esc(r.id)+'">Why this rank</button>'+(r.gold?'<button type="button" class="ar-act" data-grid="'+r.c.join(',')+'">Lay detector grid here</button>':'')+'</div>'+
   legalHtml(r.legal)+src([r.kind])+'</li>';}
-function secHot(){var R=last,h='',hot=R.hot;
+function hotMatchesMin(r,m){if(!m)return true;
+  var hm=(last&&last.hotMinerals&&last.hotMinerals[r.id])||[];
+  if(hm.some(function(x){return x.name===m.name;}))return true;
+  var mat=String(r.material||'').toLowerCase(),nl=m.name.toLowerCase();
+  if(mat.indexOf(nl)>=0||nl.indexOf(mat)>=0)return true;
+  if(m.map_type&&mat.indexOf(m.map_type)>=0)return true;
+  return false;}
+function areaMinBarHtml(R){
+  var am=R.areaMinerals||[],tot=R.totalConfirmedQld||261,hid=Math.max(0,tot-am.length);
+  if(!am.length)return '<div class="ar-minbar" data-area-minerals="0"><div class="ar-minbar-h"><b>Minerals in this area (0 matched)</b> <small>All '+tot+' confirmed QLD minerals hidden — no recorded occurrences or matched host geology here.</small></div></div>';
+  var lim=R.minShowAll?am.length:18,selId=R.minFilter||null;
+  var selM=selId?am.find(function(x){return x.id===selId;}):null;
+  var chips='<button type="button" class="ar-mchip'+(!selId?' on':'')+'" data-minf="">All in area ('+am.length+')</button>'+
+    am.slice(0,lim).map(function(m){
+      var cls='ar-mchip'+(selId===m.id?' on':'')+(m.basis==='recorded'?' rec':' inf');
+      var tag=m.basis==='recorded'?'Rec':'Inf';
+      return '<button type="button" class="'+cls+'" data-minf="'+esc(m.id)+'" title="'+esc(m.group+' · '+m.signals.join('; '))+'"><span class="ar-mb-'+m.basis+'">'+tag+'</span> '+esc(m.name)+' <small>'+m.confidence+'</small></button>';
+    }).join('')+
+    (am.length>lim?'<button type="button" class="ar-mchip ar-mchip-more" data-minmore="1">+'+(am.length-lim)+' more</button>':'');
+  var selDetail=selM?'<div class="ar-min-det"><b>'+esc(selM.name)+'</b> ('+esc(selM.group)+') · <b>'+(selM.basis==='recorded'?'Recorded in area':'Inferred from host geology')+'</b> ('+selM.confidence+')<br><small>'+esc(selM.signals.join(' · '))+(selM.value_band?'<br>Top-50 Ref Asking Band (#'+selM.top50_rank+', '+esc(selM.value_conf||'')+'): '+esc(selM.value_band)+' (asking price, not sold price)':'')+'</small>'+src(['qld_minerals'])+'</div>':'';
+  return '<div class="ar-minbar" data-area-minerals="'+am.length+'"><div class="ar-minbar-h"><b>Minerals in this area ('+am.length+' of '+tot+' confirmed QLD)</b> <small>'+hid+' non-local QLD minerals automatically hidden</small></div><div class="ar-mchips">'+chips+'</div>'+selDetail+'</div>';
+}
+function secHot(){var R=last,h='',hot=R.hot,unw=R.unworked;
   if(R.useAdj&&R.adj){var by={};R.hot.forEach(function(r){by[r.id]=r;});hot=R.adj.map(function(a){return by[a.id];});}
+  h+=areaMinBarHtml(R);
+  var selM=R.minFilter?(R.areaMinerals||[]).find(function(x){return x.id===R.minFilter;}):null;
+  if(selM){hot=hot.filter(function(r){return hotMatchesMin(r,selM);});unw=unw.filter(function(r){return hotMatchesMin(r,selM);});}
   if(!R.hot.length&&!R.unworked.length)h+='<p class="ar-none">No model cells inside this area. The model has 100 cells in the Sunshine Coast hinterland, Gympie and Mary Valley views; it has not been run at Stanthorpe or in the NSW corridor yet, so no composite surface or hotspot ranking exists there.</p>';
-  if(R.hot.length)h+=list('hot',hot,hsRow,'ol');else if(R.unworked.length)h+='<p class="ar-none">No ranked hotspots inside this area.</p>';
-  if(R.unworked.length)h+='<label class="ar-tick"><input type="checkbox" data-tick="unworked"'+(inclUnworked?' checked':'')+'> Also list unworked ground ('+R.unworked.length+')</label>'+(inclUnworked?list('unw',R.unworked,hsRow,'ol'):'');
+  else if(selM&&!hot.length&&!unw.length)h+='<p class="ar-none">No hotspot cells match '+esc(selM.name)+' directly — see section 3a (MinOcc) or Geology for the matching records/host units in this area.</p>';
+  if(hot.length)h+=list('hot',hot,hsRow,'ol');else if(!selM&&R.unworked.length)h+='<p class="ar-none">No ranked hotspots inside this area.</p>';
+  if(unw.length)h+='<label class="ar-tick"><input type="checkbox" data-tick="unworked"'+(inclUnworked?' checked':'')+'> Also list unworked ground ('+unw.length+')</label>'+(inclUnworked?list('unw',unw,hsRow,'ol'):'');
   h+='<label class="ar-tick"><input type="checkbox" data-tick="optin"'+(optIn()?' checked':'')+'> Let my finds adjust these scores (this panel only; off by default; never changes the map or the probability surfaces)</label>';
   return h+'<p class="ar-note">Model-inferred leads, not recorded finds. Avoid zones never change these ranks'+(R.useAdj?'. Ranks above include your finds because you ticked the box; the base score is shown first.':', and neither does your find log unless you tick the box.')+'</p>';}
 /* ---------- MinOcc ---------- */
@@ -245,6 +271,8 @@ function ensurePanel(){if(panel)return panel;panel=document.createElement('div')
     if(t.dataset.more){shown[t.dataset.more]=(shown[t.dataset.more]||ROWS)+ROWS*2;var d=t.closest('details.ar-sec');if(d)renderSec(d);return;}
     if(t.dataset.act==='avoid'){var i=document.querySelector('.row[data-ov=avoid] input[type=checkbox]');if(i&&!i.checked){i.checked=true;i.dispatchEvent(new Event('change'));}else if(window.gfAvoid)gfAvoid.show(true);setTimeout(render,600);return;}
     if(t.dataset.tick==='unworked'){inclUnworked=t.checked;render();return;}
+    if(t.dataset.minf!==undefined){if(last){last.minFilter=t.dataset.minf||null;render(['hot','occ']);}return;}
+    if(t.dataset.minmore){if(last){last.minShowAll=true;render(['hot']);}return;}
     if(t.dataset.tick==='optin'){try{localStorage.setItem(OPTIN_K,t.checked?'1':'0');}catch(_){}rerunFinds();return;}});
   return panel;}
 function setSeg(kind){if(!panel)return;panel.querySelectorAll('.ar-seg button').forEach(function(b){var on=b.dataset.mode===kind;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});}
@@ -263,20 +291,20 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
   return pre.then(function(note){if(my!==seq)return;flatNote=note;if(!A)A=screenArea();shown={};
     return Promise.all([readFinds().catch(function(){return null;}),lith().catch(function(){return null;})]).then(function(x){var F=x[0];
       return core('compute',A,{finds:F||[],optIn:optIn(),nearKm:NEAR_KM}).then(function(c){if(my!==seq)return;
-        last={area:A,at:Date.now(),hot:c.hot,unworked:c.unworked,occ:c.occ,mines:c.mines,avoid:c.avoid,lidar:c.lidar,cellT:c.cellT,finds:F===null?null:c.finds,adj:c.adj,useAdj:!!c.adj,adjBy:{},terrain:A.km2>MAX_ONLINE_KM2?'big':undefined,on:{}};
+        last={area:A,at:Date.now(),hot:c.hot,unworked:c.unworked,occ:c.occ,mines:c.mines,avoid:c.avoid,lidar:c.lidar,cellT:c.cellT,finds:F===null?null:c.finds,adj:c.adj,useAdj:!!c.adj,adjBy:{},areaMinerals:c.areaMinerals||[],hotMinerals:c.hotMinerals||{},totalConfirmedQld:c.totalConfirmedQld||261,minFilter:null,minShowAll:false,terrain:A.km2>MAX_ONLINE_KM2?'big':undefined,on:{}};
         (c.adj||[]).forEach(function(a){last.adjBy[a.id]=a;});var R=last;window.gfArea.last=R;outline(A);render('all');
         var tp=R.terrain===undefined?core('terrain',A,window.GF_DEM_1M||null).then(function(t){if(R!==last)return;R.terrain=t;render(['lid']);},function(){if(R!==last)return;R.terrain=null;render(['lid']);}):Promise.resolve();
         var keys=['geo','struct','hydro','parks','mten','dcdb'],small=A.km2<=MAX_ONLINE_KM2;
         var op=saveGet(A.key).then(function(saved){if(R!==last)return;
           if(!navigator.onLine){keys.forEach(function(k){if(saved&&saved[k]!==undefined)R.on[k]={v:saved[k],at:saved.at,cached:true};else R.on[k]={err:'offline',off:true};});if(!small){R.on.geo=R.on.struct=R.on.hydro={v:'big'};}if(A.km2>MAX_DCDB_KM2)R.on.dcdb={v:'big'};render();return;}
           var P=online(A,small),got={};
-          return Promise.all(keys.map(function(k){return P[k].then(function(v){if(R!==last)return;R.on[k]={v:v,at:Date.now()};if(v!=='big')got[k]=v;},function(e){if(R!==last)return;var c=saved&&saved[k]!==undefined;R.on[k]=c?{v:saved[k],at:saved.at,cached:true}:{err:String(e&&e.name==='AbortError'?'timed out':e&&e.message||e),off:!navigator.onLine};}).then(function(){if(R===last)render(DIRTY_BY[k]);});}))
+          return Promise.all(keys.map(function(k){return P[k].then(function(v){if(R!==last)return;R.on[k]={v:v,at:Date.now()};if(v!=='big')got[k]=v;},function(e){if(R!==last)return;var c=saved&&saved[k]!==undefined;R.on[k]=c?{v:saved[k],at:saved.at,cached:true}:{err:String(e&&e.name==='AbortError'?'timed out':e&&e.message||e),off:!navigator.onLine};}).then(function(){if(R===last){if(k==='geo')enrichAreaMinerals(R);render(DIRTY_BY[k]);}});}))
             .then(function(){if(R!==last||!Object.keys(got).length)return;got.key=A.key;got.at=Date.now();return savePut(got);});});
         var mp=mapFirst(R);
         return Promise.all([tp,op,mp]).then(flushed).then(function(){pinsFlush();if(R===last)window.__areaDone=R.at;return R;});});});
   }).catch(function(e){panel.querySelector('.ar-body').innerHTML='<div class="hb-warn">Could not rate this area ('+esc(e&&e.message||e)+').</div>';});}
 
-/* ===================== v=20261221b: map-first display ===================== */
+/* ===================== v=20261222a: map-first display ===================== */
 var PIN_N=30,FOS_N=20,VEG_N=15,MAX_GEOM_KM2=400,VEG_LIVE_KM2=150,SEL=null;
 var QLD_RULES='https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/rules/responsibilities';
 function areamap(){return window.gfPins?Promise.resolve():script('areamap.js?v='+V);}
@@ -295,10 +323,21 @@ function geomOnline(A){var gp=Object.assign(geomP(A),{outFields:'map_symbol,ru_n
 function hotSym(r){if(r.geology&&r.geology.map_symbol)return r.geology.map_symbol;return null;}
 function vegStale(scene){var d=Math.floor((Date.now()-new Date(scene+'T00:00:00Z').getTime())/864e5);return {d:d,stale:d>60};}
 /* the whole predictive layer for one search; resolves when pins are final */
+function enrichAreaMinerals(R){if(!R||R!==last)return;
+  var geo=(R.on&&R.on.geo&&Array.isArray(R.on.geo.v))?R.on.geo.v:[];
+  var ex=R.ex||null;
+  var veinsN=ex&&ex.vein?(ex.vein.mapped.length+ex.vein.obs.length+ex.vein.named.length):0;
+  var lava=ex&&ex.lava?ex.lava.list:[];
+  var fosN=ex&&ex.fos?ex.fos.locs.length:0;
+  core('areaMinerals',{hot:R.hot,unw:R.unworked,occ:R.occ,geo:geo,veinsN:veinsN,lava:lava,fosN:fosN}).then(function(am){
+    if(R!==last||!am)return;
+    R.areaMinerals=am.list||[];R.hotMinerals=am.byHot||{};R.totalConfirmedQld=am.totalConfirmed||261;
+    render(['hot']);
+  }).catch(function(){});}
 function mapFirst(R){var A=R.area;R.pred=undefined;R.ex=undefined;R.veg=undefined;
   return Promise.all([areamap(),core('extras',A),saveGet(A.key)]).then(function(x){if(R!==last)return;var ex=x[1],saved=x[2];R.ex=ex;
     if(window.GF_SRC&&ex.veg.areas[0]&&GF_SRC.veg_s2)GF_SRC.veg_s2.asof=ex.veg.areas[0].scene;
-    gfPins.onSelect(function(id,from){selectPin(id,from);});drawPins();render(['fos','vein','veg','bore','lava','plans']);var sp=surfStep(R);
+    gfPins.onSelect(function(id,from){selectPin(id,from);});drawPins();enrichAreaMinerals(R);render(['fos','vein','veg','bore','lava','plans']);var sp=surfStep(R);
     var gq;if(A.km2>MAX_GEOM_KM2)gq=Promise.resolve({why:'not fetched: the area is '+Math.round(A.km2)+' km², over the '+MAX_GEOM_KM2+' km² limit for geology and creek geometry'});
     else if(!navigator.onLine)gq=Promise.resolve(saved&&saved.geomP?{geo:saved.geomP.geo,creeks:saved.geomP.creeks,cached:saved.geomP.at}:{off:1,why:'offline and not saved on the phone for this area'});
     else gq=geomOnline(A).then(function(G){saveGet(A.key).then(function(s){s=s||{key:A.key,at:Date.now()};var n=JSON.stringify(G).length;if(n<2.5e6){s.geomP=G;savePut(s);}});return G;},function(e){return {why:'could not be fetched ('+(e&&e.message||e)+')',err:1};});
@@ -368,9 +407,10 @@ function predWhy(p){var P=last.pred;if(!P)return '<p class="ar-load">Working out
   return '<p class="ar-pred"><b>Predicted erosion point, not a recorded find.</b> '+p.offset_m+' m from the model cell centre · method: '+esc({'creek-trap':'creek trap site','creek-entry':'where the source drainage meets the creek','slope-foot':'foot of slope below the outcrop'}[p.method]||p.method)+
     ' · erosion-point support '+p.support+(p.vein?' (includes a vein boost, shown separately from mapped records)':'')+'</p><p class="ar-expl"><b>Signals that put it here:</b></p>'+sigList(p.signals)+
     '<p class="ar-note">Terrain: '+esc(P.label)+(P.why?' ('+esc(P.why)+')':'')+'; creeks '+(P.creekSrc==='gsq'?'snapped to GSQ watercourses':'from the DEM only ('+esc(P.creekWhy||'GSQ watercourses not available')+')')+'; geology '+(P.geo?'GSQ polygons':'not available ('+esc(P.geoWhy||'')+')')+'.</p>';}
-function sheetHot(r,p){var P=last.pred,ids=[r.kind,'erosion_model'].concat(P&&P.res==='1m'?['lidar']:['dem']).concat(P&&P.geo?['geology']:[]).concat(P&&P.creekSrc==='gsq'?['streams']:[]).concat(p&&p.vein?['veins_gsq']:[]).concat(p&&p.veg?['veg_s2']:[]);
+function sheetHot(r,p){var P=last.pred,hm=(last&&last.hotMinerals&&last.hotMinerals[r.id])||[],ids=[r.kind,'erosion_model'].concat(P&&P.res==='1m'?['lidar']:['dem']).concat(P&&P.geo?['geology']:[]).concat(P&&P.creekSrc==='gsq'?['streams']:[]).concat(p&&p.vein?['veins_gsq']:[]).concat(p&&p.veg?['veg_s2']:[]).concat(hm.length?['qld_minerals']:[]);
   var c=p&&p.method!=='cell'?p.c:r.c;
-  return '<div class="ar-sheet-b" data-sheet="h:'+esc(r.id)+'"><h4>#'+(r.rank)+' '+esc(r.material)+' · '+esc(r.name||r.id)+'</h4><p>Cell '+esc(r.id)+' · score '+esc(r.score)+' '+bandHtml(r.band)+'</p>'+predWhy(p)+
+  var hmHtml=hm.length?'<div class="ar-sh-mins"><b>Matched QLD minerals here:</b> '+hm.map(function(m){return '<span class="ar-sh-m"><span class="ar-mb-'+m.basis+'">'+(m.basis==='recorded'?'Recorded':'Inferred')+'</span> '+esc(m.name)+' <small>('+m.confidence+')</small></span>';}).join(' ')+'</div>':'';
+  return '<div class="ar-sheet-b" data-sheet="h:'+esc(r.id)+'"><h4>#'+(r.rank)+' '+esc(r.material)+' · '+esc(r.name||r.id)+'</h4><p>Cell '+esc(r.id)+' · score '+esc(r.score)+' '+bandHtml(r.band)+'</p>'+hmHtml+predWhy(p)+
     '<div class="ar-acts"><button type="button" class="rt-here ar-act" data-cell="'+esc(r.id)+'">Route to</button><button type="button" class="ar-act" data-why="'+esc(r.id)+'">Why this rank</button>'+(r.gold?'<button type="button" class="ar-act" data-grid="'+c.join(',')+'">Lay detector grid here</button>':'')+
     favBtn({id:'h:'+r.id,name:(r.name||r.id)+' ('+r.material+')',type:gfPins.typeOfMaterial(r.material),c:c,score:r.score,src:ids,asof:'model run 2026-12-11',kind:'erosion point'})+'</div>'+legalHtml(r.legal)+
     asofLine('model run 2026-12-11 · terrain '+(P&&P.res?esc(P.res==='1m'?'1 m LiDAR (cached)':'~30 m Terrarium'):'loading')+' · geology '+liveAsOf('geo'))+src(ids)+'</div>';}

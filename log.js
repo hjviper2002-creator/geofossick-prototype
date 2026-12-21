@@ -1,4 +1,4 @@
-/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261221b).
+/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261222a).
    Shares core/rules.js and core/storage.js ('geofossick_suite_v1') without loading heavy map tiles. */
 (function () {
   'use strict';
@@ -315,6 +315,117 @@
         ' · ' + info.downloadedPackCount + ' shared pack' + (info.downloadedPackCount === 1 ? '' : 's') + ' (0 map tiles loaded by Log).';
     }
   });
+
+  /* ---------- Queensland 282-entry mineral catalogue + Top-50 asking-price reference ---------- */
+  var QLD_CAT = null;
+  function qldFind(name) {
+    if (!QLD_CAT || !name) return null;
+    var nl = String(name).trim().toLowerCase();
+    return QLD_CAT.entries.find(function (e) { return e.name.toLowerCase() === nl; }) || null;
+  }
+  function qldAreaMatches() {
+    if (!QLD_CAT) return [];
+    var loc = String((document.getElementById('f-locality') && document.getElementById('f-locality').value) || '').trim().toLowerCase();
+    if (!loc || loc.length < 3) return [];
+    var toks = loc.split(/[,;\s]+/).filter(function (t) { return t.length >= 3; });
+    if (!toks.length) return [];
+    return QLD_CAT.entries.filter(function (e) {
+      if (e.status === 'unconfirmed') return false;
+      var hay = String(e.localities || '').toLowerCase();
+      return toks.some(function (t) { return hay.indexOf(t) >= 0; });
+    }).slice(0, 24);
+  }
+  function renderQldPicker() {
+    var sel = document.getElementById('f-mineral-cat');
+    if (!sel || !QLD_CAT) return;
+    var q = String((document.getElementById('f-mineral-filter') && document.getElementById('f-mineral-filter').value) || '').trim().toLowerCase();
+    var cur = String((document.getElementById('f-mineral') && document.getElementById('f-mineral').value) || '').trim();
+    var hit = function (s) { return !q || String(s || '').toLowerCase().indexOf(q) >= 0; };
+    var out = '<option value="">Pick from QLD catalogue (' + QLD_CAT.meta.total + ' entries)…</option>';
+    var area = qldAreaMatches().filter(function (e) { return hit(e.name + ' ' + e.group + ' ' + e.localities); });
+    if (area.length) {
+      out += '<optgroup label="In this area (' + area.length + ')">' +
+        area.map(function (e) { return '<option value="' + esc(e.name) + '">' + esc(e.name) + '</option>'; }).join('') +
+        '</optgroup>';
+    }
+    var byG = {}, unc = [];
+    QLD_CAT.entries.forEach(function (e) {
+      if (!hit(e.name + ' ' + e.group + ' ' + (e.localities || ''))) return;
+      if (e.status === 'confirmed') { (byG[e.group] = byG[e.group] || []).push(e); }
+      else { unc.push(e); }
+    });
+    QLD_CAT.groups.forEach(function (g) {
+      var list = byG[g]; if (!list || !list.length) return;
+      out += '<optgroup label="' + esc(g) + ' (' + list.length + ')">' +
+        list.map(function (e) { return '<option value="' + esc(e.name) + '"' + (e.name === cur ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') +
+        '</optgroup>';
+    });
+    if (unc.length) {
+      out += '<optgroup label="Lower confidence / Unconfirmed in QLD (' + unc.length + ')">' +
+        unc.map(function (e) {
+          var suf = e.status === 'unconfirmed' ? ' (unconfirmed in QLD)' : ' (lower confidence)';
+          return '<option value="' + esc(e.name) + '"' + (e.name === cur ? ' selected' : '') + '>' + esc(e.name + suf) + '</option>';
+        }).join('') + '</optgroup>';
+    }
+    sel.innerHTML = out;
+  }
+  function renderQldRef() {
+    var box = document.getElementById('f-mineral-ref');
+    var inp = document.getElementById('f-mineral');
+    if (!box || !inp) return;
+    var e = qldFind(inp.value);
+    if (!e) { box.hidden = true; box.innerHTML = ''; return; }
+    var badge = e.status === 'unconfirmed'
+      ? '<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700">Unconfirmed in QLD</span>'
+      : e.status === 'lower_confidence'
+        ? '<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700">Lower confidence in QLD</span>'
+        : '<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:#e6f4ea;color:#1b5e20;font-weight:700">Confirmed in QLD</span>';
+    var valHtml = e.value_band
+      ? '<div style="margin-top:4px"><b>Top-50 Reference Asking Band (#' + e.top50_rank + ', ' + esc(e.value_conf || '') + '):</b> ' + esc(e.value_band) +
+        '<div style="color:#665e52;font-size:11px;margin-top:2px">Dealer asking price as of ' + esc(QLD_CAT.meta.data_as_of) + ' — NOT sold prices; does not override your valuation. s36 Fossicking Act 1994 restricts commercial sale of fossicked material.</div></div>'
+      : '';
+    var srcTxt = (e.source_tags && e.source_tags.length) ? ' · Sources: ' + esc(e.source_tags.join(', ')) : '';
+    box.innerHTML = '<div>' + badge + ' <b>' + esc(e.name) + '</b> · ' + esc(e.group) + '</div>' +
+      '<div style="margin-top:3px;color:#4a443b"><b>QLD localities:</b> ' + esc(e.localities || '—') + srcTxt + '</div>' +
+      valHtml +
+      '<div style="margin-top:4px;font-size:11px;color:#665e52">Source: Qld Gov Fossicking &amp; GSQ MINOCC (CC BY 4.0), NASA (CC0), QM/Drysdale/Mindat references · Data as of ' + esc(QLD_CAT.meta.data_as_of) + '</div>';
+    box.hidden = false;
+  }
+  function initQldCatalog() {
+    fetch('data/qld_minerals.json?v=20261222a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.entries) return;
+      QLD_CAT = j;
+      window.__logQldCatalog = j;
+      var dl = document.getElementById('mineral-presets');
+      if (dl) {
+        var existing = {};
+        Array.prototype.forEach.call(dl.options, function (o) { existing[o.value.toLowerCase()] = 1; });
+        j.entries.forEach(function (e) {
+          if (!existing[e.name.toLowerCase()]) {
+            var opt = document.createElement('option');
+            opt.value = e.name;
+            dl.appendChild(opt);
+          }
+        });
+      }
+      renderQldPicker();
+      renderQldRef();
+    }).catch(function () {});
+    var mf = document.getElementById('f-mineral-filter');
+    var mc = document.getElementById('f-mineral-cat');
+    var mi = document.getElementById('f-mineral');
+    var loc = document.getElementById('f-locality');
+    if (mf) mf.addEventListener('input', renderQldPicker);
+    if (loc) loc.addEventListener('input', renderQldPicker);
+    if (mc) mc.addEventListener('change', function () {
+      if (mc.value && mi) { mi.value = mc.value; renderQldRef(); }
+    });
+    if (mi) {
+      mi.addEventListener('input', renderQldRef);
+      mi.addEventListener('change', renderQldRef);
+    }
+  }
+  initQldCatalog();
 
   renderHandoffBanner();
   renderCollection();

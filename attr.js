@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261221b). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261222a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -34,6 +34,7 @@ var S={
  hotspot:{n:'GeoFossick ranked hotspot model (inferred leads, prototype)',c:'GeoFossick, from GSQ geology, GSQ MinOcc, QLD hydrography and AMP data (© State of Queensland, CC BY 4.0)',l:OWN,u:'',asof:BUILT,asofNote:'model run 2026-12-11'},
  unworked:{n:'GeoFossick unworked-ground model (inferred, prototype)',c:'GeoFossick, from GSQ geology, GSQ MinOcc and QLD hydrography (© State of Queensland, CC BY 4.0)',l:OWN,u:'',asof:BUILT,asofNote:'model run 2026-12-11'},
  transport:{n:'GeoFossick inferred flow path (heuristic, no flow rates or depths)',c:'GeoFossick, from QLD watercourse lines and GSQ geology (© State of Queensland, CC BY 4.0)',l:OWN,u:'',asof:BUILT},
+ qld_minerals:{n:'Queensland Mineral, Gemstone, Fossil & Meteorite Catalogue (282 entries across 17 groups: 261 confirmed, 5 lower confidence, 16 unconfirmed; Top-50 asking-price reference bands)',c:'Queensland Government fossicking areas & GSQ MINOCC (CC BY 4.0); NASA Meteorite Landings (CC0); Queensland Museum, Drysdale 1991 & Mindat Wayback (link-only references)',l:BY,u:'https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/fossicking-areas-in-queensland',asof:'2026-12-16',asofNote:'compiled 2026-12-16; Top-50 bands are dealer asking prices (not sold prices); s36 Fossicking Act 1994 restricts commercial sale',stale:365},
  lithmin:{n:'GeoFossick lithology-to-minerals table (textbook mineralogy keyed by GSQ dominant rock; inferred, not observed)',c:'GeoFossick; references listed per rock type (Deer, Howie and Zussman 2013; Le Maitre 2002; Winter 2010; Boggs 2009; Nesse 2012; Queensland Government fossicking pages)',l:OWN,u:'',asof:'2026-12-11',asofNote:'table compiled 2026-12-11'},
  explain:{n:'GeoFossick explanatory notes (mineral and rock-suite reasoning)',c:'GeoFossick; references listed in the notes',l:OWN,u:'',asof:BUILT},
  access:{n:'Nearest public road access points (OpenStreetMap via Overpass)',c:'© OpenStreetMap contributors',l:ODBL,u:'https://www.openstreetmap.org/copyright',asof:'2026-12-11',stale:60},

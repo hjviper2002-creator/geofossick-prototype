@@ -1,4 +1,4 @@
-/* GeoFossick find log and worked ground (v=20261221b). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
+/* GeoFossick find log and worked ground (v=20261222a). Spec: FEATURES_COMPETITOR_INTEGRATION.md, Find log row and Worked ground (3b).
    Private: entries live only in IndexedDB 'fossick-personal' (personal.js). This module has no network code and adds nothing to the service worker cache.
    Loaded lazily when opened. One GPS fix per tap (getCurrentPosition), never a watch; tap-to-pin is the fallback. No polling.
    The worked-ground score is shown on its own layer and readout only; it is NOT linked into hotspot ranking or the composite surfaces yet. */
@@ -8,6 +8,28 @@
 var GRID={dx:0.0020071101,dy:0.0018093007,ox:152.722026,oy:-26.904768};
 var P0={find:0.30,visit:0.15},HL={creek:45,other:120},CAP=0.50,MINR=50,UNTOUCHED_D=180;
 var MATS=['Gold','Sapphire','Zircon','Topaz','Garnet','Agate','Jasper (Rainforest Jasper)','Petrified wood','Quartz crystal','Smoky quartz','Opal','Other'];
+var QLD_CAT=null,QLD_CAT_P=null,matFilter='';
+function loadQldCat(){if(QLD_CAT)return Promise.resolve(QLD_CAT);if(window.gfQldMinerals&&window.gfQldMinerals.entries){QLD_CAT=window.gfQldMinerals;return Promise.resolve(QLD_CAT);}
+  if(QLD_CAT_P)return QLD_CAT_P;
+  /* findlog.js stays free of network code: the catalogue is loaded by search.js (GeoFossick only) and shared via window.gfQldMinerals */
+  QLD_CAT_P=new Promise(function(ok){var n=0,t=setInterval(function(){if(window.gfQldMinerals&&window.gfQldMinerals.entries){clearInterval(t);QLD_CAT=window.gfQldMinerals;render();ok(QLD_CAT);}else if(++n>150){clearInterval(t);ok(null);}},200);});
+  return QLD_CAT_P;}
+function areaMatNames(){var out=[],seen={};
+  if(window.gfArea&&gfArea.last&&gfArea.last.areaMinerals&&gfArea.last.areaMinerals.length){
+    gfArea.last.areaMinerals.slice(0,20).forEach(function(m){if(!seen[m.name]){seen[m.name]=1;out.push(m.name);}});
+  }
+  if(!out.length&&pin&&window.gfGroundCells){var G=gfGroundCells(),c=cellOf(pin.lon,pin.lat),hit=null;
+    if(G)Object.keys(G).some(function(k){var g=G[k];if(g&&g.c&&cellOf(g.c[0],g.c[1]).id===c.id){hit=g;return true;}return false;});
+    if(hit&&hit.material){out.push(hit.material);}}
+  return out;}
+function qldEntryByName(name){if(!QLD_CAT||!name)return null;var nl=String(name).toLowerCase();return QLD_CAT.entries.find(function(e){return e.name.toLowerCase()===nl;})||null;}
+function matHintHtml(val){var e=qldEntryByName(val);if(!e)return '';
+  var parts=[];
+  if(e.status==='unconfirmed')parts.push('<span class="gf-badge-warn">Unconfirmed in QLD</span> '+esc(e.localities||''));
+  else if(e.status==='lower_confidence')parts.push('<span class="gf-badge-warn">Lower confidence in QLD</span> '+esc(e.localities||''));
+  else parts.push('<b>'+esc(e.group)+'</b> · '+esc(e.localities||''));
+  if(e.value_band)parts.push('<br>Ref asking band (#'+e.top50_rank+' Top-50, '+esc(e.value_conf||'')+', as of 2026-12-16): '+esc(e.value_band)+' <i>(asking price, not sold price)</i>');
+  return '<div class="hb-note" id="fl-mathint">'+parts.join('')+'</div>';}
 var ST={finds:[],visits:[],stamps:[]},ready=null,pin=null,pinMk=null,editRef=null,view='checkin',on={hist:false,worked:false},pop=null,delArm=null,tapWait=false;
 var DB=function(){return window.gfPersonal;};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -90,13 +112,39 @@ function refreshLayers(){if(!map.getSource('fl-worked'))return;map.getSource('fl
 function toggle(which,v){ensure();on[which]=v==null?!on[which]:!!v;if(which==='hist')vis('fl-hist',on.hist);else{vis('fl-worked',on.worked);vis('fl-worked-l',on.worked);}render();}
 /* ---------- panel ---------- */
 function panelEl(){return document.getElementById('earth-panel');}
-function opts(sel){return '<option value="">(none)</option>'+MATS.map(function(m){return '<option'+(m===sel?' selected':'')+'>'+esc(m)+'</option>';}).join('');}
+function opts(sel,q){
+  var ql=String(q||'').trim().toLowerCase(),out='<option value="">(none)</option>';
+  function hit(txt){return !ql||String(txt||'').toLowerCase().indexOf(ql)>=0;}
+  var area=areaMatNames().filter(hit);
+  if(area.length){out+='<optgroup label="In this area ('+area.length+')">'+area.map(function(m){return '<option value="'+esc(m)+'"'+(m===sel?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</optgroup>';}
+  var qm=MATS.filter(function(m){return m!=='Other'&&hit(m);});
+  if(qm.length){out+='<optgroup label="Common quick picks">'+qm.map(function(m){return '<option value="'+esc(m)+'"'+(m===sel?' selected':'')+'>'+esc(m)+'</option>';}).join('')+'</optgroup>';}
+  if(QLD_CAT&&QLD_CAT.groups){
+    var byG={},unc=[];
+    QLD_CAT.entries.forEach(function(e){
+      if(!hit(e.name+' '+e.group+' '+(e.localities||'')))return;
+      if(e.status==='confirmed'){if(!byG[e.group])byG[e.group]=[];byG[e.group].push(e);}
+      else unc.push(e);
+    });
+    QLD_CAT.groups.forEach(function(g){var list=byG[g];if(!list||!list.length)return;
+      out+='<optgroup label="'+esc(g)+' ('+list.length+')">'+list.map(function(e){return '<option value="'+esc(e.name)+'"'+(e.name===sel?' selected':'')+'>'+esc(e.name)+'</option>';}).join('')+'</optgroup>';});
+    if(unc.length){
+      out+='<optgroup label="Lower confidence / Unconfirmed in QLD ('+unc.length+')">'+unc.map(function(e){
+        var tag=e.status==='unconfirmed'?' (unconfirmed in QLD)':' (lower confidence)';
+        return '<option value="'+esc(e.name)+'"'+(e.name===sel?' selected':'')+'>'+esc(e.name+tag)+'</option>';}).join('')+'</optgroup>';
+    }
+  }
+  if(hit('Other'))out+='<option value="Other"'+(sel==='Other'?' selected':'')+'>Other</option>';
+  if(sel&&out.indexOf('value="'+esc(sel)+'"')<0)out+='<option value="'+esc(sel)+'" selected>'+esc(sel)+'</option>';
+  return out;
+}
 function tabsHtml(){var n=ST.finds.length+ST.visits.length;return '<div class="fl-tabs">'+[['checkin','Check in'],['history','My history ('+n+')'],['worked','Worked ground']].map(function(t){return '<button type="button" data-fl="v-'+t[0]+'"'+(view===t[0]?' class="on"':'')+'>'+t[1]+'</button>';}).join('')+'</div>';}
 function checkinHtml(){var r=editRef?findRec(editRef):null,p=pin||(r?{lat:r.lat,lon:r.lon,source:r.pin.source,accuracy_m:r.pin.accuracy_m}:null),pc=p?cellOf(p.lon,p.lat).id:null,g=p?classify(p.lon,p.lat,r?r.ground.choice:'auto'):null;
   return (r?'<div class="hb-note"><b>Editing</b> the entry from '+fmtT(r.ts)+'. Re-pin only if the location was wrong.</div>':'')+
    '<div class="fl-pin"><b>Pin:</b> <span id="fl-pintxt">'+(p?p.lat.toFixed(5)+', '+p.lon.toFixed(5)+' · '+esc(p.source)+(p.accuracy_m!=null?' ±'+p.accuracy_m+' m':'')+' · cell '+pc:'No pin yet')+'</span><div class="hb-note" id="fl-pinmsg">'+(tapWait?'Tap the map where you searched.':'')+'</div></div>'+
    '<div class="ep-row"><button type="button" data-fl="gps">📍 Use my GPS (one fix)</button><button type="button" data-fl="tap">Pin by map tap</button></div>'+
-   '<div class="ep-form"><label>Material (optional) <select id="fl-mat">'+opts(r?r.material:'')+'</select></label>'+
+   '<div class="ep-form"><label>Filter QLD minerals (282) <input id="fl-mat-filter" type="search" placeholder="Type e.g. chrysoprase, boulder opal, aquamarine…" value="'+esc(matFilter)+'" autocomplete="off"></label>'+
+   '<label>Material (optional) <select id="fl-mat">'+opts(r?r.material:'',matFilter)+'</select></label>'+matHintHtml(r?r.material:'')+
    '<label>Weight g (optional) <input id="fl-wt" type="number" min="0" step="0.01" inputmode="decimal" value="'+(r&&r.weight_g!=null?r.weight_g:'')+'"></label>'+
    '<label>Ground type <select id="fl-gt"><option value="auto">Auto (local proxy)</option><option value="creek"'+(r&&r.ground.choice==='creek'?' selected':'')+'>Creek bed or alluvial</option><option value="other"'+(r&&r.ground.choice==='other'?' selected':'')+'>Other ground</option></select></label>'+
    '<label>Note (optional) <input id="fl-note" type="text" value="'+esc(r?r.note:'')+'"></label></div>'+
@@ -114,8 +162,14 @@ function workedHtml(){var m=scores(),L=Object.keys(m).map(function(k){return m[k
    (L.length?'<ol class="fl-cells">'+L.map(function(o){return '<li>'+cellHtml(o)+'<button type="button" data-fl="gocell" data-cell="'+esc(o.cell)+'">Show</button></li>';}).join('')+'</ol>':'<div class="hb-note">No stamps yet.</div>');}
 function render(){var el=panelEl();if(!el||!el.querySelector('.fl-root'))return;
   var body=view==='history'?historyHtml():view==='worked'?workedHtml():checkinHtml(),ids=view==='worked'?['worked_model','own_finds','ground_ref']:view==='history'?['own_finds']:['own_finds','ground_ref','worked_model'];
-  el.querySelector('.fl-root').innerHTML=tabsHtml()+body+src(ids);window.__flView=view;}
-function open(v){view=v||'checkin';var el=panelEl();if(!el)return;
+  el.querySelector('.fl-root').innerHTML=tabsHtml()+body+src(ids.concat(QLD_CAT?['qld_minerals']:[]));
+  var mf=document.getElementById('fl-mat-filter'),ms=document.getElementById('fl-mat');
+  if(mf&&ms){
+    mf.oninput=function(){matFilter=mf.value;var cur=ms.value;ms.innerHTML=opts(cur,matFilter);var h=document.getElementById('fl-mathint');if(h)h.outerHTML=matHintHtml(ms.value)||'<div id="fl-mathint"></div>';};
+    ms.onchange=function(){var h=document.getElementById('fl-mathint');var nh=matHintHtml(ms.value)||'<div id="fl-mathint"></div>';if(h)h.outerHTML=nh;else ms.parentElement.insertAdjacentHTML('afterend',nh);};
+  }
+  window.__flView=view;}
+function open(v){view=v||'checkin';var el=panelEl();if(!el)return;loadQldCat();
   el.innerHTML='<div class="ep-head"><b>Find log</b><button type="button" class="ep-x" aria-label="Close">×</button></div><div class="ep-body"><div class="fl-root"><div class="hb-note">Opening your log…</div></div></div>';el.hidden=false;document.body.classList.add('earth-open');
   if(!el.__flBound){el.__flBound=1;el.addEventListener('click',onClick);}
   return load().then(function(){ensure();render();}).catch(function(e){var r=el.querySelector('.fl-root');if(r)r.innerHTML='<div class="hb-warn">Could not open the personal store ('+esc(e&&e.message||e)+').</div>';});}

@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222b).
    Survey Sheet parchment & ink styling paired with DrillResults-inspired 3D volumetric weather. */
 * { box-sizing: border-box; }
 html, body {
@@ -272,6 +272,8 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
   color: #ffffff;
 }
 #wx-scrub-range {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   margin: 0;
   accent-color: #1d5b79;
@@ -356,3 +358,18 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
   .wx-metric .v { font-size: 12px; }
   .wx-btn { padding: 5px 7px; font-size: 11px; }
 }
+
+/* 20261222b: forecast playback controls */
+.wx-play-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.wx-play-btn, .wx-speed-btn {
+  min-width: 44px; min-height: 44px; height: 44px;
+  border: 2px solid #123c51; border-radius: 8px;
+  font: 800 13px/1 system-ui, sans-serif; cursor: pointer;
+  touch-action: manipulation; flex: 0 0 auto;
+}
+.wx-play-btn { min-width: 84px; padding: 0 12px; background: #1d5b79; color: #fff; }
+.wx-play-btn.playing { background: #b45309; border-color: #7c3a06; }
+.wx-speed-btn { padding: 0 6px; background: #fbf6e8; color: #2B2015; border-color: rgba(43,32,21,0.55); }
+.wx-hour-readout { flex: 0 0 auto; min-width: 34px; text-align: right; font: 700 11px/1 system-ui, sans-serif; color: #1d5b79; }
+#wx-scrub-range { height: 44px; }
+.wx-h-btn { min-height: 30px; }

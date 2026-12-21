@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261222a';
+  var V = '20261222b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;

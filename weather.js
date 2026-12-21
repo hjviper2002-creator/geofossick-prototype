@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261222a';
+  var V = '20261222b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -96,6 +96,22 @@
     orbitRaf: 0,
     windRaf: 0,
     horizonIdx: 0,
+    hourOffset: 0,
+    playT: 0,
+    playing: false,
+    speed: 1,
+    playTimer: 0,
+    playLast: 0,
+    playSnapDirty: false,
+    cloudFeatureCount: 0,
+    cloudTypes: null,
+    radarFrames: [],
+    radarPastCount: 0,
+    radarHost: 'https://tilecache.rainviewer.com',
+    radarFrameIdx: -1,
+    radarSlot: '',
+    radarStep: -1,
+    radarFrameSwitches: 0,
     center: [startLon, startLat],
     locLabel: hasParamCoords ? (startLat.toFixed(3) + ', ' + startLon.toFixed(3)) : 'Sunshine Coast · SE Queensland',
     showClouds: true,
@@ -283,9 +299,13 @@
     if (document.hidden) {
       stopWindAnim();
       stopOrbit();
-    } else if (state.mode3d && state.showWind && state.payload) {
-      var snap = getHorizonSnapshot(state.horizonIdx);
-      if (snap) startWindAnim(snap.windKmh, snap.windDir);
+      if (state.playTimer) { clearInterval(state.playTimer); state.playTimer = 0; } // auto-pause playback animation while hidden
+    } else {
+      if (state.playing && !state.playTimer) { state.playLast = performance.now(); state.playTimer = setInterval(playbackTick, FRAME_MS); }
+      if (state.mode3d && state.showWind && state.payload) {
+        var snap = getHourSnapshot(state.hourOffset);
+        if (snap) startWindAnim(snap.windKmh, snap.windDir);
+      }
     }
   });
 
@@ -317,13 +337,12 @@
     }
   }
 
-  /* ==== Extract horizon snapshot from the single Open-Meteo payload ==== */
-  function getHorizonSnapshot(hIdx) {
-    if (!state.payload) return null;
-    var p = state.payload;
-    var hCfg = HORIZONS[hIdx] || HORIZONS[0];
-    var hr = p.hourly || {};
-    var times = hr.time || [];
+  /* ==== Extract hourly snapshot (0..48 h) from the single Open-Meteo payload ==== */
+  var PRESET_HOURS = [0, 3, 6, 12, 24, 48];
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+  function findNowIdx(p) {
+    var times = (p.hourly && p.hourly.time) || [];
     var nowIdx = 0;
     if (p.current && p.current.time && times.length) {
       var curPrefix = p.current.time.slice(0, 13);
@@ -331,26 +350,49 @@
         if (times[i].slice(0, 13) === curPrefix) { nowIdx = i; break; }
       }
     }
-    var idx = Math.min(Math.max(0, nowIdx + hCfg.offsetH), Math.max(0, times.length - 1));
-    var useCurrent = (hCfg.offsetH === 0 && p.current);
+    return nowIdx;
+  }
 
-    var tempC = useCurrent ? Number(p.current.temperature_2m) : Number(hr.temperature_2m && hr.temperature_2m[idx]);
-    var rainMm = useCurrent ? Number(p.current.precipitation) : Number(hr.precipitation && hr.precipitation[idx]);
+  function fmtClock(t) {
+    if (!t || t.length < 13) return '';
+    var y = Number(t.slice(0, 4)), mo = Number(t.slice(5, 7)), d = Number(t.slice(8, 10));
+    var dow = DOW[new Date(Date.UTC(y, mo - 1, d)).getUTCDay()];
+    return dow + ' ' + t.slice(11, 16);
+  }
+
+  function getHourSnapshot(hour) {
+    if (!state.payload) return null;
+    var p = state.payload;
+    var hr = p.hourly || {};
+    var times = hr.time || [];
+    var off = Math.max(0, Math.min(48, Math.round(hour)));
+    var idx = Math.min(Math.max(0, findNowIdx(p) + off), Math.max(0, times.length - 1));
+    var useCurrent = (off === 0 && p.current);
+    function pick(curKey, hrKey) {
+      var v = useCurrent ? Number(p.current[curKey]) : NaN;
+      if (!isFinite(v)) v = Number(hr[hrKey] && hr[hrKey][idx]);
+      return v;
+    }
+    var tempC = pick('temperature_2m', 'temperature_2m');
+    var rainMm = pick('precipitation', 'precipitation');
     var rainProb = Number(hr.precipitation_probability && hr.precipitation_probability[idx]);
-    var cloudPct = useCurrent ? Number(p.current.cloud_cover) : Number(hr.cloud_cover && hr.cloud_cover[idx]);
+    var cloudPct = pick('cloud_cover', 'cloud_cover');
     var cloudLow = Number(hr.cloud_cover_low && hr.cloud_cover_low[idx]);
     var cloudMid = Number(hr.cloud_cover_mid && hr.cloud_cover_mid[idx]);
     var cloudHigh = Number(hr.cloud_cover_high && hr.cloud_cover_high[idx]);
-    var windKmh = useCurrent ? Number(p.current.wind_speed_10m) : Number(hr.wind_speed_10m && hr.wind_speed_10m[idx]);
-    var windDir = useCurrent ? Number(p.current.wind_direction_10m) : Number(hr.wind_direction_10m && hr.wind_direction_10m[idx]);
-    var gustKmh = useCurrent ? Number(p.current.wind_gusts_10m) : Number(hr.wind_gusts_10m && hr.wind_gusts_10m[idx]);
+    var windKmh = pick('wind_speed_10m', 'wind_speed_10m');
+    var windDir = pick('wind_direction_10m', 'wind_direction_10m');
+    var gustKmh = pick('wind_gusts_10m', 'wind_gusts_10m');
     var uvIdx = Number(hr.uv_index && hr.uv_index[idx]);
-    var stamp = useCurrent ? (p.current.time || '') : (times[idx] || '');
+    var wcode = pick('weather_code', 'weather_code');
+    var stamp = times[idx] || (p.current && p.current.time) || '';
+    var label = off === 0 ? 'Now' : '+' + off + 'h';
 
     return {
-      offsetH: hCfg.offsetH,
-      label: hCfg.label,
-      stamp: stamp ? stamp.replace('T', ' ') + ' AEST' : hCfg.label,
+      offsetH: off,
+      label: label,
+      clock: fmtClock(stamp),
+      stamp: stamp ? stamp.replace('T', ' ') + ' AEST' : label,
       tempC: isFinite(tempC) ? tempC : 0,
       rainMm: isFinite(rainMm) ? rainMm : 0,
       rainProb: isFinite(rainProb) ? rainProb : 0,
@@ -361,8 +403,20 @@
       windKmh: isFinite(windKmh) ? windKmh : 0,
       windDir: isFinite(windDir) ? windDir : 0,
       gustKmh: isFinite(gustKmh) ? gustKmh : 0,
-      uvIdx: isFinite(uvIdx) ? uvIdx : 0
+      uvIdx: isFinite(uvIdx) ? uvIdx : 0,
+      wcode: isFinite(wcode) ? wcode : 0
     };
+  }
+  // Back-compat alias (preset index -> hour)
+  function getHorizonSnapshot(hIdx) { return getHourSnapshot(PRESET_HOURS[hIdx] != null ? PRESET_HOURS[hIdx] : hIdx); }
+
+  function nearestPresetIdx(hour) {
+    var best = 0, bd = Infinity;
+    for (var i = 0; i < PRESET_HOURS.length; i++) {
+      var d = Math.abs(PRESET_HOURS[i] - hour);
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
   }
 
   function classifyHazards(snap) {
@@ -389,7 +443,249 @@
     ];
   }
 
-  /* ==== Render Volumetric 3D Cloud & Rain Columns + Hazard Spikes ==== */
+  /* ==== Sculpted physically realistic 3D cloud formations (20261222b) ====
+     Organic multi-lobed outlines, formation types from cloud_cover_low/mid/high,
+     precipitation and weather_code, advected along the forecast wind vector.
+     Layers: wx-clouds-low (low cumulus / stratocumulus / CB bodies + turrets),
+             wx-clouds-high (mid-level bands, cirrus streaks, CB anvils),
+             wx-rain-cols (rain curtain shafts under rain-bearing clouds). */
+  var CLOUD_LAYERS = [
+    { id: 'wx-clouds-low', src: 'wx-clouds-low-src' },
+    { id: 'wx-clouds-high', src: 'wx-clouds-high-src' },
+    { id: 'wx-rain-cols', src: 'wx-rain-cols-src' }
+  ];
+  var FIELD_W = 0.19;  // degrees longitude of the drifting cloud field
+  var FIELD_H = 0.145; // degrees latitude
+  var KM_PER_DEG = 111.32;
+  var DRIFT_GAIN = 1.8;
+  var Z_SCALE = 0.42;  // vertical display scale so tall formations read as clouds, not towers
+  var H_SCALE = 1.45;  // horizontal scale for broad billowy footprints // visual gain so hourly motion is legible at regional zoom
+
+  function mulberry(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Organic scalloped outline: union-like silhouette of overlapping billows around an ellipse
+  function scallopRing(lng, lat, rx, ry, lobes, depth, rotDeg, seed, n) {
+    n = n || 40;
+    var ring = [];
+    var rot = (rotDeg || 0) * Math.PI / 180;
+    var ph = (seed || 0) * 1.37;
+    var cs = Math.cos(rot), sn = Math.sin(rot);
+    var latScale = 0.92;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * Math.PI * 2;
+      var bump = Math.pow(Math.abs(Math.cos(lobes * a * 0.5 + ph)), 0.65);
+      var wob = 0.05 * Math.sin(3 * a + ph * 2.1) + 0.03 * Math.sin(7 * a + ph);
+      var k = 1 - depth + depth * bump + wob;
+      var x = Math.cos(a) * rx * k;
+      var y = Math.sin(a) * ry * k;
+      ring.push([lng + (x * cs - y * sn), lat + (x * sn + y * cs) * latScale]);
+    }
+    ring.push(ring[0].slice());
+    return [ring];
+  }
+
+  function feat(ring, base, h, col) {
+    return { type: 'Feature', properties: { base: Math.round(base), h: Math.round(Math.max(base + 40, h)), col: col }, geometry: { type: 'Polygon', coordinates: ring } };
+  }
+
+  function windVec(snap) {
+    var toward = ((snap.windDir + 180) % 360) * Math.PI / 180;
+    return { e: Math.sin(toward), n: Math.cos(toward), towardDeg: (snap.windDir + 180) % 360 };
+  }
+
+  function wrapField(v, span) {
+    return ((v + span / 2) % span + span) % span - span / 2;
+  }
+
+  // Drift of a cloud deck after tH forecast hours, wrapped across the field box
+  function deckDrift(snap, tH, speedFactor) {
+    var w = windVec(snap);
+    var km = (snap.windKmh || 0) * tH * DRIFT_GAIN * speedFactor;
+    var cosLat = Math.cos(state.center[1] * Math.PI / 180) || 1;
+    var dLon = wrapField((w.e * km) / (KM_PER_DEG * cosLat), FIELD_W);
+    var dLat = wrapField((w.n * km) / KM_PER_DEG, FIELD_H);
+    return { dLon: dLon, dLat: dLat };
+  }
+
+  var cloudFieldCache = { key: '', low: [], high: [], rain: [], types: {} };
+
+  function buildCloudField(snap) {
+    var low = snap.cloudLow || 0, mid = snap.cloudMid || 0, high = snap.cloudHigh || 0;
+    var code = snap.wcode || 0;
+    var shower = (code >= 80 && code <= 82) || (code >= 85 && code <= 86) || code >= 95;
+    var raining = snap.rainMm > 0.2 || shower || (code >= 61 && code <= 67) || (code >= 51 && code <= 57 && snap.rainMm > 0.1);
+    var stormy = code >= 95 || snap.rainMm >= 4;
+    var key = [Math.round(low / 5), Math.round(mid / 5), Math.round(high / 5), raining ? 1 : 0, stormy ? 1 : 0, code].join('|');
+    if (cloudFieldCache.key === key) return cloudFieldCache;
+
+    var rnd = mulberry(20261222 + Math.round(low) * 7 + Math.round(mid) * 13 + Math.round(high) * 17);
+    var towardRot = windVec(snap).towardDeg;
+    // compass bearing -> maths rotation (CCW from east)
+    var windRot = 90 - towardRot;
+    var L = [], Hh = [], Rn = [];
+    var types = { cumulus: 0, stratocumulus: 0, cumulonimbus: 0, midlevel: 0, cirrus: 0, rainShafts: 0 };
+
+    function pos(spread) {
+      return [(rnd() - 0.5) * FIELD_W * spread, (rnd() - 0.5) * FIELD_H * spread];
+    }
+
+    // --- Rain / convective cumulonimbus ---
+    var nCb = raining ? Math.min(3, 1 + Math.round(low / 40) + (stormy ? 1 : 0)) : 0;
+    var wv = windVec(snap);
+    for (var c = 0; c < nCb; c++) {
+      var pc = pos(0.75);
+      var rc = 0.012 + rnd() * 0.005;
+      var cbBase = 700 + rnd() * 300;
+      var top = (stormy ? 8400 : 6400) + rnd() * 1100;
+      // darker slate-grey rain-bearing base: lumpy cauliflower skirt of overlapping lobes
+      var skirt = 5;
+      for (var sb = 0; sb < skirt; sb++) {
+        var ab = (sb / skirt) * Math.PI * 2 + rnd() * 0.6;
+        var rb = rc * (0.55 + rnd() * 0.2);
+        L.push({ kind: 'cb', dx: pc[0] + Math.cos(ab) * rc * 0.75, dy: pc[1] + Math.sin(ab) * rc * 0.6, deck: 'low', speed: 1.0,
+          ring: [rb * 1.1, rb * 0.9, 7, 0.26, rnd() * 60, rnd() * 6], base: cbBase - 80 + rnd() * 120, h: cbBase + 650 + rnd() * 250, col: '#56657a' });
+      }
+      L.push({ kind: 'cb', dx: pc[0], dy: pc[1], deck: 'low', speed: 1.0,
+        ring: [rc * 1.05, rc * 0.85, 9, 0.24, rnd() * 60, rnd() * 6], base: cbBase, h: cbBase + 1100, col: '#62728a' });
+      // billowing convective turret: cauliflower bulges spiralling upward, widening toward the top
+      var bulges = 7;
+      for (var s = 0; s < bulges; s++) {
+        var f = s / (bulges - 1);
+        var zb = cbBase + 900 + f * (top - cbBase - 1700);
+        var ang = s * 2.4 + rnd() * 0.8;
+        var spread = rc * (0.25 + 0.45 * f);
+        var rb2 = rc * (0.62 + 0.28 * f) * (0.9 + rnd() * 0.2);
+        var shade = f < 0.34 ? '#8b9bb0' : f < 0.67 ? '#bcc8d6' : '#e3e9f0';
+        L.push({ kind: 'cb', dx: pc[0] + Math.cos(ang) * spread, dy: pc[1] + Math.sin(ang) * spread * 0.8, deck: 'low', speed: 1.0,
+          ring: [rb2, rb2 * 0.82, 7, 0.28, rnd() * 60, rnd() * 6], base: zb, h: zb + 1500 + rnd() * 500, col: shade });
+      }
+      // flared bright-white anvil top spreading downwind (upper deck), lumpy edges
+      Hh.push({ kind: 'anvil', dx: pc[0] + wv.e * rc * 1.1, dy: pc[1] + wv.n * rc * 1.1, deck: 'high', speed: 1.25,
+        ring: [rc * 2.4, rc * 1.1, 12, 0.18, windRot, rnd() * 6], base: top - 450, h: top + 350, col: '#f6f8fb' });
+      for (var av = -1; av <= 1; av++) {
+        Hh.push({ kind: 'anvil', dx: pc[0] + wv.e * rc * (1.1 + av * 1.3) - wv.n * av * rc * 0.5, dy: pc[1] + wv.n * rc * (1.1 + av * 1.3) + wv.e * av * rc * 0.5, deck: 'high', speed: 1.25,
+          ring: [rc * (0.9 + rnd() * 0.3), rc * 0.6, 8, 0.24, windRot, rnd() * 6], base: top - 200, h: top + 520 + rnd() * 200, col: '#ffffff' });
+      }
+      // translucent rain curtain shafts from cloud base down toward the terrain, slanted slightly downwind
+      var nShaft = 3;
+      for (var q = 0; q < nShaft; q++) {
+        Rn.push({ kind: 'shaft', dx: pc[0] + (q - 1) * rc * 0.6 + wv.e * rc * 0.15, dy: pc[1] + (rnd() - 0.5) * rc * 0.5 + wv.n * rc * 0.15, deck: 'low', speed: 1.0,
+          ring: [rc * 0.26, rc * 0.42, 7, 0.14, windRot, rnd() * 6], base: 15, h: cbBase * (0.98 - q * 0.05),
+          col: snap.rainMm >= 6 ? '#2b6cb0' : snap.rainMm >= 1.5 ? '#3b82c4' : '#6aa9dd' });
+        types.rainShafts++;
+      }
+      types.cumulonimbus++;
+    }
+
+    // --- Low-level cumulus / stratocumulus (~600–2,200 m) ---
+    var stratiform = low >= 70;
+    var nLow = low < 8 ? 0 : Math.min(8, Math.max(2, Math.round(low / 13)));
+    if (raining) nLow = Math.max(2, nLow - nCb + 1);
+    for (var i = 0; i < nLow; i++) {
+      var p = pos(0.95);
+      var r = (stratiform ? 0.012 : 0.0095) + rnd() * 0.004;
+      var baseL = 640 + rnd() * 320;
+      var thick = (stratiform ? 420 : 650) + (low / 100) * (stratiform ? 380 : 650);
+      var baseCol = raining ? '#7f93a8' : '#93a7ba';
+      var midCol = raining ? '#b4c2d1' : '#d3dde7';
+      var topCol = raining ? '#e8edf3' : '#fbf6ea';
+      if (stratiform) {
+        // stratocumulus: lumpy sheet of merged rolls, soft shadowed base + dappled brighter tops
+        var rolls = 4;
+        for (var rr = 0; rr < rolls; rr++) {
+          var rx0 = (rr - (rolls - 1) / 2) * r * 0.85;
+          var ry0 = (rnd() - 0.5) * r * 0.7;
+          L.push({ kind: 'sc', dx: p[0] + rx0, dy: p[1] + ry0, deck: 'low', speed: 1.0,
+            ring: [r * (0.75 + rnd() * 0.2), r * (0.6 + rnd() * 0.15), 8, 0.24, windRot * 0.3 + rnd() * 30, rnd() * 6],
+            base: baseL + rnd() * 60, h: baseL + thick * 0.55, col: baseCol });
+          L.push({ kind: 'sc', dx: p[0] + rx0 + (rnd() - 0.5) * r * 0.3, dy: p[1] + ry0 + (rnd() - 0.5) * r * 0.3, deck: 'low', speed: 1.0,
+            ring: [r * (0.5 + rnd() * 0.15), r * (0.4 + rnd() * 0.12), 6, 0.28, rnd() * 60, rnd() * 6],
+            base: baseL + thick * 0.45, h: baseL + thick * (0.85 + rnd() * 0.3), col: rr % 2 ? topCol : midCol });
+        }
+        types.stratocumulus++;
+      } else {
+        // cumulus: flat shadowed base + ring of billows + domed sunlit crown
+        L.push({ kind: 'cu', dx: p[0], dy: p[1], deck: 'low', speed: 1.0,
+          ring: [r * 1.25, r * 0.9, 9, 0.22, rnd() * 60, rnd() * 6], base: baseL, h: baseL + thick * 0.4, col: baseCol });
+        for (var bb = 0; bb < 3; bb++) {
+          var ab2 = bb * 2.1 + rnd();
+          L.push({ kind: 'cu', dx: p[0] + Math.cos(ab2) * r * 0.55, dy: p[1] + Math.sin(ab2) * r * 0.42, deck: 'low', speed: 1.0,
+            ring: [r * (0.6 + rnd() * 0.15), r * 0.5, 7, 0.28, rnd() * 60, rnd() * 6],
+            base: baseL + thick * 0.3, h: baseL + thick * (0.75 + rnd() * 0.15), col: midCol });
+        }
+        L.push({ kind: 'crown', dx: p[0] + (rnd() - 0.5) * r * 0.2, dy: p[1] + (rnd() - 0.5) * r * 0.2, deck: 'low', speed: 1.0,
+          ring: [r * 0.62, r * 0.52, 7, 0.26, rnd() * 60, rnd() * 6], base: baseL + thick * 0.6, h: Math.min(2200, baseL + thick * 1.25), col: topCol });
+        L.push({ kind: 'crown', dx: p[0] + r * 0.45, dy: p[1] - r * 0.2, deck: 'low', speed: 1.0,
+          ring: [r * 0.4, r * 0.34, 6, 0.26, rnd() * 60, rnd() * 6], base: baseL + thick * 0.55, h: Math.min(2200, baseL + thick * 0.95), col: topCol });
+        types.cumulus++;
+      }
+    }
+    // --- Mid-level altocumulus / altostratus (~2,800–5,200 m): dappled elongated silver-white bands ---
+    var nMid = mid < 10 ? 0 : Math.min(5, Math.max(1, Math.round(mid / 18)));
+    for (var m = 0; m < nMid; m++) {
+      var pm = pos(0.9);
+      var rm = 0.012 + rnd() * 0.006;
+      var bm = 2900 + rnd() * 900;
+      var altostratus = mid >= 75;
+      Hh.push({ kind: 'mid', dx: pm[0], dy: pm[1], deck: 'mid', speed: 1.15,
+        ring: [rm * (altostratus ? 2.6 : 2.0), rm * (altostratus ? 0.75 : 0.55), altostratus ? 12 : 9, altostratus ? 0.1 : 0.22, windRot + (rnd() - 0.5) * 20, rnd() * 6],
+        base: bm, h: bm + (altostratus ? 380 : 620), col: '#e3e9f0' });
+      if (!altostratus) {
+        for (var d2 = -1; d2 <= 1; d2 += 2) {
+          Hh.push({ kind: 'mid', dx: pm[0] + d2 * rm * 0.9, dy: pm[1] + (rnd() - 0.5) * rm * 0.5, deck: 'mid', speed: 1.15,
+            ring: [rm * 0.55, rm * 0.34, 6, 0.24, windRot, rnd() * 6], base: bm + 380, h: bm + 760, col: '#f4f6f9' });
+        }
+      }
+      types.midlevel++;
+    }
+
+    // --- High-level cirrus (~7,500–10,500 m): thin wind-stretched wispy streaks ---
+    var nHigh = high < 10 ? 0 : Math.min(6, Math.max(1, Math.round(high / 15)));
+    for (var hh = 0; hh < nHigh; hh++) {
+      var ph2 = pos(0.95);
+      var rh = 0.010 + rnd() * 0.006;
+      var bh = 7600 + rnd() * 1800;
+      Hh.push({ kind: 'cirrus', dx: ph2[0], dy: ph2[1], deck: 'high', speed: 1.35,
+        ring: [rh * 3.0, rh * 0.26, 5, 0.3, windRot + (rnd() - 0.5) * 14, rnd() * 6], base: bh, h: bh + 260, col: '#fbfdff' });
+      Hh.push({ kind: 'cirrus', dx: ph2[0] + rh * 0.8, dy: ph2[1] + rh * 0.35, deck: 'high', speed: 1.35,
+        ring: [rh * 1.8, rh * 0.2, 4, 0.32, windRot + 8 + (rnd() - 0.5) * 10, rnd() * 6], base: bh + 180, h: bh + 380, col: '#ffffff' });
+      types.cirrus++;
+    }
+
+    // lean budget: cap ~160 sculpted polygons
+    var total = L.length + Hh.length + Rn.length;
+    if (total > 160) {
+      L = L.slice(0, Math.max(0, 160 - Hh.length - Rn.length));
+    }
+    cloudFieldCache = { key: key, low: L, high: Hh, rain: Rn, types: types, raining: raining };
+    return cloudFieldCache;
+  }
+
+  function deckSpeed(deck) { return deck === 'high' ? 1.35 : deck === 'mid' ? 1.15 : 1.0; }
+
+  function realizeCells(cells, snap, tH) {
+    var out = [];
+    var drifts = { low: deckDrift(snap, tH, 1.0), mid: deckDrift(snap, tH, 1.15), high: deckDrift(snap, tH, 1.35) };
+    var c = state.center;
+    for (var i = 0; i < cells.length; i++) {
+      var cl = cells[i];
+      var d = drifts[cl.deck] || drifts.low;
+      var lng = c[0] + wrapField(cl.dx + d.dLon, FIELD_W);
+      var lat = c[1] + wrapField(cl.dy + d.dLat, FIELD_H);
+      var rg = cl.ring;
+      out.push(feat(scallopRing(lng, lat, rg[0] * H_SCALE, rg[1] * H_SCALE, rg[2], rg[3], rg[4], rg[5]), cl.base * Z_SCALE, cl.h * Z_SCALE, cl.col));
+    }
+    return out;
+  }
+
   function clearVolumetricLayers() {
     removeLayerSafe('wx-clouds-low');
     removeLayerSafe('wx-clouds-high');
@@ -402,204 +698,280 @@
     removeSourceSafe('wx-hazard-src');
   }
 
-  function renderVolumetricLayers(snap) {
-    clearVolumetricLayers();
-    if (!state.mode3d || !snap || state.offline || !map.getStyle()) return;
+  function upsertSource(id, data) {
+    var s = map.getSource(id);
+    if (s) { s.setData(data); return false; }
+    map.addSource(id, { type: 'geojson', data: data });
+    return true;
+  }
 
+  function cloudOpacities(snap) {
+    var cover = Math.max(snap.cloudPct || 0, snap.cloudLow || 0);
+    var lowOp = Math.min(0.62, 0.40 + cover / 100 * 0.18 + (cloudFieldCache.raining ? 0.04 : 0));
+    var highCover = Math.max(snap.cloudHigh || 0, snap.cloudMid || 0);
+    // softened upper deck: never an opaque dark navy slab even at 100% overcast
+    var highOp = Math.min(0.58, 0.32 + highCover / 100 * 0.24);
+    return { low: lowOp, high: highOp, rain: cloudFieldCache.raining ? 0.46 : 0.0 };
+  }
+
+  var lastCloudPaintKey = '';
+
+  function renderVolumetricLayers(snap, tH) {
+    if (!state.mode3d || !snap || state.offline || !map.getStyle()) { clearVolumetricLayers(); return; }
     var c = state.center;
-    var haz = classifyHazards(snap);
 
     if (state.showClouds) {
-      // Multi-tier volumetric cloud decks + vertical rain-intensity columns
-      var cellOffsets = [
-        [-0.036, 0.020, 1.05, 0.013], [-0.012, 0.028, 0.92, 0.012], [0.018, 0.024, 1.00, 0.013],
-        [-0.028, -0.004, 1.15, 0.014], [0.000, 0.002, 1.25, 0.015], [0.030, -0.002, 0.95, 0.013],
-        [-0.032, -0.026, 0.85, 0.012], [0.004, -0.028, 1.08, 0.013], [0.034, -0.022, 0.88, 0.012]
-      ];
-      var lowFeats = [];
-      var highFeats = [];
-      var rainFeats = [];
-      var isRain = snap.rainMm > 0.05 || snap.rainProb >= 40;
-      var lowThickness = Math.round(140 + (Math.max(12, snap.cloudLow || snap.cloudPct) / 100) * 520);
-      var highThickness = Math.round(180 + (Math.max(10, snap.cloudHigh || snap.cloudPct) / 100) * 680);
+      var field = buildCloudField(snap);
+      var fcLow = { type: 'FeatureCollection', features: realizeCells(field.low, snap, tH) };
+      var fcHigh = { type: 'FeatureCollection', features: realizeCells(field.high, snap, tH) };
+      var fcRain = { type: 'FeatureCollection', features: realizeCells(field.rain, snap, tH) };
+      var op = cloudOpacities(snap);
+      state.cloudFeatureCount = fcLow.features.length + fcHigh.features.length + fcRain.features.length;
+      state.cloudTypes = field.types;
 
-      cellOffsets.forEach(function (o, idx) {
-        var lng = c[0] + o[0];
-        var lat = c[1] + o[1];
-        var scale = o[2];
-        var rad = o[3];
-
-        // Low-to-mid volumetric cloud deck
-        var baseLow = 420 + (idx % 3) * 75;
-        lowFeats.push({
-          type: 'Feature',
-          properties: {
-            base: baseLow,
-            h: Math.round(baseLow + lowThickness * scale),
-            col: isRain ? '#4c8ec9' : '#cfdce8'
-          },
-          geometry: { type: 'Polygon', coordinates: makeHexPoly(lng, lat, rad) }
+      var newLow = upsertSource('wx-clouds-low-src', fcLow);
+      if (newLow || !map.getLayer('wx-clouds-low')) {
+        removeLayerSafe('wx-clouds-low');
+        map.addLayer({
+          id: 'wx-clouds-low', type: 'fill-extrusion', source: 'wx-clouds-low-src',
+          paint: {
+            'fill-extrusion-color': ['get', 'col'],
+            'fill-extrusion-height': ['get', 'h'],
+            'fill-extrusion-base': ['get', 'base'],
+            'fill-extrusion-opacity': op.low,
+            'fill-extrusion-vertical-gradient': true
+          }
         });
-
-        // Upper anvil / cirrus cloud deck
-        var baseHigh = baseLow + lowThickness + 160;
-        highFeats.push({
-          type: 'Feature',
-          properties: {
-            base: baseHigh,
-            h: Math.round(baseHigh + highThickness * scale * 0.65),
-            col: isRain ? '#8ecae6' : '#f1f5f9'
-          },
-          geometry: { type: 'Polygon', coordinates: makeHexPoly(lng + 0.004, lat - 0.003, rad * 0.82) }
+      }
+      var newHigh = upsertSource('wx-clouds-high-src', fcHigh);
+      if (newHigh || !map.getLayer('wx-clouds-high')) {
+        removeLayerSafe('wx-clouds-high');
+        map.addLayer({
+          id: 'wx-clouds-high', type: 'fill-extrusion', source: 'wx-clouds-high-src',
+          paint: {
+            'fill-extrusion-color': ['get', 'col'],
+            'fill-extrusion-height': ['get', 'h'],
+            'fill-extrusion-base': ['get', 'base'],
+            'fill-extrusion-opacity': op.high,
+            'fill-extrusion-vertical-gradient': true
+          }
+        }, undefined);
+      }
+      var newRain = upsertSource('wx-rain-cols-src', fcRain);
+      if (newRain || !map.getLayer('wx-rain-cols')) {
+        removeLayerSafe('wx-rain-cols');
+        map.addLayer({
+          id: 'wx-rain-cols', type: 'fill-extrusion', source: 'wx-rain-cols-src',
+          paint: {
+            'fill-extrusion-color': ['get', 'col'],
+            'fill-extrusion-height': ['get', 'h'],
+            'fill-extrusion-base': ['get', 'base'],
+            'fill-extrusion-opacity': Math.max(0.18, op.rain)
+          }
         });
-
-        // Vertical translucent rain-intensity column from cloud base down to terrain
-        if (isRain || idx % 2 === 0) {
-          var rainH = Math.round(baseLow * (snap.rainMm > 0.1 ? 0.98 : 0.68));
-          var rainCol = snap.rainMm >= 8 ? '#1864ab' : snap.rainMm >= 2 ? '#1c7ed6' : '#4dabf7';
-          rainFeats.push({
-            type: 'Feature',
-            properties: {
-              base: 10,
-              h: Math.max(120, rainH),
-              col: rainCol
-            },
-            geometry: { type: 'Polygon', coordinates: makeHexPoly(lng, lat, rad * 0.42) }
-          });
-        }
-      });
-
-      map.addSource('wx-clouds-low-src', { type: 'geojson', data: { type: 'FeatureCollection', features: lowFeats } });
-      map.addLayer({
-        id: 'wx-clouds-low',
-        type: 'fill-extrusion',
-        source: 'wx-clouds-low-src',
-        paint: {
-          'fill-extrusion-color': ['get', 'col'],
-          'fill-extrusion-height': ['get', 'h'],
-          'fill-extrusion-base': ['get', 'base'],
-          'fill-extrusion-opacity': isRain ? 0.36 : 0.24
-        }
-      });
-
-      map.addSource('wx-clouds-high-src', { type: 'geojson', data: { type: 'FeatureCollection', features: highFeats } });
-      map.addLayer({
-        id: 'wx-clouds-high',
-        type: 'fill-extrusion',
-        source: 'wx-clouds-high-src',
-        paint: {
-          'fill-extrusion-color': ['get', 'col'],
-          'fill-extrusion-height': ['get', 'h'],
-          'fill-extrusion-base': ['get', 'base'],
-          'fill-extrusion-opacity': 0.20
-        }
-      });
-
-      map.addSource('wx-rain-cols-src', { type: 'geojson', data: { type: 'FeatureCollection', features: rainFeats } });
-      map.addLayer({
-        id: 'wx-rain-cols',
-        type: 'fill-extrusion',
-        source: 'wx-rain-cols-src',
-        paint: {
-          'fill-extrusion-color': ['get', 'col'],
-          'fill-extrusion-height': ['get', 'h'],
-          'fill-extrusion-base': ['get', 'base'],
-          'fill-extrusion-opacity': snap.rainMm > 0.1 ? 0.44 : 0.16
-        }
-      });
+      }
+      var pk = op.low.toFixed(3) + '|' + op.high.toFixed(3) + '|' + op.rain.toFixed(3);
+      if (pk !== lastCloudPaintKey && !newLow) {
+        try {
+          map.setPaintProperty('wx-clouds-low', 'fill-extrusion-opacity', op.low);
+          map.setPaintProperty('wx-clouds-high', 'fill-extrusion-opacity', op.high);
+          map.setPaintProperty('wx-rain-cols', 'fill-extrusion-opacity', Math.max(0.18, op.rain));
+        } catch (_) {}
+      }
+      lastCloudPaintKey = pk;
+      // keep radar beneath the cloud decks
+      try {
+        if (map.getLayer('wx-radar-deck') && map.getLayer('wx-clouds-low')) map.moveLayer('wx-radar-deck', 'wx-clouds-low');
+      } catch (_) {}
+    } else {
+      ['wx-clouds-low', 'wx-clouds-high', 'wx-rain-cols'].forEach(removeLayerSafe);
+      ['wx-clouds-low-src', 'wx-clouds-high-src', 'wx-rain-cols-src'].forEach(removeSourceSafe);
+      state.cloudFeatureCount = 0;
     }
 
     if (state.showHazards) {
+      var haz = classifyHazards(snap);
       var hazFeats = haz.map(function (h) {
         return {
           type: 'Feature',
-          properties: {
-            name: h.name,
-            label: h.name + ': ' + h.label,
-            detail: h.detail,
-            col: h.col,
-            h: h.height
-          },
+          properties: { name: h.name, label: h.name + ': ' + h.label, detail: h.detail, col: h.col, h: h.height },
           geometry: { type: 'Polygon', coordinates: makeHexPoly(c[0] + h.dx, c[1] + h.dy, 0.0038) }
         };
       });
-      map.addSource('wx-hazard-src', { type: 'geojson', data: { type: 'FeatureCollection', features: hazFeats } });
-      map.addLayer({
-        id: 'wx-hazard-spikes',
-        type: 'fill-extrusion',
-        source: 'wx-hazard-src',
-        paint: {
-          'fill-extrusion-color': ['get', 'col'],
-          'fill-extrusion-height': ['get', 'h'],
-          'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 0.86
-        }
-      });
-      map.addLayer({
-        id: 'wx-hazard-labels',
-        type: 'symbol',
-        source: 'wx-hazard-src',
-        layout: {
-          'text-field': ['get', 'label'],
-          'text-size': 11,
-          'text-offset': [0, -1.2],
-          'text-anchor': 'bottom'
-        },
-        paint: {
-          'text-color': '#fbf6e8',
-          'text-halo-color': '#1b1713',
-          'text-halo-width': 1.5
-        }
-      });
+      var fcH = { type: 'FeatureCollection', features: hazFeats };
+      if (upsertSource('wx-hazard-src', fcH) || !map.getLayer('wx-hazard-spikes')) {
+        removeLayerSafe('wx-hazard-spikes');
+        removeLayerSafe('wx-hazard-labels');
+        map.addLayer({
+          id: 'wx-hazard-spikes', type: 'fill-extrusion', source: 'wx-hazard-src',
+          paint: { 'fill-extrusion-color': ['get', 'col'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.86 }
+        });
+        map.addLayer({
+          id: 'wx-hazard-labels', type: 'symbol', source: 'wx-hazard-src',
+          layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-offset': [0, -1.2], 'text-anchor': 'bottom' },
+          paint: { 'text-color': '#fbf6e8', 'text-halo-color': '#1b1713', 'text-halo-width': 1.5 }
+        });
+      }
+    } else {
+      removeLayerSafe('wx-hazard-spikes');
+      removeLayerSafe('wx-hazard-labels');
+      removeSourceSafe('wx-hazard-src');
     }
   }
 
-  /* ==== On-Demand RainViewer Radar Deck ==== */
+  /* ==== On-Demand RainViewer Radar Deck + frame loop (single weather-maps.json call) ==== */
+  function radarTileUrl(fr) {
+    return state.radarHost + fr.path + '/256/{z}/{x}/{y}/2/1_1.png';
+  }
+
+  function ensureRadarLayer(slot, fr, opacity) {
+    var sid = 'wx-radar-deck-src' + slot;
+    var lid = slot === '' ? 'wx-radar-deck' : 'wx-radar-deck' + slot;
+    removeLayerSafe(lid);
+    removeSourceSafe(sid);
+    map.addSource(sid, { type: 'raster', tiles: [radarTileUrl(fr)], tileSize: 256, maxzoom: 7, attribution: 'Weather radar by RainViewer' });
+    var beforeId = map.getLayer('wx-clouds-low') ? 'wx-clouds-low' : undefined;
+    map.addLayer({ id: lid, type: 'raster', source: sid, paint: { 'raster-opacity': opacity } }, beforeId);
+  }
+
+  function showRadarFrame(i) {
+    var frames = state.radarFrames;
+    if (!frames.length || !state.showRadar) return;
+    i = ((i % frames.length) + frames.length) % frames.length;
+    var prev = state.radarFrameIdx;
+    if (prev === i && map.getLayer('wx-radar-deck')) return;
+    // ping-pong two raster layers for a smooth crossfade-free swap (tiles cached by browser)
+    var slot = state.radarSlot === 'b' ? '' : 'b';
+    ensureRadarLayer(slot, frames[i], 0.58);
+    var oldLid = state.radarSlot === 'b' ? 'wx-radar-deckb' : 'wx-radar-deck';
+    var oldSid = state.radarSlot === 'b' ? 'wx-radar-deck-srcb' : 'wx-radar-deck-src';
+    if (map.getLayer(oldLid)) { removeLayerSafe(oldLid); removeSourceSafe(oldSid); }
+    state.radarSlot = slot;
+    state.radarFrameIdx = i;
+    state.radarFrameSwitches++;
+  }
+
+  function radarFrameForHour(hour) {
+    var frames = state.radarFrames;
+    if (!frames.length) return -1;
+    // past frames cover ~ -2h..now, nowcast ~ now..+30/60 min; map 0..+2h across the loop
+    var n = frames.length;
+    if (hour <= 2) return Math.min(n - 1, Math.floor((hour / 2) * n));
+    return n - 1;
+  }
+
+  function removeRadarLayers() {
+    ['wx-radar-deck', 'wx-radar-deckb'].forEach(removeLayerSafe);
+    ['wx-radar-deck-src', 'wx-radar-deck-srcb'].forEach(removeSourceSafe);
+    state.radarSlot = '';
+    state.radarFrameIdx = -1;
+  }
+
   function toggleRadarDeck(on) {
     state.showRadar = on;
     if (!on) {
-      if (map.getLayer('wx-radar-deck')) map.setLayoutProperty('wx-radar-deck', 'visibility', 'none');
+      ['wx-radar-deck', 'wx-radar-deckb'].forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); });
       return;
     }
-    if (state.radarLoaded && map.getLayer('wx-radar-deck')) {
-      map.setLayoutProperty('wx-radar-deck', 'visibility', 'visible');
+    if (state.radarLoaded && state.radarFrames.length) {
+      ['wx-radar-deck', 'wx-radar-deckb'].forEach(function (id) { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'visible'); });
+      if (!map.getLayer('wx-radar-deck') && !map.getLayer('wx-radar-deckb')) showRadarFrame(Math.max(0, radarFrameForHour(state.playT)));
       return;
     }
     fetch('https://api.rainviewer.com/public/weather-maps.json')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
         if (!d || !d.radar || !d.radar.past || !d.radar.past.length) return;
-        var latest = d.radar.past[d.radar.past.length - 1];
-        var tileUrl = (d.host || 'https://tilecache.rainviewer.com') + latest.path + '/256/{z}/{x}/{y}/2/1_1.png';
-        removeLayerSafe('wx-radar-deck');
-        removeSourceSafe('wx-radar-deck-src');
-        map.addSource('wx-radar-deck-src', {
-          type: 'raster',
-          tiles: [tileUrl],
-          tileSize: 256,
-          maxzoom: 7,
-          attribution: 'Weather radar by RainViewer'
-        });
-        var beforeId = map.getLayer('wx-clouds-low') ? 'wx-clouds-low' : undefined;
-        map.addLayer({
-          id: 'wx-radar-deck',
-          type: 'raster',
-          source: 'wx-radar-deck-src',
-          paint: { 'raster-opacity': 0.58 }
-        }, beforeId);
+        state.radarFrames = d.radar.past.concat(d.radar.nowcast || []);
+        state.radarPastCount = d.radar.past.length;
+        state.radarHost = d.host || 'https://tilecache.rainviewer.com';
         state.radarLoaded = true;
+        removeRadarLayers();
+        if (!state.showRadar) return;
+        var latest = state.radarPastCount - 1;
+        showRadarFrame(state.playing ? 0 : latest);
       })
       .catch(function () {});
   }
 
+  /* ==== Forecast Playback (48 h hourly, from the single payload — zero extra fetches) ==== */
+  var HOUR_MS_1X = 650; // one forecast hour per 650 ms at 1×
+  var FRAME_MS = 80;    // ~12.5 fps GeoJSON updates while playing
+
+  function updatePlayUi() {
+    var pb = document.getElementById('wx-play-btn');
+    if (pb) {
+      pb.textContent = state.playing ? '❚❚ Pause' : '▶ Play';
+      pb.classList.toggle('playing', state.playing);
+      pb.setAttribute('aria-pressed', String(state.playing));
+      pb.setAttribute('aria-label', state.playing ? 'Pause forecast playback' : 'Play forecast into the future');
+    }
+    var sb = document.getElementById('wx-speed-btn');
+    if (sb) { sb.textContent = state.speed + '×'; sb.setAttribute('aria-label', 'Playback speed ' + state.speed + '×, tap to change'); }
+  }
+
+  function stopPlayback() {
+    state.playing = false;
+    if (state.playTimer) { clearInterval(state.playTimer); state.playTimer = 0; }
+    updatePlayUi();
+  }
+
+  function playbackTick() {
+    if (!state.playing) return;
+    if (document.hidden) return;
+    var now = performance.now();
+    var dt = Math.min(500, now - state.playLast);
+    state.playLast = now;
+    var t = state.playT + (dt / HOUR_MS_1X) * state.speed;
+    if (t >= 48.999) t = 0; // loop cleanly back to Now after +48h
+    state.playT = t;
+    var hr = Math.min(48, Math.floor(t + 1e-6));
+    if (hr !== state.hourOffset || state.playSnapDirty) {
+      state.playSnapDirty = false;
+      renderHour(hr, t);
+    } else {
+      var snap = getHourSnapshot(hr);
+      if (snap && state.mode3d && state.showClouds) renderVolumetricLayers(snap, t);
+    }
+    if (state.showRadar && state.radarFrames.length) {
+      var step = Math.floor(now / (520 / state.speed));
+      if (step !== state.radarStep) { state.radarStep = step; showRadarFrame(state.radarFrameIdx + 1); }
+    }
+  }
+
+  function startPlayback() {
+    if (!state.payload || state.offline) return;
+    if (state.playT >= 48.5 || state.hourOffset >= 48) state.playT = 0;
+    state.playing = true;
+    state.playLast = performance.now();
+    if (state.playTimer) clearInterval(state.playTimer);
+    state.playTimer = setInterval(playbackTick, FRAME_MS);
+    if (state.showRadar && state.radarFrames.length) showRadarFrame(0);
+    updatePlayUi();
+  }
+
+  function togglePlayback() { if (state.playing) stopPlayback(); else startPlayback(); }
+
+  function cycleSpeed() {
+    state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 4 : 1;
+    updatePlayUi();
+  }
+
   /* ==== Render Forecast Summary Card & Scrubber ==== */
-  function renderSnapshot(hIdx) {
-    state.horizonIdx = hIdx;
+  function renderHour(hour, tH) {
+    var off = Math.max(0, Math.min(48, Math.round(hour)));
+    state.hourOffset = off;
+    if (tH == null) tH = off;
+    state.playT = tH;
+    var pIdx = nearestPresetIdx(off);
+    state.horizonIdx = pIdx;
     document.querySelectorAll('.wx-h-btn').forEach(function (b) {
-      b.classList.toggle('active', Number(b.dataset.hIdx) === hIdx);
+      b.classList.toggle('active', Number(b.dataset.hIdx) === pIdx);
     });
     var rangeEl = document.getElementById('wx-scrub-range');
-    if (rangeEl && Number(rangeEl.value) !== hIdx) rangeEl.value = String(hIdx);
+    if (rangeEl && Number(rangeEl.value) !== off) rangeEl.value = String(off);
+    var ro = document.getElementById('wx-hour-readout');
+    if (ro) ro.textContent = '+' + off + 'h';
 
     var offBanner = document.getElementById('wx-offline-banner');
     if (offBanner) offBanner.hidden = !state.offline;
@@ -607,8 +979,9 @@
     var locEl = document.getElementById('wx-loc-title');
     if (locEl) locEl.textContent = state.locLabel;
 
-    var snap = getHorizonSnapshot(hIdx);
+    var snap = getHourSnapshot(off);
     if (!snap || state.offline) {
+      stopPlayback();
       document.getElementById('wx-horizon-stamp').textContent = state.offline ? 'Offline · no live feed' : 'Loading…';
       document.getElementById('wx-m-temp').textContent = '—';
       document.getElementById('wx-m-rain').textContent = '—';
@@ -620,10 +993,10 @@
       return;
     }
 
-    document.getElementById('wx-horizon-stamp').textContent = snap.label + ' · ' + snap.stamp;
+    document.getElementById('wx-horizon-stamp').textContent = snap.label + (snap.clock ? ' · ' + snap.clock : '') + ' AEST';
     document.getElementById('wx-m-temp').textContent = snap.tempC.toFixed(1) + ' °C';
     document.getElementById('wx-m-rain').textContent = snap.rainMm.toFixed(1) + ' mm (' + Math.round(snap.rainProb) + '%)';
-    document.getElementById('wx-m-wind').textContent = Math.round(snap.windKmh) + ' km/h ' + degToCompass(snap.windDir);
+    document.getElementById('wx-m-wind').textContent = Math.round(snap.windKmh) + ' ' + degToCompass(snap.windDir) + ' · G' + Math.round(snap.gustKmh);
     document.getElementById('wx-m-cloud').textContent = Math.round(snap.cloudPct) + '%';
 
     var haz = classifyHazards(snap);
@@ -632,9 +1005,20 @@
         esc(h.name) + ': ' + esc(h.label) + '</span>';
     }).join('');
 
-    renderVolumetricLayers(snap);
+    renderVolumetricLayers(snap, tH);
     if (state.mode3d && state.showWind) startWindAnim(snap.windKmh, snap.windDir);
     else stopWindAnim();
+
+    if (state.showRadar && state.radarFrames.length && !state.playing && off <= 2) {
+      var fi = radarFrameForHour(off);
+      if (fi >= 0) showRadarFrame(fi);
+    }
+  }
+
+  // Back-compat: preset index (0..5) -> hour
+  function renderSnapshot(hIdx) {
+    var idx = Number(hIdx) || 0;
+    renderHour(PRESET_HOURS[idx] != null ? PRESET_HOURS[idx] : 0);
   }
 
   /* ==== On-Demand Single-Payload Forecast Fetch (ZERO polling) ==== */
@@ -663,12 +1047,12 @@
         state.fetchCount += 1;
         SOURCES[0].asOf = state.fetchedAt;
         renderAttribution();
-        renderSnapshot(state.horizonIdx);
+        renderHour(state.hourOffset);
       })
       .catch(function () {
         state.offline = true;
         state.payload = null;
-        renderSnapshot(state.horizonIdx);
+        renderHour(state.hourOffset);
       })
       .finally(function () {
         state.fetching = false;
@@ -695,7 +1079,7 @@
     if (state.mode3d) {
       try { if (map.getSource('dem-src')) map.setTerrain({ source: 'dem-src', exaggeration: 1.4 }); } catch (_) {}
       map.easeTo({ pitch: 60, bearing: -18, duration: 480 });
-      renderSnapshot(state.horizonIdx);
+      renderHour(state.hourOffset);
     } else {
       stopOrbit();
       stopWindAnim();
@@ -838,15 +1222,15 @@
 
   document.getElementById('wx-tog-clouds').addEventListener('change', function (e) {
     state.showClouds = e.target.checked;
-    renderSnapshot(state.horizonIdx);
+    renderHour(state.hourOffset);
   });
   document.getElementById('wx-tog-wind').addEventListener('change', function (e) {
     state.showWind = e.target.checked;
-    renderSnapshot(state.horizonIdx);
+    renderHour(state.hourOffset);
   });
   document.getElementById('wx-tog-hazards').addEventListener('change', function (e) {
     state.showHazards = e.target.checked;
-    renderSnapshot(state.horizonIdx);
+    renderHour(state.hourOffset);
   });
   document.getElementById('wx-tog-radar').addEventListener('change', function (e) {
     toggleRadarDeck(e.target.checked);
@@ -861,16 +1245,22 @@
 
   document.querySelectorAll('.wx-h-btn').forEach(function (b) {
     b.addEventListener('click', function () {
-      renderSnapshot(Number(b.dataset.hIdx) || 0);
+      var hr = b.dataset.hour != null ? Number(b.dataset.hour) : PRESET_HOURS[Number(b.dataset.hIdx) || 0];
+      renderHour(hr);
     });
   });
   document.getElementById('wx-scrub-range').addEventListener('input', function (e) {
-    renderSnapshot(Number(e.target.value) || 0);
+    renderHour(Number(e.target.value) || 0);
   });
+  var playBtn = document.getElementById('wx-play-btn');
+  if (playBtn) playBtn.addEventListener('click', togglePlayback);
+  var speedBtn = document.getElementById('wx-speed-btn');
+  if (speedBtn) speedBtn.addEventListener('click', cycleSpeed);
+  updatePlayUi();
 
   window.addEventListener('resize', function () {
     if (state.mode3d && state.showWind && state.payload && !document.hidden) {
-      var snap = getHorizonSnapshot(state.horizonIdx);
+      var snap = getHourSnapshot(state.hourOffset);
       if (snap) startWindAnim(snap.windKmh, snap.windDir);
     }
   });
@@ -884,6 +1274,9 @@
     VERSION: V,
     set3DMode: set3DMode,
     setHorizon: renderSnapshot,
+    setHour: renderHour,
+    play: startPlayback,
+    pause: stopPlayback,
     refresh: function () { return fetchWeather(state.center[0], state.center[1], state.locLabel); },
     getState: function () {
       return {
@@ -892,6 +1285,16 @@
         baseId: state.baseId,
         horizonIdx: state.horizonIdx,
         horizonLabel: (HORIZONS[state.horizonIdx] || HORIZONS[0]).label,
+        hourOffset: state.hourOffset,
+        hourLabel: state.hourOffset === 0 ? 'Now' : '+' + state.hourOffset + 'h',
+        playT: state.playT,
+        playing: state.playing,
+        speed: state.speed,
+        cloudFeatureCount: state.cloudFeatureCount,
+        cloudTypes: state.cloudTypes,
+        radarFrames: state.radarFrames.length,
+        radarFrameIdx: state.radarFrameIdx,
+        radarFrameSwitches: state.radarFrameSwitches,
         showClouds: state.showClouds,
         showWind: state.showWind,
         showHazards: state.showHazards,
@@ -899,6 +1302,8 @@
         offline: state.offline,
         hasPayload: !!state.payload,
         fetchCount: state.fetchCount,
+        drift: (function () { var sn = getHourSnapshot(state.hourOffset); return sn ? deckDrift(sn, state.playT, 1.0) : null; })(),
+        windTowardDeg: (function () { var sn = getHourSnapshot(state.hourOffset); return sn ? (sn.windDir + 180) % 360 : null; })(),
         center: state.center,
         locLabel: state.locLabel
       };

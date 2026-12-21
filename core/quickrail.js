@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Survey Sheet Quick-Switch Base-Layer Rail (v=20261221a).
+/* GeoFossick Suite — Shared Survey Sheet Quick-Switch Base-Layer Rail (v=20261221b).
    Used by both GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Compact Survey Sheet margin icon-tab rail on the map frame edge.
    - Single tap on Cycle button (or active tab) advances through base modes.
@@ -8,7 +8,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261221a';
+  var VERSION = '20261221b';
 
   var DEFAULT_MODES = [
     {

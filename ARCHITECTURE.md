@@ -1,6 +1,6 @@
 # GeoFossick Suite — Three-App Shared-Core Architecture
 
-**Version:** `20261221a`  
+**Version:** `20261221b`  
 **Target Device:** Red Magic 12 Pro (Snapdragon 8 Elite, 12 GB RAM, 512 GB storage) — 60 fps terrain viewer, ≤ 5 GB unified offline cache.  
 **Hosting:** Zero-bundler static PWA on GitHub Pages (shared origin, single Service Worker `sw.js`).
 

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GeoFossick 3D Weather — Volumetric Forecast, Wind &amp; Hazards</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest-weather.json">
+  <meta name="theme-color" content="#1d5b79">
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="core/theme.css?v=20261221b">
+  <link rel="stylesheet" href="weather.css?v=20261221b">
+</head>
+<body>
+  <div id="wx-map" aria-label="3D volumetric weather map"></div>
+  <canvas id="wx-wind-canvas" aria-hidden="true"></canvas>
+
+  <header id="wx-topbar">
+    <div class="wx-brand">
+      <b>3D Weather</b>
+      <span id="wx-mode-badge" class="wx-mode-badge">3D VOL</span>
+    </div>
+    <div class="wx-top-actions">
+      <button type="button" id="wx-mode-btn" class="wx-btn active" aria-pressed="true" title="Toggle 3D Volumetric Weather and 2D Survey Sheet">3D / 2D</button>
+      <button type="button" id="wx-orbit-btn" class="wx-btn" aria-pressed="false" title="Slow camera orbit in 3D mode">Orbit</button>
+      <button type="button" id="wx-refresh-btn" class="wx-btn" title="Refresh live weather on demand (no background polling)">↻</button>
+      <button type="button" id="wx-drawer-btn" class="wx-btn" aria-expanded="false" title="Layers, Location Search, Regions & Suite">Menu</button>
+      <button type="button" id="wx-src-btn" class="wx-btn" aria-expanded="false" title="Data sources, licences and data-as-of">Src</button>
+    </div>
+  </header>
+
+  <aside id="wx-drawer" class="collapsed" aria-label="3D Weather layers and regions">
+    <div class="wx-sec">
+      <h2>Location &amp; Coordinates</h2>
+      <div id="wx-search-slot"></div>
+      <p class="wx-small">Supports offline DD, DMS &amp; DDM coordinates or place names across Australia. Zero background polling.</p>
+    </div>
+
+    <div class="wx-sec">
+      <h2>3D Volumetric Layers</h2>
+      <label class="wx-chk-row"><input type="checkbox" id="wx-tog-clouds" checked> Volumetric Cloud &amp; Rain Columns</label>
+      <label class="wx-chk-row"><input type="checkbox" id="wx-tog-wind" checked> Animated Wind Streamlines</label>
+      <label class="wx-chk-row"><input type="checkbox" id="wx-tog-hazards" checked> Extruded Hazard Spikes (Heat / Flood / Fire / Wind)</label>
+      <label class="wx-chk-row"><input type="checkbox" id="wx-tog-radar"> Rain Radar Deck (RainViewer, on-demand)</label>
+      <div style="margin-top:6px;display:flex;gap:6px;align-items:center">
+        <label for="wx-base-sel" style="font-size:11.5px;font-weight:600">Base:</label>
+        <select id="wx-base-sel" style="flex:1;padding:4px 6px;border:1px solid #2B2015;border-radius:4px;background:#fbf6e8;font:12px system-ui,sans-serif"></select>
+      </div>
+    </div>
+
+    <div class="wx-sec">
+      <h2>SEQ &amp; Corridor Jumps (14 LGAs)</h2>
+      <div id="wx-regions" class="wx-reg-grid"></div>
+    </div>
+
+    <div class="wx-sec">
+      <h2>Official Warning Feeds (On-Demand)</h2>
+      <p class="wx-small" style="margin-top:0">Direct official links — no background polling, no unverified feeds.</p>
+      <div class="wx-warn-links">
+        <a class="gf-suite-pill" href="http://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
+        <a class="gf-suite-pill" href="https://www.qfes.qld.gov.au/Current-Incidents" target="_blank" rel="noopener">QFES Fire Incidents ↗</a>
+        <a class="gf-suite-pill" href="https://www.rfs.nsw.gov.au/fire-information/fires-near-me" target="_blank" rel="noopener">NSW RFS Fires ↗</a>
+      </div>
+    </div>
+
+    <div class="wx-sec">
+      <div class="gf-suite-box" style="margin-top:0">
+        <span class="gf-suite-lbl">GeoFossick App Suite (shared core &amp; offline cache)</span>
+        <div id="wx-suite-slot"></div>
+      </div>
+    </div>
+  </aside>
+
+  <section id="wx-src-pop" hidden aria-label="Weather data sources and licences">
+    <div class="wx-src-hd">
+      <b>Sources, Licences &amp; Data-as-of</b>
+      <button type="button" id="wx-src-close" class="wx-btn" aria-label="Close sources">×</button>
+    </div>
+    <div id="wx-src-list"></div>
+  </section>
+
+  <div id="wx-credits" aria-live="polite"></div>
+
+  <section id="wx-dock" aria-label="Attributed volumetric forecast and time scrubber">
+    <div id="wx-offline-banner" class="wx-offline-banner" hidden>
+      Offline or live feed unavailable — showing no fabricated readings. Tap ↻ when back online.
+    </div>
+    <div class="wx-dock-hd">
+      <span id="wx-loc-title" class="wx-loc-title">Sunshine Coast · SE Queensland</span>
+      <span id="wx-horizon-stamp" class="wx-horizon-stamp">Now · loading…</span>
+    </div>
+    <div class="wx-metrics" id="wx-metrics">
+      <div class="wx-metric"><span class="k">Temp</span><span class="v" id="wx-m-temp">—</span></div>
+      <div class="wx-metric"><span class="k">Rain</span><span class="v" id="wx-m-rain">—</span></div>
+      <div class="wx-metric"><span class="k">Wind</span><span class="v" id="wx-m-wind">—</span></div>
+      <div class="wx-metric"><span class="k">Cloud</span><span class="v" id="wx-m-cloud">—</span></div>
+    </div>
+    <div class="wx-haz-row" id="wx-haz-row"></div>
+    <div class="wx-scrub-wrap">
+      <div class="wx-scrub-btns" role="group" aria-label="Forecast horizon">
+        <button type="button" class="wx-h-btn active" data-h-idx="0">Now</button>
+        <button type="button" class="wx-h-btn" data-h-idx="1">+3h</button>
+        <button type="button" class="wx-h-btn" data-h-idx="2">+6h</button>
+        <button type="button" class="wx-h-btn" data-h-idx="3">+12h</button>
+        <button type="button" class="wx-h-btn" data-h-idx="4">+24h</button>
+        <button type="button" class="wx-h-btn" data-h-idx="5">+48h</button>
+      </div>
+      <input type="range" id="wx-scrub-range" min="0" max="5" step="1" value="0" aria-label="Scrub forecast horizon">
+    </div>
+    <details id="wx-attr-details">
+      <summary>Source, licence &amp; data-as-of attribution ▾</summary>
+      <div class="wx-attr-body" id="wx-attr-body"></div>
+    </details>
+  </section>
+
+  <script src="vendor/maplibre-gl.js"></script>
+  <script src="core/rules.js?v=20261221b"></script>
+  <script src="core/storage.js?v=20261221b"></script>
+  <script src="core/engine.js?v=20261221b"></script>
+  <script src="core/search.js?v=20261221b"></script>
+  <script src="core/quickrail.js?v=20261221b"></script>
+  <script src="core/lidar_lod.js?v=20261221b"></script>
+  <script src="weather.js?v=20261221b"></script>
+</body>
+</html>

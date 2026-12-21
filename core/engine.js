@@ -1,11 +1,11 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261221a).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261221b).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261221a';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261221b';
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
   var QI = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/';
   var SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/';

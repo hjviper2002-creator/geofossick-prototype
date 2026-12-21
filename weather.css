@@ -1,0 +1,358 @@
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261221b).
+   Survey Sheet parchment & ink styling paired with DrillResults-inspired 3D volumetric weather. */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font: 13px/1.4 system-ui, -apple-system, sans-serif;
+  color: var(--ink, #2B2015);
+  background: var(--pp, #F4EBD3);
+}
+#wx-map {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #141c24;
+}
+#wx-wind-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 3;
+}
+#wx-wind-canvas[hidden] { display: none; }
+
+/* Top Survey Sheet bar */
+#wx-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: rgba(244, 235, 211, 0.95);
+  border-bottom: 2px solid #2B2015;
+  box-shadow: 0 2px 10px rgba(20, 14, 8, 0.22);
+}
+.wx-brand {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex: none;
+}
+.wx-brand b {
+  font: 700 14px/1.1 Georgia, serif;
+  color: #2B2015;
+  letter-spacing: 0.01em;
+}
+.wx-mode-badge {
+  font: 700 10px/1 system-ui, sans-serif;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #1d5b79;
+  color: #f7f4ec;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wx-mode-badge.is-2d {
+  background: #54432C;
+}
+.wx-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  flex: none;
+}
+.wx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1.5px solid #2B2015;
+  border-radius: 4px;
+  background: #fbf6e8;
+  color: #2B2015;
+  font: 600 11.5px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wx-btn:hover { background: #eadfc2; }
+.wx-btn.active {
+  background: #1d5b79;
+  border-color: #123c51;
+  color: #ffffff;
+}
+.wx-btn:disabled { opacity: 0.55; cursor: wait; }
+
+/* Clear top bar for MapLibre controls, LiDAR LOD badge & Quick-Switch Rail */
+.maplibregl-ctrl-top-right { top: 50px !important; }
+.maplibregl-ctrl-bottom-right { bottom: 232px !important; }
+body .gf-lod-badge { top: 56px; left: 10px; z-index: 7; }
+body .gf-lod-pop { top: 90px; left: 10px; z-index: 14; }
+body .gf-quick-rail { right: 8px; top: 152px; bottom: auto; z-index: 7; }
+body .gf-base-pill { bottom: 208px; z-index: 11; }
+
+/* Left slide-out Layers, Search, Regions & Suite Drawer */
+#wx-drawer {
+  position: fixed;
+  top: 48px;
+  left: 0;
+  bottom: 0;
+  width: min(326px, 90vw);
+  z-index: 15;
+  overflow-y: auto;
+  background: rgba(244, 235, 211, 0.97);
+  border-right: 2px solid #2B2015;
+  box-shadow: 4px 0 20px rgba(20, 14, 8, 0.34);
+  padding: 10px 12px 24px;
+  transition: transform 0.2s ease;
+}
+#wx-drawer.collapsed { transform: translateX(-105%); pointer-events: none; }
+.wx-sec {
+  margin-bottom: 11px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(43, 32, 21, 0.22);
+}
+.wx-sec:last-child { border-bottom: 0; margin-bottom: 0; }
+.wx-sec h2 {
+  margin: 0 0 6px;
+  font: 700 12.5px/1.2 Georgia, serif;
+  color: #2B2015;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.wx-chk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.wx-chk-row input { width: 15px; height: 15px; accent-color: #1d5b79; }
+.wx-reg-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.wx-reg-grid button {
+  padding: 4px 8px;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  border: 1px solid rgba(43, 32, 21, 0.45);
+  border-radius: 4px;
+  background: #fbf6e8;
+  color: #2B2015;
+  cursor: pointer;
+}
+.wx-reg-grid button:hover { background: #eadfc2; }
+.wx-small { font-size: 11px; color: #54432C; margin: 4px 0 0; }
+.wx-warn-links { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+
+/* Bottom Floating Survey Sheet Forecast, Volumetric Scale & Time-Scrubber Dock */
+#wx-dock {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  max-width: 560px;
+  z-index: 9;
+  background: rgba(244, 235, 211, 0.96);
+  border: 2px solid #2B2015;
+  border-radius: 6px;
+  box-shadow: 0 4px 20px rgba(16, 12, 8, 0.38), inset 0 0 0 1px rgba(43, 32, 21, 0.14);
+  padding: 8px 10px 9px;
+}
+.wx-dock-hd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  border-bottom: 1px solid rgba(43, 32, 21, 0.25);
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+}
+.wx-loc-title {
+  font: 700 13px/1.15 Georgia, serif;
+  color: #2B2015;
+}
+.wx-horizon-stamp {
+  font: 600 11px/1.1 system-ui, sans-serif;
+  color: #1d5b79;
+}
+.wx-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.wx-metric {
+  background: #fbf6e8;
+  border: 1px solid rgba(43, 32, 21, 0.25);
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.wx-metric .k {
+  display: block;
+  font: 700 9.5px/1.1 system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #54432C;
+}
+.wx-metric .v {
+  display: block;
+  font: 700 13px/1.2 system-ui, sans-serif;
+  color: #2B2015;
+  margin-top: 1px;
+}
+.wx-haz-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.wx-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font: 700 10.5px/1.2 system-ui, sans-serif;
+  border: 1px solid rgba(43, 32, 21, 0.25);
+  background: #fbf6e8;
+  color: #2B2015;
+}
+.wx-pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.wx-sev-low { border-color: #3b5bdb; background: #edf2ff; color: #1c3177; }
+.wx-sev-mod { border-color: #d97b00; background: #fff4df; color: #5c3400; }
+.wx-sev-high { border-color: #e8590c; background: #fff0e6; color: #6d2600; }
+.wx-sev-sev { border-color: #d90429; background: #ffe5e9; color: #6b0014; }
+
+.wx-scrub-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.wx-scrub-btns {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.wx-h-btn {
+  padding: 4px 2px;
+  border: 1px solid rgba(43, 32, 21, 0.4);
+  border-radius: 4px;
+  background: #fbf6e8;
+  color: #2B2015;
+  font: 700 11px/1.1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.wx-h-btn.active {
+  background: #1d5b79;
+  border-color: #123c51;
+  color: #ffffff;
+}
+#wx-scrub-range {
+  width: 100%;
+  margin: 0;
+  accent-color: #1d5b79;
+}
+.wx-offline-banner {
+  margin-bottom: 6px;
+  padding: 5px 8px;
+  background: #fff4df;
+  border-left: 3px solid #d97b00;
+  color: #5c3400;
+  font: 600 11px/1.3 system-ui, sans-serif;
+}
+.wx-offline-banner[hidden] { display: none; }
+
+#wx-attr-details {
+  margin-top: 5px;
+  font-size: 11px;
+  color: #54432C;
+}
+#wx-attr-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: #2B2015;
+}
+.wx-attr-body {
+  margin-top: 4px;
+  padding: 6px 8px;
+  background: #fbf6e8;
+  border: 1px solid rgba(43, 32, 21, 0.25);
+  border-radius: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+  line-height: 1.38;
+}
+
+/* Sources popover */
+#wx-src-pop {
+  position: fixed;
+  top: 52px;
+  right: 10px;
+  width: min(370px, calc(100vw - 20px));
+  max-height: 70vh;
+  overflow-y: auto;
+  z-index: 16;
+  background: rgba(244, 235, 211, 0.98);
+  border: 2px solid #2B2015;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(16, 12, 8, 0.4);
+  padding: 10px 12px;
+}
+#wx-src-pop[hidden] { display: none; }
+.wx-src-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #2B2015;
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+}
+.wx-src-hd b { font: 700 13.5px/1.1 Georgia, serif; }
+
+#wx-credits {
+  position: fixed;
+  left: 10px;
+  bottom: 232px;
+  z-index: 5;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: rgba(244, 235, 211, 0.85);
+  border: 1px solid rgba(43, 32, 21, 0.25);
+  font: 10px/1.2 system-ui, sans-serif;
+  color: #54432C;
+  max-width: calc(100vw - 120px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 480px) {
+  .wx-metrics { gap: 4px; }
+  .wx-metric .v { font-size: 12px; }
+  .wx-btn { padding: 5px 7px; font-size: 11px; }
+}

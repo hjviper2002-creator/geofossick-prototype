@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261222c) */
+/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261222d) */
 :root {
   --gf-bg: #e9e4d8;
   --gf-surface: rgba(255, 255, 255, 0.96);
@@ -243,7 +243,7 @@ details.gf-src summary::-webkit-details-marker {
   margin-top: 4px;
 }
 
-/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261222c) ==== */
+/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261222d) ==== */
 .gf-quick-rail {
   position: absolute;
   right: 12px;

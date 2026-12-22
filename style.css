@@ -658,7 +658,7 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-vb-sum{font-size:12.5px;background:rgba(75,0,130,.05);border-left:3px solid #4B0082;padding:5px 7px}
 .ar-vexp{font-style:italic}
 
-/* 20261222c Queensland mineral catalogue & region-aware filtering */
+/* 20261222d Queensland mineral catalogue & region-aware filtering */
 .srch-reg-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;background:#f4ebd3;border-bottom:1px solid #d5cfc2;font-size:11px;color:#4a443b}
 .srch-reg-btn{border:1px solid #b8ad98;background:#fff;color:#2b2015;border-radius:4px;padding:2px 6px;font-size:11px;cursor:pointer}
 .srch-badge,.gf-badge-warn{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;vertical-align:middle}

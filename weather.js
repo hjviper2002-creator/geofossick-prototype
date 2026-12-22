@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222c).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222d).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261222c';
+  var V = '20261222d';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -448,7 +448,7 @@
     ];
   }
 
-  /* ==== Sculpted physically realistic 3D cloud formations (20261222c) ====
+  /* ==== Sculpted physically realistic 3D cloud formations (20261222d) ====
      Organic multi-lobed outlines, formation types from cloud_cover_low/mid/high,
      precipitation and weather_code, advected along the forecast wind vector.
      Layers: wx-clouds-low (low cumulus / stratocumulus / CB bodies + turrets),
@@ -466,7 +466,7 @@
   var WIDE_W = 0.45, WIDE_H = 0.35; // viewport span above which 5-point multi-location sampling is used
   // Visible ground span of a pitched 3D camera is the trapezoid on screen; cap how far toward the horizon it reaches
   var VISIBLE_CAP = 2.4;
-  // 20261222c: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
+  // 20261222d: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
   function fieldW() { return state.fieldBounds ? state.fieldBounds.w : FIELD_W; }
   function fieldH() { return state.fieldBounds ? state.fieldBounds.h : FIELD_H; }
   function fieldScaleK() {
@@ -546,7 +546,7 @@
     return state.fieldBounds;
   }
 
-  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261222c) ==== */
+  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261222d) ==== */
   var RAIN_BANDS = [
     { id: 'dry', label: 'Dry', base: '#e2e8f0', mid: '#f1f5f9', crown: '#ffffff', shaft: '#e2e8f0' },
     { id: 'trace', label: 'Trace', base: '#60a5fa', mid: '#7db4fb', crown: '#ffffff', shaft: '#38bdf8' },

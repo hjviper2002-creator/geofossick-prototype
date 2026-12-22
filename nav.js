@@ -1,15 +1,18 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222c).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222d).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
-   red/black Avoid routing hard no-go, verified attribution, GPS-origin routing, no background polling. */
+   red/black Avoid routing hard no-go, verified attribution (collapsed Source ▸ chevron), GPS-origin routing, no background polling. */
 (function () {
   'use strict';
 
-  var V = '20261222c';
+  var V = '20261222d';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
+
+  // Tell trails.js that nav.js owns unified tap + 0.2 s press-and-hold popups
+  window.__navHandlesTrailPopups = true;
 
   if (S) S.touchMeta('nav');
 
@@ -24,12 +27,34 @@
     { name: 'SEQ Waterholes, Falls, Camps & Trailheads (Outdoor Adventure Oz)', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
     { name: 'SEQ Fuel Stations & Trail Packs (r31, r30, r20_w)', source: 'QPWS / QLD Roads & Tracks (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
     { name: 'SEQ Local Government Boundaries (14 LGAs)', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
-    { name: 'AWS Terrarium Elevation Tiles (3D DEM)', source: 'Mapzen / AWS Terrain Tiles (SRTM, GA, USGS)', licence: 'Open Data / Public Domain', asOf: '2026-12-16' }
+    { name: 'AWS Terrarium Elevation Tiles (3D DEM & On-Device Grading)', source: 'Mapzen / AWS Terrain Tiles (SRTM, GA, USGS)', licence: 'Open Data / Public Domain', asOf: '2026-12-16' },
+    { name: 'SEQ Rock Climbing Crags (13 licence-verified sites)', source: 'OpenStreetMap (ODbL 1.0), QPWS / DETSI / QLD Place Names Gazetteer & Brisbane City Council (CC BY 4.0)', licence: 'ODbL 1.0 / CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-22' },
+    { name: 'SEQ Park Camping Status, Designated Campsites, Day-Use & Free Gov Camps', source: 'QPWS Camping Permits & Park Pages (CC BY 4.0), Brisbane City Council (CC BY 4.0), QSpatial Tenure (CC BY 4.0), OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-22' },
+    { name: 'SEQ Fishing Waters (WildNet Species Grid, SIPS Dams, DAF QLD Closures, Boat Ramps, FHAs)', source: 'State of Queensland (DETSI WildNet, DPI SIPS & Stocking Records, Fisheries Declaration 2019, QSpatial) CC BY 4.0; OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-22' }
   ];
 
   var srcListEl = document.getElementById('nav-src-list');
   if (srcListEl && R) {
     srcListEl.innerHTML = SOURCES.map(function (s) { return R.formatAttribution(s); }).join('');
+  }
+
+  // Collapsed Source ▸ chevron pattern inside every popup
+  function popSrc(source, licence, asOf, url) {
+    var esc = R.esc;
+    return '<details class="nav-pop-src"><summary>Source ▸</summary><div class="nav-pop-src-body">' +
+      '<div><b>Source:</b> ' + esc(source || 'Verified open dataset') + '</div>' +
+      '<div><b>Licence:</b> ' + esc(licence || 'CC BY 4.0') + '</div>' +
+      '<div><b>Data as of:</b> ' + esc(asOf || '2026-12-22') + '</div>' +
+      (url ? '<div><a href="' + esc(url) + '" target="_blank" rel="noopener">Official source ↗</a></div>' : '') +
+      '</div></details>';
+  }
+
+  function parseJsonProp(val) {
+    if (Array.isArray(val) || (val && typeof val === 'object')) return val;
+    if (typeof val === 'string' && (val[0] === '[' || val[0] === '{')) {
+      try { return JSON.parse(val); } catch (_) { return null; }
+    }
+    return null;
   }
 
   // Parse optional ?lat=&lon=&zoom= deep links (e.g. from Log app "Open in Adventure Oz")
@@ -55,10 +80,13 @@
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
-  var state = {
+  var state = window.__navState = {
     mode: 'walk',
+    gradingOn: false,
+    campFilter: 'all',
     baseId: 'sat',
     avoidData: null,
+    parkLookup: null,
     routeStart: null,
     routeEnd: null,
     tapStage: null, // 'start' | 'end' | null
@@ -153,12 +181,113 @@
     }
     var speedKmh = state.mode === '4wd' ? 28 : state.mode === 'bike' ? 35 : 4.2;
     var estMin = Math.max(1, Math.round((distKm / speedKmh) * 60));
-    statusEl.innerHTML = '<b>' + distKm.toFixed(2) + ' km</b> (' + state.mode + ', ~' + estMin + ' min est.) · Clear of Avoid zones. Check amber tenure before entering.';
+    statusEl.innerHTML = '<b>' + distKm.toFixed(2) + ' km</b> (' + R.esc(state.mode) + ', ~' + estMin + ' min est.) · Clear of Avoid zones. Check amber tenure before entering.';
   }
 
   function addMarker(lngLat, color, label) {
     var m = new maplibregl.Marker({ color: color }).setLngLat(lngLat).setPopup(new maplibregl.Popup().setText(label)).addTo(map);
     state.markers.push(m);
+  }
+
+  // Render difficulty grading legend inside drawer (4WD / Hiking / Trail Bike)
+  function renderGradeLegend(stats, activeMap) {
+    var el = document.getElementById('nav-grade-legend');
+    if (!el) return;
+    if (!state.gradingOn || !window.gfTrails) {
+      el.hidden = true;
+      return;
+    }
+    var T = window.gfTrails.TYPES;
+    var C = window.gfTrails.COLORS || ['#2f9e44', '#f59f00', '#e8590c', '#c92a2a'];
+    var activeTypes = Object.keys(T).filter(function (k) { return activeMap ? activeMap[k] : (k === state.mode); });
+    if (!activeTypes.length) activeTypes = [state.mode === '4wd' || state.mode === 'bike' ? state.mode : 'walk'];
+    var t = activeTypes[0];
+    var info = T[t] || T.walk;
+    var st = stats || window.gfTrails.stats || { sections: 0, tracks: 0 };
+    el.innerHTML =
+      '<b>' + R.esc(info.name) + ' — On-Device Difficulty</b>' +
+      '<div class="nav-leg-row">' +
+      '<span><span class="nav-sw" style="background:' + C[0] + '"></span>Easy (&lt;' + info.slope[0] + '%)</span>' +
+      '<span><span class="nav-sw" style="background:' + C[1] + '"></span>Moderate (&lt;' + info.slope[1] + '%)</span>' +
+      '<span><span class="nav-sw" style="background:' + C[2] + '"></span>Hard (&lt;' + info.slope[2] + '%)</span>' +
+      '<span><span class="nav-sw" style="background:' + C[3] + '"></span>Expert (≥' + info.slope[2] + '%)</span>' +
+      '<span><span class="nav-sw" style="background:#64748b"></span>Ungraded</span>' +
+      '</div>' +
+      '<div class="nav-small">Computed on device from 30 m DEM + track surface/class (zoom 11+): <b>' + st.sections + '</b> sections on <b>' + st.tracks + '</b> tracks graded. Tap or 0.2 s hold any track for section grade.</div>';
+    el.hidden = false;
+  }
+
+  function renderClimbLegend(on) {
+    var el = document.getElementById('nav-climb-legend');
+    if (!el) return;
+    if (!on) { el.hidden = true; return; }
+    el.innerHTML =
+      '<b>Rock Climbing — Ewbank Rubric (13 SEQ crags)</b>' +
+      '<div class="nav-leg-row">' +
+      '<span><span class="nav-sw nav-sw-dot" style="background:#2e8b57"></span>Easy (≤15)</span>' +
+      '<span><span class="nav-sw nav-sw-dot" style="background:#1e88e5"></span>Moderate (16–20)</span>' +
+      '<span><span class="nav-sw nav-sw-dot" style="background:#d32f2f"></span>Hard (21–25)</span>' +
+      '<span><span class="nav-sw nav-sw-dot" style="background:#1a1a1a"></span>Extreme (26+)</span>' +
+      '<span><span class="nav-sw nav-sw-dot" style="background:#64748b"></span>Ungraded</span>' +
+      '</div>' +
+      '<div class="nav-alert-closed"><b>Active Closure:</b> Mount Beerwah CLOSED 22–29 Dec 2026 (QPWS park alert). Respect Gubbi Gubbi / Jinibara cultural guidance at Glass House Mountains.</div>' +
+      '<div class="nav-small">All 13 SEQ crags are honestly tagged <b>Ungraded</b> (0 open-licence Ewbank grades in OSM). Amber ring = protected area (7 sites). <a href="https://www.thecrag.com/" target="_blank" rel="noopener">TheCrag (external link only) ↗</a> · <a href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">QPWS Alerts ↗</a></div>';
+    el.hidden = false;
+  }
+
+  function renderCampLegend(on) {
+    var el = document.getElementById('nav-camp-legend');
+    var filt = document.getElementById('nav-camp-filter');
+    if (filt) filt.hidden = !on;
+    if (!el) return;
+    if (!on) { el.hidden = true; return; }
+    el.innerHTML =
+      '<b>Park Camping Status (Amber Protected Estate)</b>' +
+      '<div class="nav-leg-row">' +
+      '<span class="nav-badge nav-badge-blue">Bush camping (8)</span>' +
+      '<span class="nav-badge nav-badge-purple">Designated only (24)</span>' +
+      '<span class="nav-badge nav-badge-red">No camping (24)</span>' +
+      '<span class="nav-badge nav-badge-slate">Check QPWS (308)</span>' +
+      '</div>' +
+      '<div class="nav-small">Protected land stays <b>amber (#d97b00, never green)</b>. Tap or 0.2 s hold a park for camping rules &amp; the 36 official QPWS camping areas without published coordinates (listed without fake points). <a href="https://qpws.usedirect.com/QPWS/" target="_blank" rel="noopener">QPWS Bookings ↗</a></div>';
+    el.hidden = false;
+  }
+
+  function updateFishLegend() {
+    var el = document.getElementById('nav-fish-legend');
+    if (!el) return;
+    var any = ['seq_fish_sips', 'seq_fish_closures', 'seq_fish_species', 'seq_fish_access', 'seq_fish_fha'].some(function (k) {
+      var c = document.querySelector('#nav-drawer input[data-layer="' + k + '"]');
+      return c && c.checked;
+    });
+    if (!any) { el.hidden = true; return; }
+    el.innerHTML =
+      '<b>SEQ Fishing Waters &amp; DAF QLD Rules</b>' +
+      '<div class="nav-alert-warn"><b>No-take:</b> Australian lungfish &amp; Mary River cod (release immediately). <b>Noxious pests:</b> tilapia, carp, gambusia, weatherloach — must NOT be returned to water or used as bait.</div>' +
+      '<div class="nav-small">SIPS dams require a <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/dams/stocked-impoundment-permits/locations" target="_blank" rel="noopener">SIPS permit ↗</a>. Closures are approximate traces from the <a href="https://www.legislation.qld.gov.au/view/whole/html/inforce/current/sl-2019-0076" target="_blank" rel="noopener">Fisheries Declaration 2019 ↗</a> — check <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/qld-fishing-app" target="_blank" rel="noopener">Qld Fishing 2.0 ↗</a> before fishing.</div>';
+    el.hidden = false;
+  }
+
+  function setGrading(on, modeOverride) {
+    state.gradingOn = !!on;
+    var chk = document.getElementById('nav-grading-chk');
+    if (chk) chk.checked = state.gradingOn;
+    if (!window.gfTrails) return;
+    if (!state.gradingOn) {
+      window.gfTrails.close();
+      renderGradeLegend(null, null);
+      return;
+    }
+    var t = modeOverride || state.mode;
+    if (t !== 'walk' && t !== '4wd' && t !== 'bike') t = 'walk';
+    window.gfTrails.open([t], {
+      indexUrl: 'data/nav-seq/trails/index.json',
+      replace: true,
+      suppressFloatingPanel: true,
+      onUpdate: function (stats, activeMap) { renderGradeLegend(stats, activeMap); }
+    }).then(function () {
+      renderGradeLegend(window.gfTrails.stats, window.gfTrails.active);
+    }).catch(function () {});
   }
 
   map.on('load', function () {
@@ -202,7 +331,7 @@
         var cls = R.classifyTenure(verbatim);
         new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(
           '<div class="gf-tenure-banner"><b>' + R.esc(cls.verbatim) + '</b><br>' + R.esc(cls.notice) + '</div>' +
-          R.formatAttribution(SOURCES[2])
+          popSrc(SOURCES[2].source, SOURCES[2].licence, SOURCES[2].asOf)
         ).addTo(map);
       });
     }).catch(function () {});
@@ -218,14 +347,6 @@
         id: 'lyr-poi-nsw', type: 'circle', source: 'ov-poi-nsw',
         paint: { 'circle-radius': 5, 'circle-color': '#1d5b79', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#ffffff' }
       });
-      map.on('click', 'lyr-poi-nsw', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
-        var p = (e.features && e.features[0] && e.features[0].properties) || {};
-        new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
-          '<b>' + R.esc(p.name || p.title || 'Point of Interest') + '</b>' +
-          (p.category || p.type ? '<div>' + R.esc(p.category || p.type) + '</div>' : '') +
-          R.formatAttribution(SOURCES[2])
-        ).addTo(map);
-      });
     }).catch(function () {});
 
     // 6. Avoid layer (red/black hatch, routing-only hard no-go, never masks tenure/POIs)
@@ -240,7 +361,7 @@
         var p = (e.features && e.features[0] && e.features[0].properties) || {};
         new maplibregl.Popup({ maxWidth: '280px' }).setLngLat(e.lngLat).setHTML(
           '<div class="gf-avoid-banner"><b>Avoid Zone (Routing No-Go)</b><br>' + R.esc(p.name || p.reason || 'Official restricted or open-shaft area') + '</div>' +
-          R.formatAttribution(SOURCES[3])
+          popSrc(SOURCES[3].source, SOURCES[3].licence, SOURCES[3].asOf)
         ).addTo(map);
       });
     }).catch(function () {});
@@ -307,10 +428,34 @@
 
   map.on('moveend', updateCredits);
 
-  /* ==== 20261222c: unified POI inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
-  var POI_LAYERS = ['lyr-seq-waterholes', 'lyr-seq-access', 'lyr-seq-fuel', 'lyr-poi-nsw'];
+  /* ==== 20261222d: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  var POINT_LAYERS = [
+    'lyr-seq-climbing',
+    'lyr-seq-camp-sites',
+    'lyr-seq-free-camps',
+    'lyr-seq-rest-areas',
+    'lyr-seq-day-use',
+    'lyr-seq-fish-sips-pt',
+    'lyr-seq-fish-access',
+    'lyr-seq-waterholes',
+    'lyr-seq-access',
+    'lyr-seq-fuel',
+    'lyr-poi-nsw'
+  ];
+  var LINE_LAYERS = [
+    'lyr-seq-fish-closures',
+    'gf-trails-graded',
+    'gf-trails-base'
+  ];
+  var POLY_LAYERS = [
+    'lyr-seq-fish-sips-fill',
+    'lyr-seq-fish-fha-fill',
+    'lyr-seq-fish-species-fill',
+    'lyr-seq-park-camping-fill'
+  ];
   var poiPopup = null;
   var poiShownAt = 0;
+
   function poiLatLon(f, lngLat) {
     var ll = lngLat;
     try {
@@ -318,63 +463,310 @@
     } catch (_) {}
     return ll;
   }
+
+  function campBadgeClass(status) {
+    if (status === 'bush_camping_allowed') return 'nav-badge-blue';
+    if (status === 'designated_only') return 'nav-badge-purple';
+    if (status === 'no_camping') return 'nav-badge-red';
+    return 'nav-badge-slate';
+  }
+
+  function findUnlocatedForPark(p) {
+    if (!state.parkLookup || !Array.isArray(state.parkLookup.unlocated_official_camping_areas)) return [];
+    var url = p.qpws_park_url || '';
+    var pname = String(p.name || '').toLowerCase();
+    return state.parkLookup.unlocated_official_camping_areas.filter(function (u) {
+      if (url && u.qpws_url && u.qpws_url.indexOf(url + '/') === 0) return true;
+      if (u.park_hint && pname && pname.indexOf(String(u.park_hint).toLowerCase()) >= 0) return true;
+      return false;
+    });
+  }
+
   function poiHtml(layerId, p, ll) {
     var esc = R.esc;
     var coords = '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
+
+    // 1. Rock Climbing crags (GEO-65)
+    if (layerId === 'lyr-seq-climbing') {
+      var styles = parseJsonProp(p.styles) || [];
+      var isProt = p.is_protected_area === true || p.is_protected_area === 'true';
+      var isClosed = p.closure_status === 'closed';
+      var statusBadge = isClosed
+        ? '<span class="nav-badge nav-badge-red">CLOSED (QPWS Alert)</span>'
+        : p.closure_status === 'open'
+          ? '<span class="nav-badge nav-badge-blue">No Active Park Alerts</span>'
+          : '<span class="nav-badge nav-badge-slate">Check Park Alerts</span>';
+      var gradeBadge = '<span class="nav-badge" style="background:' + esc(p.difficulty_color || '#64748b') + '">' + esc(p.difficulty_label || 'Ungraded') + '</span>';
+      var tenureHtml = isProt
+        ? '<div class="gf-tenure-banner" style="margin:5px 0"><b>' + esc(p.tenure_verbatim || 'Protected Area') + (p.tenure_name ? ' · ' + esc(p.tenure_name) : '') + '</b><br>Observe and identify only, specimen removal prohibited.</div>'
+        : '<div class="nav-small" style="margin:3px 0">Tenure: <b>' + esc(p.tenure_verbatim || 'Tenure unverified — check land access') + '</b></div>';
+      return '<b>🪨 ' + esc(p.name || 'Climbing Crag') + '</b>' +
+        '<div class="nav-small">' + esc((p.region || '') + (p.lga ? ' · ' + p.lga : '')) + '</div>' +
+        '<div style="margin:4px 0">' + gradeBadge + ' ' + statusBadge + '</div>' +
+        '<div class="nav-small">Ewbank grades: <b>Ungraded</b> (0 open-licence grades in OSM)' + (styles.length ? ' · Styles: ' + esc(styles.join(', ')) : '') + '</div>' +
+        (isClosed && p.closure_detail ? '<div class="nav-alert-closed"><b>' + esc(p.closure_detail) + '</b></div>' : '') +
+        (p.access_notice ? '<div class="nav-alert-warn">' + esc(p.access_notice) + '</div>' : '') +
+        tenureHtml +
+        '<div class="nav-small">' +
+        (p.official_url ? '<a href="' + esc(p.official_url) + '" target="_blank" rel="noopener">Official page ↗</a> · ' : '') +
+        (p.park_alerts_url ? '<a href="' + esc(p.park_alerts_url) + '" target="_blank" rel="noopener">QPWS Alerts ↗</a> · ' : '') +
+        '<a href="https://www.thecrag.com/" target="_blank" rel="noopener">TheCrag (link only) ↗</a></div>' +
+        coords + popSrc(p.source || SOURCES[8].source, p.licence || SOURCES[8].licence, p.data_as_of || '2026-12-22', p.official_url);
+    }
+
+    // 2. Graded & ungraded track sections (GEO-65)
+    if (layerId === 'gf-trails-graded' || layerId === 'gf-trails-base') {
+      var T = (window.gfTrails && window.gfTrails.TYPES) || {};
+      var C = (window.gfTrails && window.gfTrails.COLORS) || ['#2f9e44', '#f59f00', '#e8590c', '#c92a2a'];
+      var tInfo = T[p.t] || { name: 'Track' };
+      var isGraded = layerId === 'gf-trails-graded' && p.g != null && Number(p.g) >= 0;
+      var gCol = isGraded ? (C[Number(p.g)] || '#64748b') : '#64748b';
+      var gLbl = isGraded ? (p.gl || 'Graded') : 'Ungraded (zoom 11+ for on-device DEM grading)';
+      var basis = [];
+      if (p.slope != null) basis.push('Steepest pitch ≈ ' + esc(p.slope) + '% (on-device 30 m DEM)');
+      if (p.surface) basis.push('Surface: ' + esc(p.surface));
+      if (p.tracktype) basis.push('Track class: ' + esc(p.tracktype));
+      return '<b>' + esc(p.name || 'Unnamed track') + '</b>' +
+        '<div class="nav-small">' + esc(tInfo.name) + '</div>' +
+        '<div style="margin:4px 0"><span class="nav-badge" style="background:' + gCol + '">' + esc(gLbl) + '</span></div>' +
+        (basis.length ? '<div class="nav-small">' + basis.join(' · ') + '</div>' : '') +
+        (Number(p.r) === 1 ? '<div class="nav-alert-closed">Access restricted: no public ' + (p.t === 'walk' ? 'foot' : 'vehicle') + ' access recorded.</div>' : '') +
+        (Number(p.park) === 1 ? '<div class="gf-tenure-banner" style="margin:5px 0">Inside a protected area: observe and identify only, specimen removal prohibited. Check QPWS park alerts &amp; permits.</div>' : '') +
+        coords + popSrc((p.src || 'QPWS / QLD Roads & Tracks / OSM') + ' + AWS Terrarium DEM', 'CC BY 4.0 / ODbL 1.0', '2026-12-20');
+    }
+
+    // 3. Park camping status polygons (GEO-66 — amber invariant!)
+    if (layerId === 'lyr-seq-park-camping-fill') {
+      var names = parseJsonProp(p.designated_site_names) || [];
+      var unlocList = findUnlocatedForPark(p);
+      var unlocCount = Number(p.unlocated_site_count || 0);
+      var listHtml = '';
+      if (names.length) {
+        listHtml += '<div class="nav-small" style="margin-top:4px"><b>Designated sites (' + names.length + '):</b> ' +
+          esc(names.slice(0, 8).join(', ')) + (names.length > 8 ? ' (+' + (names.length - 8) + ' more)' : '') + '</div>';
+      }
+      if (unlocList.length || unlocCount > 0) {
+        listHtml += '<div class="nav-alert-warn"><b>Unlocated official QPWS camping areas (' + (unlocList.length || unlocCount) + '):</b> Coordinates not published (not plotted as fake points).';
+        if (unlocList.length) {
+          listHtml += '<ul class="nav-pop-list">' + unlocList.slice(0, 6).map(function (u) {
+            return '<li>' + (u.qpws_url ? '<a href="' + esc(u.qpws_url) + '" target="_blank" rel="noopener">' + esc(u.name) + ' ↗</a>' : esc(u.name)) + '</li>';
+          }).join('') + '</ul>';
+        }
+        listHtml += '</div>';
+      }
+      return '<b>🏕️ ' + esc(p.name || 'Protected Area') + '</b>' +
+        '<div class="gf-tenure-banner" style="margin:5px 0"><b>' + esc(p.tenure_verbatim || 'Protected Area') + '</b><br>Observe and identify only, specimen removal prohibited.</div>' +
+        '<div><span class="nav-badge ' + campBadgeClass(p.camping_status) + '">' + esc(p.status_badge || 'Check QPWS') + '</span>' +
+        (p.confidence ? ' <span class="nav-small">(' + esc(p.confidence) + ' confidence)</span>' : '') + '</div>' +
+        (p.status_basis ? '<div class="nav-small" style="margin-top:3px">' + esc(String(p.status_basis).slice(0, 220)) + '</div>' : '') +
+        listHtml +
+        '<div class="nav-small" style="margin-top:4px">' +
+        (p.qpws_camping_url ? '<a href="' + esc(p.qpws_camping_url) + '" target="_blank" rel="noopener">QPWS Camping ↗</a> · ' : (p.qpws_park_url ? '<a href="' + esc(p.qpws_park_url) + '" target="_blank" rel="noopener">QPWS Park ↗</a> · ' : '')) +
+        '<a href="https://qpws.usedirect.com/QPWS/" target="_blank" rel="noopener">QPWS Permits ↗</a> · ' +
+        '<a href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">Park Alerts ↗</a></div>' +
+        coords + popSrc(p.source || SOURCES[9].source, p.licence || 'CC BY 4.0', p.data_as_of || '2026-12-22', p.qpws_camping_url || p.qpws_park_url);
+    }
+
+    // 4. Designated camping areas (142 points, GEO-66)
+    if (layerId === 'lyr-seq-camp-sites') {
+      var fac = parseJsonProp(p.facilities) || [];
+      var acc = parseJsonProp(p.access_qpws) || [];
+      var srcArr = parseJsonProp(p.source);
+      var licArr = parseJsonProp(p.licence);
+      var inside = p.inside_protected_polygon === true || p.inside_protected_polygon === 'true';
+      return '<b>⛺ ' + esc(p.name || 'Designated Camping Area') + '</b>' +
+        (p.park_name ? '<div class="nav-small">' + esc(p.park_name) + (p.lga ? ' · ' + esc(p.lga) : '') + '</div>' : '') +
+        (inside ? '<div class="gf-tenure-banner" style="margin:5px 0"><b>' + esc(p.tenure_verbatim || 'Protected Area') + '</b> — Observe and identify only, specimen removal prohibited.</div>' : '') +
+        '<div style="margin:4px 0"><span class="nav-badge ' + (p.bush_remote ? 'nav-badge-blue' : 'nav-badge-purple') + '">' + esc(String(p.camping_style || 'designated').replace(/_/g, ' ')) + '</span>' +
+        (p.confidence ? ' <span class="nav-small">(' + esc(p.confidence) + ')</span>' : '') + '</div>' +
+        (acc.length ? '<div class="nav-small"><b>Access:</b> ' + esc(acc.join(', ')) + '</div>' : '') +
+        (fac.length ? '<div class="nav-small"><b>Facilities:</b> ' + esc(fac.slice(0, 6).join(', ')) + '</div>' : '') +
+        (p.permit_note ? '<div class="nav-alert-warn">' + esc(p.permit_note) + '</div>' : '') +
+        '<div class="nav-small">' +
+        (p.booking_url ? '<a href="' + esc(p.booking_url) + '" target="_blank" rel="noopener">Book QPWS Permit ↗</a> · ' : '') +
+        (p.official_url ? '<a href="' + esc(p.official_url) + '" target="_blank" rel="noopener">QPWS Page ↗</a> · ' : '') +
+        '<a href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">Park Alerts ↗</a></div>' +
+        coords + popSrc(Array.isArray(srcArr) ? srcArr.join('; ') : (p.source || SOURCES[9].source), Array.isArray(licArr) ? licArr.join(', ') : (p.licence || 'CC BY 4.0'), p.data_as_of || '2026-12-22', p.official_url);
+    }
+
+    // 5. Public day-use & picnic areas (561 points, GEO-66)
+    if (layerId === 'lyr-seq-day-use') {
+      var kindLbl = p.kind === 'qpws_day_use' ? 'QPWS Day-Use Area' : p.kind === 'council_park_with_bbq' ? 'Council Park with BBQ' : 'Public Picnic Site';
+      var fac2 = parseJsonProp(p.facilities) || [];
+      return '<b>🧺 ' + esc(p.name || kindLbl) + '</b>' +
+        '<div style="margin:3px 0"><span class="nav-badge nav-badge-teal">' + esc(kindLbl) + '</span></div>' +
+        (p.park_name || p.lga ? '<div class="nav-small">' + esc([p.park_name, p.lga].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (p.tenure_verbatim ? '<div class="gf-tenure-banner" style="margin:4px 0"><b>' + esc(p.tenure_verbatim) + '</b> — Observe and identify only, specimen removal prohibited.</div>' : '') +
+        (fac2.length ? '<div class="nav-small"><b>Facilities:</b> ' + esc(fac2.join(', ')) + '</div>' : '') +
+        '<div class="nav-small">Camping: <b>Not stated</b> (day-use site; check local signage).</div>' +
+        coords + popSrc(p.source || SOURCES[9].source, p.licence || 'CC BY 4.0 / ODbL 1.0', p.data_as_of || '2026-12-22');
+    }
+
+    // 6. Free gov/council camps (22) & Roadside rest areas (84, distinct!) (GEO-66)
+    if (layerId === 'lyr-seq-free-camps' || layerId === 'lyr-seq-rest-areas') {
+      var isRest = layerId === 'lyr-seq-rest-areas' || p.kind === 'roadside_rest_area';
+      var fac3 = parseJsonProp(p.facilities) || [];
+      return '<b>' + (isRest ? '🅿️ ' : '🏕️ ') + esc(p.name || (isRest ? 'Roadside Rest Area' : 'Free Gov / Council Camp')) + '</b>' +
+        '<div style="margin:3px 0"><span class="nav-badge ' + (isRest ? 'nav-badge-slate' : 'nav-badge-blue') + '">' +
+        (isRest ? 'Roadside Rest Area (Overnight NOT Stated)' : 'Free Public / Council Camp') + '</span></div>' +
+        (p.operator || p.lga ? '<div class="nav-small">' + esc([p.operator, p.lga].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (isRest
+          ? '<div class="nav-alert-warn">' + esc(p.overnight_rule || 'Overnight permission is NOT explicitly stated. Rest areas are primarily for fatigue breaks — check roadside signage.') + '</div>'
+          : '<div class="nav-small"><b>Fee:</b> ' + esc(p.fee || 'Free (OSM fee=no)') + ' · <b>Max stay:</b> ' + esc(p.max_stay || 'Not stated — check signage') + '</div>') +
+        (fac3.length ? '<div class="nav-small"><b>Facilities:</b> ' + esc(fac3.join(', ')) + '</div>' : '') +
+        coords + popSrc(p.source || 'OpenStreetMap', p.licence || 'ODbL 1.0, © OpenStreetMap contributors', p.data_as_of || '2026-12-22');
+    }
+
+    // 7. SIPS Stocked Dams & Weirs (21 total: 17 SEQ + 4 MD; Woodford Weir Point) (GEO-67)
+    if (layerId === 'lyr-seq-fish-sips-fill' || layerId === 'lyr-seq-fish-sips-pt') {
+      var sp = parseJsonProp(p.stocked_species) || [];
+      var mrc = p.mary_river_cod_stocked === true || p.mary_river_cod_stocked === 'true';
+      return '<b>🎣 ' + esc(p.name || 'SIPS Stocked Dam') + '</b>' +
+        '<div class="nav-small">' + esc([p.sips_scope, p.lga].filter(Boolean).join(' · ')) + '</div>' +
+        '<div class="nav-alert-warn"><b>SIPS Permit Required:</b> ' + esc(p.permit_note || 'Stocked Impoundment Permit required to fish with a line.') +
+        (p.sips_url ? ' <a href="' + esc(p.sips_url) + '" target="_blank" rel="noopener">Official SIPS info ↗</a>' : '') + '</div>' +
+        (sp.length ? '<div class="nav-small"><b>Stocked species:</b> ' + esc(sp.join(', ')) + '</div>' : '') +
+        (p.stocking_records_2009_2025 ? '<div class="nav-small"><b>2009–2025 stocking records:</b> ' + esc(p.stocking_records_2009_2025) + (p.stocking_latest_year ? ' (latest ' + esc(p.stocking_latest_year) + ')' : '') + '</div>' : '') +
+        (mrc ? '<div class="nav-alert-closed"><b>Mary River Cod Notice:</b> ' + esc(p.mary_river_cod_note || 'Mary River cod is no-take — release immediately; check Qld Fishing 2.0.') + '</div>' : '') +
+        (p.geometry_note ? '<div class="nav-small">' + esc(p.geometry_note) + '</div>' : '') +
+        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22', p.sips_url);
+    }
+
+    // 8. DAF QLD Fishing Closures & Regulated Waters (29) (GEO-67)
+    if (layerId === 'lyr-seq-fish-closures') {
+      return '<b>🚫 ' + esc((p.closure_id ? p.closure_id + ' · ' : '') + (p.name || 'DAF QLD Regulated Waters')) + '</b>' +
+        '<div style="margin:3px 0"><span class="nav-badge nav-badge-red">' + esc(p.period || 'Closure / Regulated Waters') + '</span></div>' +
+        (p.regulated_waters_description_verbatim ? '<div class="nav-small"><b>Regulated waters:</b> ' + esc(p.regulated_waters_description_verbatim) + '</div>' : '') +
+        (p.rule_text_verbatim ? '<div class="nav-alert-closed"><b>Rule (verbatim):</b> ' + esc(p.rule_text_verbatim) + '</div>' : '') +
+        '<div class="nav-alert-warn">' + esc(p.disclaimer || 'Approximate geometry traced from Fisheries Declaration 2019 — not a legal boundary. Check Qld Fishing 2.0 before fishing.') + '</div>' +
+        '<div class="nav-small">' +
+        (p.legal_rules_url ? '<a href="' + esc(p.legal_rules_url) + '" target="_blank" rel="noopener">Qld Fishing 2.0 ↗</a> · ' : '') +
+        (p.declaration_url ? '<a href="' + esc(p.declaration_url) + '" target="_blank" rel="noopener">Fisheries Declaration 2019 ↗</a>' : '') + '</div>' +
+        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0 / ODbL 1.0', '2026-12-22', p.declaration_url);
+    }
+
+    // 9. WildNet Fish Species Grid (734 cells) (GEO-67)
+    if (layerId === 'lyr-seq-fish-species-fill') {
+      var nat = parseJsonProp(p.native_targets_species) || [];
+      var nox = parseJsonProp(p.noxious_pest_fish_species) || [];
+      var prot = parseJsonProp(p.protected_no_take_species) || [];
+      return '<b>🐟 WildNet Fish Records · Cell ' + esc(p.cell_id || '') + '</b>' +
+        '<div class="nav-small">' + esc((p.lga || 'SEQ') + ' · ' + (p.records_total || 0) + ' records · Confidence: ' + (p.confidence || 'LOW')) + '</div>' +
+        (nat.length ? '<div class="nav-small" style="margin-top:4px"><b>Native targets:</b> ' + esc(nat.join(', ')) + '</div>' : '') +
+        (prot.length ? '<div class="nav-alert-closed"><b>Protected No-Take (' + esc(prot.join(', ')) + '):</b> Never target; release immediately.</div>' : '') +
+        (nox.length ? '<div class="nav-alert-warn"><b>Restricted Noxious Pests (' + esc(nox.join(', ')) + '):</b> Must NOT be returned to water or used as bait.</div>' : '') +
+        '<div class="nav-small">Recorded presence is not a catch guarantee; blank cells = unknown, not no fish.</div>' +
+        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22');
+    }
+
+    // 10. Boat Ramps & Fishing Access (523 OSM points) (GEO-67)
+    if (layerId === 'lyr-seq-fish-access') {
+      var kindF = String(p.kind || 'access').replace(/_/g, ' ');
+      var pub = p.public_access === 'no' ? 'Private / No public access' : p.public_access === 'restricted' ? 'Restricted / permit' : 'Public / unspecified';
+      return '<b>🚤 ' + esc(p.name || kindF) + '</b>' +
+        '<div style="margin:3px 0"><span class="nav-badge ' + (p.public_access === 'no' ? 'nav-badge-slate' : 'nav-badge-teal') + '">' + esc(kindF) + '</span> <span class="nav-small">' + esc(pub) + '</span></div>' +
+        (p.lga || p.drainage_basin ? '<div class="nav-small">' + esc([p.lga, p.drainage_basin].filter(Boolean).join(' · ')) + '</div>' : '') +
+        (p.surface || p.fee || p.operator ? '<div class="nav-small">' + esc([p.surface ? 'Surface: ' + p.surface : '', p.fee ? 'Fee: ' + p.fee : '', p.operator ? 'Operator: ' + p.operator : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+        coords + popSrc(p.attribution || 'OpenStreetMap contributors', p.licence || 'ODbL 1.0', '2026-12-22', p.osm_url);
+    }
+
+    // 11. Fish Habitat Areas — coastal/estuarine (28) (GEO-67)
+    if (layerId === 'lyr-seq-fish-fha-fill') {
+      return '<b>🌊 Fish Habitat Area: ' + esc(p.name || '') + '</b>' +
+        '<div style="margin:3px 0"><span class="nav-badge nav-badge-teal">Coastal / Estuarine (Marine)</span></div>' +
+        (p.locality || p.plan_num ? '<div class="nav-small">' + esc([p.locality, p.plan_num, p.management ? 'Management ' + p.management : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
+        '<div class="nav-small">' + esc(p.note || 'Fishing is allowed in FHAs, but works and habitat disturbance are restricted.') + '</div>' +
+        (p.plan_url ? '<div class="nav-small"><a href="' + esc(p.plan_url) + '" target="_blank" rel="noopener">Official FHA Plan PDF ↗</a></div>' : '') +
+        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22', p.plan_url);
+    }
+
+    // Existing SEQ & NSW POIs
     if (layerId === 'lyr-seq-waterholes') {
       return '<b>' + esc(p.name || 'Outdoor POI') + '</b>' +
         (p.k ? '<div>' + esc(p.k) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
-        coords + R.formatAttribution(SOURCES[4]);
+        coords + popSrc(SOURCES[4].source, SOURCES[4].licence, SOURCES[4].asOf);
     }
     if (layerId === 'lyr-seq-access') {
       return '<b>' + esc(p.name || 'Trailhead / Access Point') + '</b>' +
         (p.kind ? '<div>' + esc(String(p.kind).replace(/_/g, ' ')) + '</div>' : '') +
-        coords + R.formatAttribution(SOURCES[4]);
+        coords + popSrc(SOURCES[4].source, SOURCES[4].licence, SOURCES[4].asOf);
     }
     if (layerId === 'lyr-seq-fuel') {
       return '<b>' + esc(p.name || p.brand || 'Fuel Station') + '</b>' +
         (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + esc(p.diesel) : '') + (p.hours ? ' · ' + esc(p.hours) : '') + '</div>' : '') +
-        coords + R.formatAttribution(SOURCES[5]);
+        coords + popSrc(SOURCES[5].source, SOURCES[5].licence, SOURCES[5].asOf);
     }
     return '<b>' + esc(p.name || p.title || 'Point of Interest') + '</b>' +
       (p.category || p.type ? '<div>' + esc(p.category || p.type) + '</div>' : '') +
-      coords + R.formatAttribution(SOURCES[2]);
+      coords + popSrc(SOURCES[2].source, SOURCES[2].licence, SOURCES[2].asOf);
   }
-  function inspectPoiAt(point) {
-    if (state.tapStage) return false; // route-tap mode keeps priority
-    var layers = POI_LAYERS.filter(function (id) {
+
+  function activeVisible(list) {
+    return list.filter(function (id) {
       try { return map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none'; } catch (_) { return false; }
     });
-    if (!layers.length) return false;
-    var x = point.x, y = point.y, S22 = 22;
-    var feats = [];
-    try { feats = map.queryRenderedFeatures([[x - S22, y - S22], [x + S22, y + S22]], { layers: layers }); } catch (_) { feats = []; }
-    if (!feats.length) {
-      // 20261222c: a tap on empty map dismisses the POI popup (closeOnClick is off so finger-lift after a hold keeps it)
+  }
+
+  function inspectPoiAt(point) {
+    if (state.tapStage) return false; // route-tap mode keeps priority
+    var x = point.x, y = point.y;
+    var best = null;
+
+    // 1. Points first (22 px touch hit-slop, nearest centre)
+    var ptLyrs = activeVisible(POINT_LAYERS);
+    if (ptLyrs.length) {
+      var ptFeats = [];
+      try { ptFeats = map.queryRenderedFeatures([[x - 22, y - 22], [x + 22, y + 22]], { layers: ptLyrs }); } catch (_) {}
+      if (ptFeats.length) {
+        var bd = Infinity;
+        ptFeats.forEach(function (f) {
+          try {
+            if (f.geometry && f.geometry.type === 'Point') {
+              var sp = map.project(f.geometry.coordinates);
+              var d = Math.hypot(sp.x - x, sp.y - y);
+              if (d < bd) { bd = d; best = f; }
+            }
+          } catch (_) {}
+        });
+        if (!best) best = ptFeats[0];
+      }
+    }
+
+    // 2. Lines second (14 px slop: DAF closures, graded/ungraded tracks)
+    if (!best) {
+      var lnLyrs = activeVisible(LINE_LAYERS);
+      if (lnLyrs.length) {
+        var lnFeats = [];
+        try { lnFeats = map.queryRenderedFeatures([[x - 14, y - 14], [x + 14, y + 14]], { layers: lnLyrs }); } catch (_) {}
+        if (lnFeats.length) best = lnFeats[0];
+      }
+    }
+
+    // 3. Polygons third (exact point: SIPS dams, FHAs, fish species grid, park camping status)
+    if (!best) {
+      var pyLyrs = activeVisible(POLY_LAYERS);
+      if (pyLyrs.length) {
+        var pyFeats = [];
+        try { pyFeats = map.queryRenderedFeatures([x, y], { layers: pyLyrs }); } catch (_) {}
+        if (pyFeats.length) best = pyFeats[0];
+      }
+    }
+
+    if (!best) {
       if (poiPopup) { try { poiPopup.remove(); } catch (_) {} poiPopup = null; }
       return false;
     }
-    // nearest feature centre to the touch point
-    var best = feats[0], bd = Infinity;
-    feats.forEach(function (f) {
-      try {
-        var g = f.geometry;
-        if (g && g.type === 'Point') {
-          var sp = map.project(g.coordinates);
-          var d = Math.hypot(sp.x - x, sp.y - y);
-          if (d < bd) { bd = d; best = f; }
-        }
-      } catch (_) {}
-    });
+
     var ll = poiLatLon(best, map.unproject([x, y]));
     if (poiPopup) { try { poiPopup.remove(); } catch (_) {} }
-    poiPopup = new maplibregl.Popup({ maxWidth: '260px', closeOnClick: false }) /* 20261222c: the click synthesised on finger-lift after a hold must not dismiss it */
+    poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false })
       .setLngLat([ll.lng, ll.lat])
       .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll)).addTo(map);
     poiShownAt = performance.now();
-    window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || null };
+    window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || (best.properties || {}).cell_id || null };
     return true;
   }
+
   function bindPoiInspect() {
     var canvas = map.getCanvas();
     map.on('click', function (e) {
@@ -458,7 +850,7 @@
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) placeDrawerBelowTopbar();
   }
-  // 20261222c: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  // 20261222d: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
   var topbar = document.getElementById('nav-topbar');
   function placeDrawerBelowTopbar() {
     if (!topbar) return;
@@ -473,75 +865,316 @@
   if (drawerClose) drawerClose.addEventListener('click', function () { setDrawerOpen(false); });
   window.addEventListener('resize', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
-  // 20261222c: on phones the options drawer starts collapsed so the map and top bar are clear
+  // 20261222d: on phones the options drawer starts collapsed so the map and top bar are clear
   if (window.innerWidth <= 640) setDrawerOpen(false);
+
+  function setCheckboxLayer(group, on) {
+    var chk = document.querySelector('#nav-drawer input[data-layer="' + group + '"]');
+    if (chk) chk.checked = on;
+    setLayerGroup(group, on);
+  }
+
+  document.getElementById('nav-grading-chk').addEventListener('change', function (e) {
+    setGrading(e.target.checked);
+  });
+
+  document.getElementById('nav-camp-filter').addEventListener('change', function (e) {
+    state.campFilter = e.target.value;
+    var filt = state.campFilter === 'all' ? null : ['==', ['get', 'camping_status'], state.campFilter];
+    ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'].forEach(function (lid) {
+      if (map.getLayer(lid)) map.setFilter(lid, filt);
+    });
+  });
 
   document.querySelectorAll('.nav-mode-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       state.mode = btn.dataset.mode;
       document.querySelectorAll('.nav-mode-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
+      if (state.mode === 'walk' || state.mode === '4wd' || state.mode === 'bike') {
+        setGrading(true, state.mode);
+      } else if (state.mode === 'climb') {
+        setCheckboxLayer('seq_climbing', true);
+      } else if (state.mode === 'water') {
+        setCheckboxLayer('seq_waterholes', true);
+      } else if (state.mode === 'fish') {
+        setCheckboxLayer('seq_fish_sips', true);
+        setCheckboxLayer('seq_fish_closures', true);
+        setCheckboxLayer('seq_fish_access', true);
+      }
       updateRoute();
     });
   });
 
-  var seqLoaded = {};
+  var seqLoaded = window.__navSeqLoaded = {};
+  var freeCampsPromise = null;
+  function loadFreeCampsDoc() {
+    if (!freeCampsPromise) {
+      freeCampsPromise = fetch('data/nav-seq/camping/free_gov_camps_seq.geojson?v=' + V)
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
+    }
+    return freeCampsPromise;
+  }
+
   function ensureSeqLayer(group, on) {
     if (!on || seqLoaded[group]) return;
-    seqLoaded[group] = true;
+    seqLoaded[group] = 'loading';
+
     if (group === 'seq_waterholes') {
       fetch('data/nav-seq/safety/waterholes_pois.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-waterholes', type: 'circle', source: 'ov-seq-waterholes',
           paint: { 'circle-radius': 6, 'circle-color': '#0b7285', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-waterholes', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
-          var p = (e.features && e.features[0] && e.features[0].properties) || {};
-          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
-            '<b>' + R.esc(p.name || 'Outdoor POI') + '</b>' +
-            (p.k ? '<div>' + R.esc(p.k) + (p.toilets ? ' · toilets: ' + R.esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + R.esc(p.drinking_water) : '') + '</div>' : '') +
-            R.formatAttribution(SOURCES[4])
-          ).addTo(map);
-        });
       }).catch(function () {});
+
     } else if (group === 'seq_access') {
       fetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !d.points || !map.getStyle()) return;
+        seqLoaded[group] = d.points.length;
         var gj = { type: 'FeatureCollection', features: d.points.map(function (pt) {
           return { type: 'Feature', geometry: { type: 'Point', coordinates: [pt.lon, pt.lat] }, properties: pt };
         }) };
         map.addSource('ov-seq-access', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-access', type: 'circle', source: 'ov-seq-access',
           paint: { 'circle-radius': 6, 'circle-color': '#2b8a3e', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-access', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
-          var p = (e.features && e.features[0] && e.features[0].properties) || {};
-          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
-            '<b>' + R.esc(p.name || 'Trailhead / Access Point') + '</b>' +
-            (p.kind ? '<div>' + R.esc(p.kind.replace(/_/g, ' ')) + '</div>' : '') +
-            R.formatAttribution(SOURCES[4])
-          ).addTo(map);
-        });
       }).catch(function () {});
+
     } else if (group === 'seq_fuel') {
       fetch('data/nav-seq/safety/fuel.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fuel', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-fuel', type: 'circle', source: 'ov-seq-fuel',
           paint: { 'circle-radius': 6, 'circle-color': '#c92a2a', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-fuel', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
-          var p = (e.features && e.features[0] && e.features[0].properties) || {};
-          new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
-            '<b>' + R.esc(p.name || p.brand || 'Fuel Station') + '</b>' +
-            (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + R.esc(p.diesel) : '') + (p.hours ? ' · ' + R.esc(p.hours) : '') + '</div>' : '') +
-            R.formatAttribution(SOURCES[5])
-          ).addTo(map);
-        });
       }).catch(function () {});
+
     } else if (group === 'seq_lgas') {
       fetch('data/seq_lgas.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-lgas', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-lgas', type: 'line', source: 'ov-seq-lgas',
           paint: { 'line-color': '#495057', 'line-width': 1.4, 'line-dasharray': [4, 3], 'line-opacity': 0.8 } });
+      }).catch(function () {});
+
+    } else if (group === 'seq_climbing') {
+      fetch('data/nav-seq/climbing/climbing_crags_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-climbing', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-climbing', type: 'circle', source: 'ov-seq-climbing',
+          paint: {
+            'circle-radius': ['case', ['==', ['get', 'closure_status'], 'closed'], 9, 7.5],
+            'circle-color': ['coalesce', ['get', 'difficulty_color'], '#64748b'],
+            'circle-stroke-width': ['case', ['==', ['get', 'closure_status'], 'closed'], 3, ['==', ['get', 'is_protected_area'], true], 2.5, 1.5],
+            'circle-stroke-color': ['case', ['==', ['get', 'closure_status'], 'closed'], '#c92a2a', ['==', ['get', 'is_protected_area'], true], '#d97b00', '#ffffff']
+          }
+        });
+        map.addLayer({
+          id: 'lyr-seq-climbing-lbl', type: 'symbol', source: 'ov-seq-climbing', minzoom: 9,
+          layout: {
+            'text-field': ['case', ['==', ['get', 'closure_status'], 'closed'], ['concat', ['get', 'name'], ' (CLOSED)'], ['get', 'name']],
+            'text-font': ['Open Sans Regular,Arial Unicode MS Regular'],
+            'text-size': 11,
+            'text-offset': [0, 1.3],
+            'text-anchor': 'top'
+          },
+          paint: {
+            'text-color': ['case', ['==', ['get', 'closure_status'], 'closed'], '#b91c1c', '#1f2937'],
+            'text-halo-color': '#ffffff',
+            'text-halo-width': 1.6
+          }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_park_camping') {
+      Promise.all([
+        fetch('data/nav-seq/camping/park_camping_status_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }),
+        fetch('data/nav-seq/camping/park_camping_lookup_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; })
+      ]).then(function (res) {
+        var gj = res[0], lookup = res[1];
+        if (!gj || !map.getStyle()) return;
+        state.parkLookup = lookup;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-park-camping', { type: 'geojson', data: gj });
+        // HARD TENURE INVARIANT: amber (#d97b00) fill only — NEVER green!
+        map.addLayer({
+          id: 'lyr-seq-park-camping-fill', type: 'fill', source: 'ov-seq-park-camping',
+          paint: { 'fill-color': '#d97b00', 'fill-opacity': 0.26 }
+        });
+        map.addLayer({
+          id: 'lyr-seq-park-camping-line', type: 'line', source: 'ov-seq-park-camping',
+          paint: {
+            'line-color': ['match', ['get', 'camping_status'],
+              'bush_camping_allowed', '#1d5b79',
+              'designated_only', '#7c3aed',
+              'no_camping', '#c92a2a',
+              '#b45309'],
+            'line-width': ['match', ['get', 'camping_status'], 'check_qpws', 1.2, 2.2]
+          }
+        });
+        if (state.campFilter && state.campFilter !== 'all') {
+          var filt = ['==', ['get', 'camping_status'], state.campFilter];
+          map.setFilter('lyr-seq-park-camping-fill', filt);
+          map.setFilter('lyr-seq-park-camping-line', filt);
+        }
+      }).catch(function () {});
+
+    } else if (group === 'seq_camp_sites') {
+      fetch('data/nav-seq/camping/designated_camping_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-camp-sites', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-camp-sites', type: 'circle', source: 'ov-seq-camp-sites',
+          paint: {
+            'circle-radius': 6.5,
+            'circle-color': ['case', ['==', ['get', 'bush_remote'], true], '#1d5b79', '#7c3aed'],
+            'circle-stroke-width': 2,
+            'circle-stroke-color': ['case', ['==', ['get', 'inside_protected_polygon'], true], '#d97b00', '#ffffff']
+          }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_day_use') {
+      fetch('data/nav-seq/camping/public_day_use_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-day-use', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-day-use', type: 'circle', source: 'ov-seq-day-use',
+          paint: {
+            'circle-radius': 5.5,
+            'circle-color': '#0f766e',
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': ['case', ['==', ['get', 'draw_colour'], '#d97b00'], '#d97b00', '#ffffff']
+          }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_free_camps') {
+      loadFreeCampsDoc().then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-free-camps', { type: 'geojson', data: { type: 'FeatureCollection', features: gj.features } });
+        map.addLayer({
+          id: 'lyr-seq-free-camps', type: 'circle', source: 'ov-seq-free-camps',
+          paint: { 'circle-radius': 6.5, 'circle-color': '#4338ca', 'circle-stroke-width': 1.8, 'circle-stroke-color': '#ffffff' }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_rest_areas') {
+      loadFreeCampsDoc().then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        var rest = gj.rest_areas_overnight_not_stated || [];
+        seqLoaded[group] = rest.length;
+        map.addSource('ov-seq-rest-areas', { type: 'geojson', data: { type: 'FeatureCollection', features: rest } });
+        map.addLayer({
+          id: 'lyr-seq-rest-areas', type: 'circle', source: 'ov-seq-rest-areas',
+          paint: { 'circle-radius': 4.8, 'circle-color': '#64748b', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#f8fafc', 'circle-opacity': 0.85 }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_fish_sips') {
+      fetch('data/nav-seq/fishing/sips_stocked_dams_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-fish-sips', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-fish-sips-fill', type: 'fill', source: 'ov-seq-fish-sips',
+          filter: ['!=', ['geometry-type'], 'Point'],
+          paint: { 'fill-color': '#0284c7', 'fill-opacity': 0.35 }
+        });
+        map.addLayer({
+          id: 'lyr-seq-fish-sips-line', type: 'line', source: 'ov-seq-fish-sips',
+          filter: ['!=', ['geometry-type'], 'Point'],
+          paint: { 'line-color': '#0369a1', 'line-width': 2 }
+        });
+        map.addLayer({
+          id: 'lyr-seq-fish-sips-pt', type: 'circle', source: 'ov-seq-fish-sips',
+          filter: ['==', ['geometry-type'], 'Point'],
+          paint: { 'circle-radius': 7, 'circle-color': '#0284c7', 'circle-stroke-width': 2, 'circle-stroke-color': '#ffffff' }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_fish_closures') {
+      fetch('data/nav-seq/fishing/fishing_closures_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-fish-closures', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-fish-closures', type: 'line', source: 'ov-seq-fish-closures',
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: {
+            'line-color': ['match', ['get', 'closure_type'],
+              'dam_weir_exclusion_all_year', '#be123c',
+              'no_taking_any_fish_all_year', '#9f1239',
+              'no_fishing_lines_all_year', '#be123c',
+              '#e11d48'],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 8, 2.5, 13, 4.5],
+            'line-opacity': 0.9
+          }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_fish_species') {
+      fetch('data/nav-seq/fishing/fish_species_grid_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-fish-species', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-fish-species-fill', type: 'fill', source: 'ov-seq-fish-species',
+          paint: {
+            'fill-color': ['case',
+              ['==', ['get', 'has_protected_no_take'], true], '#7e22ce',
+              ['==', ['get', 'has_native_targets'], true], '#0284c7',
+              ['==', ['get', 'has_noxious_pest_fish'], true], '#ea580c',
+              '#64748b'],
+            'fill-opacity': 0.24
+          }
+        });
+        map.addLayer({
+          id: 'lyr-seq-fish-species-line', type: 'line', source: 'ov-seq-fish-species',
+          paint: { 'line-color': '#475569', 'line-width': 0.6, 'line-opacity': 0.45 }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_fish_access') {
+      fetch('data/nav-seq/fishing/fishing_access_ramps_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-fish-access', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-fish-access', type: 'circle', source: 'ov-seq-fish-access',
+          paint: {
+            'circle-radius': ['case', ['==', ['get', 'public_access'], 'no'], 4.2, 5.8],
+            'circle-color': ['case',
+              ['==', ['get', 'public_access'], 'no'], '#94a3b8',
+              ['==', ['get', 'kind'], 'fishing_platform_or_spot'], '#0284c7',
+              '#0d9488'],
+            'circle-opacity': ['case', ['==', ['get', 'public_access'], 'no'], 0.55, 0.95],
+            'circle-stroke-width': 1.2,
+            'circle-stroke-color': '#ffffff'
+          }
+        });
+      }).catch(function () {});
+
+    } else if (group === 'seq_fish_fha') {
+      fetch('data/nav-seq/fishing/fish_habitat_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) return;
+        seqLoaded[group] = gj.features.length;
+        map.addSource('ov-seq-fish-fha', { type: 'geojson', data: gj });
+        map.addLayer({
+          id: 'lyr-seq-fish-fha-fill', type: 'fill', source: 'ov-seq-fish-fha',
+          paint: { 'fill-color': '#0e7490', 'fill-opacity': 0.2 }
+        });
+        map.addLayer({
+          id: 'lyr-seq-fish-fha-line', type: 'line', source: 'ov-seq-fish-fha',
+          paint: { 'line-color': '#0e7490', 'line-width': 1.6, 'line-dasharray': [3, 2] }
+        });
       }).catch(function () {});
     }
   }
@@ -559,11 +1192,25 @@
       seq_waterholes: ['lyr-seq-waterholes'],
       seq_access: ['lyr-seq-access'],
       seq_fuel: ['lyr-seq-fuel'],
-      seq_lgas: ['lyr-seq-lgas']
+      seq_lgas: ['lyr-seq-lgas'],
+      seq_climbing: ['lyr-seq-climbing', 'lyr-seq-climbing-lbl'],
+      seq_park_camping: ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'],
+      seq_camp_sites: ['lyr-seq-camp-sites'],
+      seq_day_use: ['lyr-seq-day-use'],
+      seq_free_camps: ['lyr-seq-free-camps'],
+      seq_rest_areas: ['lyr-seq-rest-areas'],
+      seq_fish_sips: ['lyr-seq-fish-sips-fill', 'lyr-seq-fish-sips-line', 'lyr-seq-fish-sips-pt'],
+      seq_fish_closures: ['lyr-seq-fish-closures'],
+      seq_fish_species: ['lyr-seq-fish-species-fill', 'lyr-seq-fish-species-line'],
+      seq_fish_access: ['lyr-seq-fish-access'],
+      seq_fish_fha: ['lyr-seq-fish-fha-fill', 'lyr-seq-fish-fha-line']
     };
     (mapIds[group] || []).forEach(function (lid) {
       if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
     });
+    if (group === 'seq_climbing') renderClimbLegend(on);
+    if (group === 'seq_park_camping') renderCampLegend(on);
+    if (group.indexOf('seq_fish_') === 0) updateFishLegend();
   }
 
   // Load isolated Outdoor Adventure Oz SEQ hubs & pack metadata (never loaded by index.html or log.html)

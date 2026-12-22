@@ -1,5 +1,5 @@
 /* GeoFossick — DrillResults-inspired 3D Deep-Dive Mode, Interactive Cross-Section Slice
-   & 3D Weather Aesthetic (v=20261222c).
+   & 3D Weather Aesthetic (v=20261222d).
    - Preserves the 2D Survey Sheet map as default; 3D Deep-Dive opens on demand.
    - 60 fps hardware-accelerated MapLibre GL terrain + lightweight canvas cross-section & wind streamlines.
    - Zero background polling: weather fetches only when user toggles 3D Weather or clicks Refresh.
@@ -7,7 +7,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261222c';
+  var VERSION = '20261222d';
   var state = {
     active: false,
     orbiting: false,

@@ -1,5 +1,5 @@
 /* GeoFossick Suite — Viewport Level-of-Detail (LOD) LiDAR & Imagery Controller
-   + Verified QLD Open LiDAR Coverage & Licence Registry (v=20261222c).
+   + Verified QLD Open LiDAR Coverage & Licence Registry (v=20261222d).
    Facts verified 20 Dec 2026 against QSpatial ElevationProjectExtents, ISO 19115 metadata, and ELVIS.
    STRICT LICENCE HARD RULE:
    - Never silently serve DEM_TimeSeries_AllUsers (CC BY-NC 4.0 non-commercial) in the public build.
@@ -9,7 +9,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261222c';
+  var VERSION = '20261222d';
   var AS_OF = '2026-12-20';
   var MAX_CACHE_BYTES = 5368709120; // 5 GB unified offline budget
 

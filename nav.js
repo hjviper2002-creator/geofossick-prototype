@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222b).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222c).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261222b';
+  var V = '20261222c';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -218,7 +218,7 @@
         id: 'lyr-poi-nsw', type: 'circle', source: 'ov-poi-nsw',
         paint: { 'circle-radius': 5, 'circle-color': '#1d5b79', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#ffffff' }
       });
-      map.on('click', 'lyr-poi-nsw', function (e) {
+      map.on('click', 'lyr-poi-nsw', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
         var p = (e.features && e.features[0] && e.features[0].properties) || {};
         new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
           '<b>' + R.esc(p.name || p.title || 'Point of Interest') + '</b>' +
@@ -307,6 +307,116 @@
 
   map.on('moveend', updateCredits);
 
+  /* ==== 20261222c: unified POI inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  var POI_LAYERS = ['lyr-seq-waterholes', 'lyr-seq-access', 'lyr-seq-fuel', 'lyr-poi-nsw'];
+  var poiPopup = null;
+  var poiShownAt = 0;
+  function poiLatLon(f, lngLat) {
+    var ll = lngLat;
+    try {
+      if (f && f.geometry && f.geometry.type === 'Point') ll = { lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] };
+    } catch (_) {}
+    return ll;
+  }
+  function poiHtml(layerId, p, ll) {
+    var esc = R.esc;
+    var coords = '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
+    if (layerId === 'lyr-seq-waterholes') {
+      return '<b>' + esc(p.name || 'Outdoor POI') + '</b>' +
+        (p.k ? '<div>' + esc(p.k) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
+        coords + R.formatAttribution(SOURCES[4]);
+    }
+    if (layerId === 'lyr-seq-access') {
+      return '<b>' + esc(p.name || 'Trailhead / Access Point') + '</b>' +
+        (p.kind ? '<div>' + esc(String(p.kind).replace(/_/g, ' ')) + '</div>' : '') +
+        coords + R.formatAttribution(SOURCES[4]);
+    }
+    if (layerId === 'lyr-seq-fuel') {
+      return '<b>' + esc(p.name || p.brand || 'Fuel Station') + '</b>' +
+        (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + esc(p.diesel) : '') + (p.hours ? ' · ' + esc(p.hours) : '') + '</div>' : '') +
+        coords + R.formatAttribution(SOURCES[5]);
+    }
+    return '<b>' + esc(p.name || p.title || 'Point of Interest') + '</b>' +
+      (p.category || p.type ? '<div>' + esc(p.category || p.type) + '</div>' : '') +
+      coords + R.formatAttribution(SOURCES[2]);
+  }
+  function inspectPoiAt(point) {
+    if (state.tapStage) return false; // route-tap mode keeps priority
+    var layers = POI_LAYERS.filter(function (id) {
+      try { return map.getLayer(id) && map.getLayoutProperty(id, 'visibility') !== 'none'; } catch (_) { return false; }
+    });
+    if (!layers.length) return false;
+    var x = point.x, y = point.y, S22 = 22;
+    var feats = [];
+    try { feats = map.queryRenderedFeatures([[x - S22, y - S22], [x + S22, y + S22]], { layers: layers }); } catch (_) { feats = []; }
+    if (!feats.length) {
+      // 20261222c: a tap on empty map dismisses the POI popup (closeOnClick is off so finger-lift after a hold keeps it)
+      if (poiPopup) { try { poiPopup.remove(); } catch (_) {} poiPopup = null; }
+      return false;
+    }
+    // nearest feature centre to the touch point
+    var best = feats[0], bd = Infinity;
+    feats.forEach(function (f) {
+      try {
+        var g = f.geometry;
+        if (g && g.type === 'Point') {
+          var sp = map.project(g.coordinates);
+          var d = Math.hypot(sp.x - x, sp.y - y);
+          if (d < bd) { bd = d; best = f; }
+        }
+      } catch (_) {}
+    });
+    var ll = poiLatLon(best, map.unproject([x, y]));
+    if (poiPopup) { try { poiPopup.remove(); } catch (_) {} }
+    poiPopup = new maplibregl.Popup({ maxWidth: '260px', closeOnClick: false }) /* 20261222c: the click synthesised on finger-lift after a hold must not dismiss it */
+      .setLngLat([ll.lng, ll.lat])
+      .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll)).addTo(map);
+    poiShownAt = performance.now();
+    window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || null };
+    return true;
+  }
+  function bindPoiInspect() {
+    var canvas = map.getCanvas();
+    map.on('click', function (e) {
+      if (state.tapStage) return;
+      if (performance.now() - poiShownAt < 700) return; // already opened by press-and-hold
+      inspectPoiAt(e.point);
+    });
+    var holdTimer = 0, sx = 0, sy = 0, active = false;
+    function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; } active = false; }
+    function ptFrom(ev) {
+      var rect = canvas.getBoundingClientRect();
+      var t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
+      return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    }
+    function startHold(ev) {
+      if (ev.touches && ev.touches.length > 1) { cancelHold(); return; }
+      var p = ptFrom(ev);
+      sx = p.x; sy = p.y; active = true;
+      if (holdTimer) clearTimeout(holdTimer);
+      holdTimer = setTimeout(function () {
+        holdTimer = 0;
+        if (!active) return;
+        active = false;
+        inspectPoiAt({ x: sx, y: sy });
+      }, 200);
+    }
+    function moveHold(ev) {
+      if (!active) return;
+      var p = ptFrom(ev);
+      if (Math.hypot(p.x - sx, p.y - sy) > 10) cancelHold();
+    }
+    canvas.addEventListener('touchstart', startHold, { passive: true });
+    canvas.addEventListener('touchmove', moveHold, { passive: true });
+    canvas.addEventListener('touchend', cancelHold, { passive: true });
+    canvas.addEventListener('touchcancel', cancelHold, { passive: true });
+    canvas.addEventListener('mousedown', function (ev) { if (ev.button === 0) startHold(ev); });
+    canvas.addEventListener('mousemove', moveHold);
+    canvas.addEventListener('mouseup', cancelHold);
+    canvas.addEventListener('mouseleave', cancelHold);
+  }
+  bindPoiInspect();
+
   map.on('click', function (e) {
     if (!state.tapStage) return;
     var pt = [e.lngLat.lng, e.lngLat.lat];
@@ -342,11 +452,29 @@
 
   var drawer = document.getElementById('nav-drawer');
   var toggleBtn = document.getElementById('nav-toggle-drawer');
+  function setDrawerOpen(open) {
+    drawer.classList.toggle('collapsed', !open);
+    toggleBtn.classList.toggle('active', open);
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    if (open) placeDrawerBelowTopbar();
+  }
+  // 20261222c: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  var topbar = document.getElementById('nav-topbar');
+  function placeDrawerBelowTopbar() {
+    if (!topbar) return;
+    var bottom = topbar.getBoundingClientRect().bottom;
+    topbar.querySelectorAll('*').forEach(function (el) { bottom = Math.max(bottom, el.getBoundingClientRect().bottom); });
+    drawer.style.setProperty('--nav-drawer-top', Math.round(bottom + 8) + 'px');
+  }
   toggleBtn.addEventListener('click', function () {
-    var hidden = drawer.classList.toggle('collapsed');
-    toggleBtn.classList.toggle('active', !hidden);
-    toggleBtn.setAttribute('aria-expanded', String(!hidden));
+    setDrawerOpen(drawer.classList.contains('collapsed'));
   });
+  var drawerClose = document.getElementById('nav-drawer-close');
+  if (drawerClose) drawerClose.addEventListener('click', function () { setDrawerOpen(false); });
+  window.addEventListener('resize', placeDrawerBelowTopbar);
+  placeDrawerBelowTopbar();
+  // 20261222c: on phones the options drawer starts collapsed so the map and top bar are clear
+  if (window.innerWidth <= 640) setDrawerOpen(false);
 
   document.querySelectorAll('.nav-mode-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
@@ -365,8 +493,8 @@
         if (!gj || !map.getStyle()) return;
         map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-waterholes', type: 'circle', source: 'ov-seq-waterholes',
-          paint: { 'circle-radius': 4.5, 'circle-color': '#0b7285', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-waterholes', function (e) {
+          paint: { 'circle-radius': 6, 'circle-color': '#0b7285', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-waterholes', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
           var p = (e.features && e.features[0] && e.features[0].properties) || {};
           new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
             '<b>' + R.esc(p.name || 'Outdoor POI') + '</b>' +
@@ -383,8 +511,8 @@
         }) };
         map.addSource('ov-seq-access', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-access', type: 'circle', source: 'ov-seq-access',
-          paint: { 'circle-radius': 4.5, 'circle-color': '#2b8a3e', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-access', function (e) {
+          paint: { 'circle-radius': 6, 'circle-color': '#2b8a3e', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-access', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
           var p = (e.features && e.features[0] && e.features[0].properties) || {};
           new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
             '<b>' + R.esc(p.name || 'Trailhead / Access Point') + '</b>' +
@@ -398,8 +526,8 @@
         if (!gj || !map.getStyle()) return;
         map.addSource('ov-seq-fuel', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-fuel', type: 'circle', source: 'ov-seq-fuel',
-          paint: { 'circle-radius': 4, 'circle-color': '#c92a2a', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
-        map.on('click', 'lyr-seq-fuel', function (e) {
+          paint: { 'circle-radius': 6, 'circle-color': '#c92a2a', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        map.on('click', 'lyr-seq-fuel', function (e) { return; /* 20261222c: handled by unified POI inspect (22 px slop) */
           var p = (e.features && e.features[0] && e.features[0].properties) || {};
           new maplibregl.Popup({ maxWidth: '260px' }).setLngLat(e.lngLat).setHTML(
             '<b>' + R.esc(p.name || p.brand || 'Fuel Station') + '</b>' +

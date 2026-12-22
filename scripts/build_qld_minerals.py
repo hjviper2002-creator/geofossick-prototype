@@ -267,7 +267,7 @@ def main():
 
     out = {
         "meta": {
-            "version": "20261222b",
+            "version": "20261222c",
             "data_as_of": "2026-12-16",
             "total": len(entries),
             "confirmed": confirmed,

@@ -9,18 +9,21 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261222b">
+  <link rel="stylesheet" href="core/theme.css?v=20261222c">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 34px 0; }
-    #nav-topbar { position: absolute; top: 10px; left: 10px; right: 58px; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
+    #nav-topbar { position: absolute; top: 10px; left: 10px; right: 58px; z-index: 8; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
     #nav-topbar > * { pointer-events: auto; }
     .nav-brand { background: rgba(29, 91, 121, 0.96); color: #fff; padding: 6px 11px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 6px; }
     .nav-btn { border: 1px solid var(--gf-border); background: rgba(255,255,255,0.95); color: var(--gf-ink); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.14); }
     .nav-btn.active { background: #1d5b79; border-color: #1d5b79; color: #fff; }
     .nav-btn-gps { background: #1b6b2d; border-color: #1b6b2d; color: #fff; }
-    #nav-drawer { position: absolute; top: 54px; left: 10px; width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 102px); overflow-y: auto; z-index: 6; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 10px; }
+    #nav-drawer { position: absolute; top: var(--nav-drawer-top, 54px); left: 10px; width: min(330px, calc(100vw - 20px)); max-height: calc(100vh - 102px); overflow-y: auto; z-index: 6; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 10px; }
     #nav-drawer.collapsed { display: none; }
+    .nav-drawer-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 -2px; }
+    .nav-drawer-hd b { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-muted); }
+    #nav-drawer-close { border: 1px solid var(--gf-border); background: #fff; color: var(--gf-ink); width: 34px; height: 34px; border-radius: 999px; font-size: 20px; line-height: 1; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .nav-sec { border-top: 1px solid #e5e0d4; padding-top: 8px; }
     .nav-sec:first-child { border-top: 0; padding-top: 0; }
     .nav-sec h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-muted); }
@@ -38,6 +41,9 @@
     #nav-footer { position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: rgba(246, 243, 235, 0.98); border-top: 1px solid var(--gf-border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; gap: 8px; font-size: 11px; color: var(--gf-muted); z-index: 6; }
     #nav-credits { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     #nav-src-pop { position: absolute; bottom: 38px; right: 10px; width: min(360px, calc(100vw - 20px)); max-height: 55vh; overflow-y: auto; background: #fff; border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.22); z-index: 8; font-size: 11.5px; }
+    /* 20261222c: LiDAR LOD badge moved clear of the top bar (brand / Menu / My GPS) */
+    body .gf-lod-badge { top: auto; bottom: 44px; left: 10px; z-index: 5; }
+    body .gf-lod-pop { top: auto; bottom: 78px; left: 10px; }
     .nav-select { width: 100%; padding: 6px 8px; border: 1px solid var(--gf-border); border-radius: 6px; background: #fff; font-size: 12.5px; }
   </style>
 </head>
@@ -52,6 +58,7 @@
   </div>
 
   <aside id="nav-drawer" aria-label="Navigation controls">
+    <div class="nav-drawer-hd"><b>Menu &amp; Options</b><button type="button" id="nav-drawer-close" aria-label="Close menu" title="Close menu">×</button></div>
     <div class="nav-sec">
       <div class="gf-tenure-banner" id="nav-standing-notice" role="status">
         <b>Standing Land-Access Notice:</b> Protected land &amp; tenure are always visible and drawn amber (never green). National parks, conservation parks, reserves &amp; State forests: <b>observe and identify only, specimen removal prohibited</b>. Private freehold &amp; leases: <b>landholder's or leaseholder's permission needed</b>.
@@ -154,13 +161,13 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261222b"></script>
-  <script src="core/storage.js?v=20261222b"></script>
-  <script src="core/engine.js?v=20261222b"></script>
-  <script src="core/search.js?v=20261222b"></script>
-  <script src="core/quickrail.js?v=20261222b"></script>
-  <script src="core/lidar_lod.js?v=20261222b"></script>
-  <script src="attr.js?v=20261222b"></script>
-  <script src="nav.js?v=20261222b"></script>
+  <script src="core/rules.js?v=20261222c"></script>
+  <script src="core/storage.js?v=20261222c"></script>
+  <script src="core/engine.js?v=20261222c"></script>
+  <script src="core/search.js?v=20261222c"></script>
+  <script src="core/quickrail.js?v=20261222c"></script>
+  <script src="core/lidar_lod.js?v=20261222c"></script>
+  <script src="attr.js?v=20261222c"></script>
+  <script src="nav.js?v=20261222c"></script>
 </body>
 </html>

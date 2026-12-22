@@ -9,8 +9,8 @@
   <link rel="manifest" href="manifest-weather.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261222b">
-  <link rel="stylesheet" href="weather.css?v=20261222b">
+  <link rel="stylesheet" href="core/theme.css?v=20261222c">
+  <link rel="stylesheet" href="weather.css?v=20261222c">
 </head>
 <body>
   <div id="wx-map" aria-label="3D volumetric weather map"></div>
@@ -24,7 +24,7 @@
     <div class="wx-top-actions">
       <button type="button" id="wx-mode-btn" class="wx-btn active" aria-pressed="true" title="Toggle 3D Volumetric Weather and 2D Survey Sheet">3D / 2D</button>
       <button type="button" id="wx-orbit-btn" class="wx-btn" aria-pressed="false" title="Slow camera orbit in 3D mode">Orbit</button>
-      <button type="button" id="wx-refresh-btn" class="wx-btn" title="Refresh live weather on demand (no background polling)">↻</button>
+      <button type="button" id="wx-refresh-btn" class="wx-btn" title="Refresh live weather for the whole visible map area (no background polling)">↻</button>
       <button type="button" id="wx-drawer-btn" class="wx-btn" aria-expanded="false" title="Layers, Location Search, Regions & Suite">Menu</button>
       <button type="button" id="wx-src-btn" class="wx-btn" aria-expanded="false" title="Data sources, licences and data-as-of">Src</button>
     </div>
@@ -97,6 +97,16 @@
       <div class="wx-metric"><span class="k">Cloud</span><span class="v" id="wx-m-cloud">—</span></div>
     </div>
     <div class="wx-haz-row" id="wx-haz-row"></div>
+    <div class="wx-rain-legend" id="wx-rain-legend" role="img" aria-label="Rain intensity legend: Dry white/grey, Trace blue, Light green, Moderate yellow, Heavy orange, Intense red, Extreme dark crimson">
+      <span class="wx-rl-title">Rain</span>
+      <span class="wx-rl-item"><i style="background:#e2e8f0"></i>Dry</span>
+      <span class="wx-rl-item"><i style="background:#60a5fa"></i>Trace</span>
+      <span class="wx-rl-item"><i style="background:#22c55e"></i>Light</span>
+      <span class="wx-rl-item"><i style="background:#eab308"></i>Mod</span>
+      <span class="wx-rl-item"><i style="background:#f97316"></i>Heavy</span>
+      <span class="wx-rl-item"><i style="background:#dc2626"></i>Intense</span>
+      <span class="wx-rl-item"><i style="background:#450a0a"></i>Extreme</span>
+    </div>
     <div class="wx-scrub-wrap">
       <div class="wx-scrub-btns" role="group" aria-label="Forecast horizon">
         <button type="button" class="wx-h-btn active" data-h-idx="0" data-hour="0">Now</button>
@@ -120,12 +130,12 @@
   </section>
 
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261222b"></script>
-  <script src="core/storage.js?v=20261222b"></script>
-  <script src="core/engine.js?v=20261222b"></script>
-  <script src="core/search.js?v=20261222b"></script>
-  <script src="core/quickrail.js?v=20261222b"></script>
-  <script src="core/lidar_lod.js?v=20261222b"></script>
-  <script src="weather.js?v=20261222b"></script>
+  <script src="core/rules.js?v=20261222c"></script>
+  <script src="core/storage.js?v=20261222c"></script>
+  <script src="core/engine.js?v=20261222c"></script>
+  <script src="core/search.js?v=20261222c"></script>
+  <script src="core/quickrail.js?v=20261222c"></script>
+  <script src="core/lidar_lod.js?v=20261222c"></script>
+  <script src="weather.js?v=20261222c"></script>
 </body>
 </html>

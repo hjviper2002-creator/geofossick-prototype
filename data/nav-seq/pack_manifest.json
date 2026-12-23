@@ -1,12 +1,16 @@
 {
  "schema": "geofossick.nav_seq_pack/1",
- "built": "2026-12-23",
+ "built": "2026-12-24",
  "app_scope": "nav.html ONLY",
- "total_bytes": 8723541,
+ "total_bytes": 9112151,
  "files": [
   {
    "f": "access_points_seq.json",
    "bytes": 15977
+  },
+  {
+   "f": "cameras/qld_speed_camera_zones.json",
+   "bytes": 388610
   },
   {
    "f": "camping/designated_camping_areas_seq.geojson",

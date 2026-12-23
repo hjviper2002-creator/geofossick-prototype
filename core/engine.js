@@ -1,11 +1,11 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261223a).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261224a).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261223a';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261224a';
   // H1 warm-up reads this page's resource list: keep more than the default 250 entries
   try { if (G.performance && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(1500); } catch (_) {}
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
@@ -43,13 +43,15 @@
 
   function ras(tiles, o) {
     o = o || {};
-    return {
+    var r = {
       type: 'raster',
       tiles: Array.isArray(tiles) ? tiles : [tiles],
       tileSize: o.tileSize || 256,
       maxzoom: o.maxzoom || 19,
       attribution: srcAttr(o.attr) || ''
     };
+    if (o.bounds) r.bounds = o.bounds;
+    return r;
   }
 
   function arcExport(svc, layers, extra) {
@@ -60,13 +62,20 @@
   /* Standing invariant: QLD Protected Areas & Forests MUST be drawn amber (#d97b00), never green. */
   var QPWS_AMBER_DYNAMIC = '&dynamicLayers=%5B%7B%22id%22%3A10%2C%22source%22%3A%7B%22type%22%3A%22mapLayer%22%2C%22mapLayerId%22%3A10%7D%2C%22drawingInfo%22%3A%7B%22renderer%22%3A%7B%22type%22%3A%22simple%22%2C%22symbol%22%3A%7B%22type%22%3A%22esriSFS%22%2C%22style%22%3A%22esriSFSSolid%22%2C%22color%22%3A%5B255%2C176%2C0%2C64%5D%2C%22outline%22%3A%7B%22type%22%3A%22esriSLS%22%2C%22style%22%3A%22esriSLSSolid%22%2C%22color%22%3A%5B217%2C123%2C0%2C255%5D%2C%22width%22%3A1.5%7D%7D%7D%2C%22showLabels%22%3Atrue%7D%7D%5D';
 
+  /* 20261224a high-zoom imagery fix: each aerial source stops at its highest REAL imagery zoom and MapLibre
+     overzooms that real imagery up to z22. Esri World Imagery answers z19+ in rural SEQ (Gympie, Mary Valley,
+     Stanthorpe; z20 at Palmwoods) with a grey "Map data not yet available" placeholder (HTTP 200, 2,521-byte JPEG),
+     tested 24 Dec 2026, so it is clamped to z18 (real everywhere sampled). QLD/NSW state imagery is clipped to its
+     own state with source bounds so no out-of-coverage tile is ever requested. */
+  var SAT_REAL_MAXZOOM = 18, QAER_REAL_MAXZOOM = 19, NSWIMG_REAL_MAXZOOM = 20;
+  var QLD_BOUNDS = [137.9, -29.2, 153.6, -9.0], NSW_BOUNDS = [140.9, -37.6, 153.7, -28.1];
   var BASES = {
-    sat: { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
-    qaer: { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: 19, attr: ATTR_QLD }) },
+    sat: { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: SAT_REAL_MAXZOOM, attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
+    qaer: { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: QAER_REAL_MAXZOOM, bounds: QLD_BOUNDS, attr: ATTR_QLD }) },
     qrel: { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
     otm: { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
-    nsw_topo: { name: 'NSW Topographic map (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: ATTR_SIX }) },
-    nsw_img: { name: 'NSW imagery (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: 20, attr: ATTR_SIX }) },
+    nsw_topo: { name: 'NSW Topographic map (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },
+    nsw_img: { name: 'NSW imagery (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: NSWIMG_REAL_MAXZOOM, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },
     hill: { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: 'Sources: Esri, Vantor, Airbus DS, USGS, NGA, NASA, CGIAR and others' }) },
     dem: { name: 'Terrain shading (live from DEM tiles)', hillshade: true },
     none: { name: 'None (plain background)', none: true }
@@ -159,7 +168,7 @@
   }
 
 
-  /* ==== Shared toast, offline banner & GPS error copy (C3/C4, 20261223a) ====
+  /* ==== Shared toast, offline banner & GPS error copy (C3/C4, 20261224a) ====
      One accessible notification component for all four apps: role="status", aria-live="polite",
      auto-dismiss with a manual close. Event-driven only (online/offline events), never polled. */
   var toastTimers = {};
@@ -238,7 +247,7 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
   }
   initOfflineWatch();
-  /* H1 (20261223a): the service worker precaches only small app shells. Once it is active, hand it the
+  /* H1 (20261224a): the service worker precaches only small app shells. Once it is active, hand it the
      same-origin files this page actually used so they work offline next time (no extra datasets). */
   function warmServiceWorker() {
     if (typeof navigator === 'undefined' || !navigator.serviceWorker || !G.performance || !performance.getEntriesByType) return;
@@ -251,6 +260,24 @@
     }).catch(function () {});
   }
   if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', function () { setTimeout(warmServiceWorker, 4000); });
+
+  /* 20261224a: graceful imagery tile-error handling. A failed aerial tile (no signal, server hiccup) never blanks the
+     map silently: errors are counted per source (window.__gfImgErr) and the user gets one plain toast per source. */
+  function watchImageryErrors(map) {
+    if (!map || !map.on || map.__gfImgWatch) return;
+    map.__gfImgWatch = true;
+    var errs = G.__gfImgErr = G.__gfImgErr || {}, told = {};
+    map.on('error', function (e) {
+      var sid = e && e.sourceId;
+      if (!sid || !/^base-(sat|qaer|nsw_img)$/.test(sid)) return;
+      errs[sid] = (errs[sid] || 0) + 1;
+      if (navigator.onLine === false || isOffline()) return; // the offline banner already explains missing tiles
+      if (errs[sid] >= 4 && !told[sid]) {
+        told[sid] = true;
+        toast('Some aerial imagery tiles could not load here. Tiles you viewed before still show from the offline cache; try another base layer if this area stays blank.', { kind: 'info', id: 'img-' + sid });
+      }
+    });
+  }
 
   G.gfEngine = {
     VERSION: VERSION,
@@ -281,6 +308,10 @@
     setOffline: setOffline,
     isOffline: isOffline,
     reportFetchFail: reportFetchFail,
-    warmServiceWorker: warmServiceWorker
+    warmServiceWorker: warmServiceWorker,
+    watchImageryErrors: watchImageryErrors,
+    SAT_REAL_MAXZOOM: SAT_REAL_MAXZOOM,
+    QAER_REAL_MAXZOOM: QAER_REAL_MAXZOOM,
+    NSWIMG_REAL_MAXZOOM: NSWIMG_REAL_MAXZOOM
   };
 })(typeof window !== 'undefined' ? window : globalThis);

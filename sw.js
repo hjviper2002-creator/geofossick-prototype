@@ -1,11 +1,11 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261223a';
+const V = '20261224a';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
 const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 20971520, SKY_AGE = 864e5; // radar loop cap 1 MB (rolling 24 h expiry), Sentinel-2 tile cap 20 MB: both count against the 0.4 GB headroom // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
-// H1 (20261223a): precache ONLY the small app shells for all four apps (~2 MB). Heavy datasets
+// H1 (20261224a): precache ONLY the small app shells for all four apps (~2 MB). Heavy datasets
 // (vegetation-stress tiles, anomalies, NSW bundles, fossils/boreholes/lava, demo data) are never fetched in
 // the background: they are cached when a page actually uses them, and vegetation-stress + the Outdoor
 // Adventure Oz SEQ bundle go to the persistent pack cache (gf-packs-v1) that survives version bumps.
@@ -15,7 +15,7 @@ const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
   'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
   'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,
-  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
+  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
   'data/legend.json?v=' + V, 'data/hubs.json?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/hotspots.geojson?v=' + V,
   'data/commodity_codes.json', 'data/lithology_minerals.json', 'data/qld_minerals.json?v=' + V,
   'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];
@@ -25,7 +25,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gf-') && ![SHELL, TILES, DATA, PACKS, SKY, SAT].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-/* Persistent on-demand datasets (20261223a): SEQ outdoor bundle + vegetation-stress tiles. Stored in gf-packs-v1 under
+/* Persistent on-demand datasets (20261224a): SEQ outdoor bundle + vegetation-stress tiles. Stored in gf-packs-v1 under
    the query-less URL so a version bump never wipes them; revalidated at most once a day when online. */
 const isPersist = p => p.includes('/data/nav-seq/') || p.includes('/data/vegstress/');
 const stripKey = u => { const x = new URL(u); x.search = ''; x.hash = ''; return x.href; };

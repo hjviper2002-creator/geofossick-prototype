@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261223a">
+  <link rel="stylesheet" href="core/theme.css?v=20261224a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -67,10 +67,11 @@
     .nav-pop-src-body { margin-top: 4px; line-height: 1.35; }
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
     .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
-    /* 20261223a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
+    .maplibregl-popup { z-index: 7; } /* 20261224a: map popups sit above the LOD badge / base rail */
+    /* 20261224a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
     #gf-lod-badge { top: auto !important; bottom: 54px !important; left: 10px !important; right: auto !important; z-index: var(--gf-z-map-ui, 5); }
     body.gf-is-offline #nav-topbar { top: calc(var(--gf-offline-h, 40px) + 6px); }
-    /* H5 (20261223a): on phones nothing map-side floats over the open drawer */
+    /* H5 (20261224a): on phones nothing map-side floats over the open drawer */
     @media (max-width: 640px) {
       body.nav-drawer-open #gf-lod-badge, body.nav-drawer-open #gf-lod-pop, body.nav-drawer-open .gf-quick-rail, body.nav-drawer-open .gf-base-pill { visibility: hidden !important; }
     }
@@ -80,6 +81,28 @@
       .nav-btn { font-size: 12px; padding: 5px 9px; }
       #nav-drawer { left: 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100vh - var(--nav-drawer-top, 54px) - 54px); }
     }
+    /* 20261224a: QLD speed camera candidate zones (amber/slate dashed diamonds) + private on-device sighting log (magenta) */
+    .nav-badge-amber { background: #b45309; }
+    .nav-cam-sw { display: inline-block; width: 13px; height: 13px; transform: rotate(45deg); margin: 0 6px 0 3px; border: 2px dashed #334155; background: #f59e0b; box-sizing: border-box; vertical-align: -2px; }
+    .nav-cam-sw-t { background: #334155; border-color: #f59e0b; }
+    .nav-cam-sw-b { background: #fbbf24; border-color: #7c2d12; }
+    .nav-cam-sw-p { opacity: 0.55; }
+    .nav-cam-notice { margin: 5px 0; padding: 6px 8px; border-radius: 7px; background: #fff7ed; border: 1px solid #f59e0b; color: #7c2d12; font-weight: 600; font-size: 11.5px; line-height: 1.35; }
+    .nav-cam-asof { font-size: 11.5px; margin: 2px 0; }
+    .nav-cam-stale { color: #b91c1c; font-weight: 700; }
+    .nav-sight-sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #c026d3; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #701a75; margin: 0 4px 0 2px; vertical-align: -2px; }
+    .nav-sight-private { margin: 4px 0 6px; padding: 6px 8px; border-radius: 7px; background: #fdf4ff; border: 1px solid #d946ef; color: #701a75; font-weight: 700; font-size: 11.5px; }
+    .nav-sight-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+    .nav-sight-actions .nav-btn, .nav-sight-form .nav-btn, .nav-sight-item .nav-btn, .nav-sight-pop .nav-btn { flex: 1 1 auto; min-height: 44px; min-width: 44px; box-shadow: none; }
+    .nav-sight-form { display: grid; gap: 6px; margin: 6px 0; padding: 8px; border: 1px solid #d946ef; border-radius: 8px; background: #fff; }
+    .nav-sight-form label { display: grid; gap: 2px; font-size: 11.5px; font-weight: 600; color: var(--gf-muted, #555); }
+    .nav-sight-form input, .nav-sight-form select, .nav-sight-form textarea { width: 100%; box-sizing: border-box; min-height: 44px; padding: 6px 8px; border: 1px solid var(--gf-border, #ccc); border-radius: 7px; font-size: 13px; font-family: inherit; }
+    .nav-sight-form textarea { min-height: 56px; resize: vertical; }
+    .nav-sight-list { display: grid; gap: 6px; margin-top: 6px; max-height: 320px; overflow-y: auto; }
+    .nav-sight-item { padding: 6px 8px; border: 1px solid #f0abfc; border-radius: 8px; background: #fdf4ff; font-size: 12px; overflow-wrap: anywhere; }
+    .nav-sight-item .nav-row { margin-top: 4px; }
+    .nav-sight-tapnote { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 12px; border-radius: 10px; background: #701a75; color: #fff; font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
+    .nav-sight-tapnote button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: #fff; color: #701a75; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -147,6 +170,30 @@
       <div id="nav-fish-legend" class="nav-sub" hidden></div>
     </div>
 
+    <div class="nav-sec" id="nav-cam-sec">
+      <h2>Road Safety Cameras (QLD)</h2>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_cameras"> <span class="nav-cam-sw"></span> Approved mobile speed camera &amp; trailer zones (QPS, 3,731 sites)</label>
+      <div id="nav-cam-legend" class="nav-sub" hidden></div>
+    </div>
+
+    <div class="nav-sec" id="nav-sight-sec">
+      <h2>My Private Camera Sightings</h2>
+      <div class="nav-sight-private">Private on-device sightings — stored on this phone only, never uploaded.</div>
+      <label class="nav-chk"><input type="checkbox" id="nav-sight-chk" checked> <span class="nav-sight-sw"></span> Show my private sightings on the map</label>
+      <div class="nav-sight-actions">
+        <button type="button" class="nav-btn" id="nav-sight-gps">＋ Log at my GPS</button>
+        <button type="button" class="nav-btn" id="nav-sight-tap">＋ Tap map to log</button>
+      </div>
+      <div id="nav-sight-form-slot"></div>
+      <div class="nav-sight-actions">
+        <button type="button" class="nav-btn" id="nav-sight-export">Export JSON</button>
+        <button type="button" class="nav-btn" id="nav-sight-import">Import JSON</button>
+        <input type="file" id="nav-sight-file" accept="application/json,.json" hidden>
+      </div>
+      <div id="nav-sight-status" class="nav-small" role="status" aria-live="polite"></div>
+      <div id="nav-sight-list" class="nav-sight-list"></div>
+    </div>
+
     <div class="nav-sec">
       <h2>GPS-Origin Route Planner</h2>
       <p class="nav-small" style="margin:0 0 6px">Starts from your current GPS position (single-shot fix, no background polling) or tap a start &amp; destination on the map. Routes crossing official Avoid zones are refused.</p>
@@ -204,7 +251,7 @@
       <h2>Offline: SEQ Outdoor Pack</h2>
       <div id="nav-pack-status" class="nav-small" role="status" aria-live="polite">Checking SEQ outdoor pack…</div>
       <div class="nav-pack-row"><button type="button" class="nav-btn nav-pack-btn" id="nav-pack-dl">Download SEQ outdoor pack</button></div>
-      <div class="nav-small" style="margin-top:4px">Saves camping, fishing, climbing, waterholes, trailheads, fuel and SEQ trail packs to this device (kept across app updates) so those layers work with no signal. Map tiles you have not viewed online still need a connection.</div>
+      <div class="nav-small" style="margin-top:4px">Saves camping, fishing, climbing, speed camera zones, waterholes, trailheads, fuel and SEQ trail packs to this device (kept across app updates) so those layers work with no signal. Map tiles you have not viewed online still need a connection.</div>
     </div>
 
     <div class="nav-sec">
@@ -235,14 +282,15 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261223a"></script>
-  <script src="core/storage.js?v=20261223a"></script>
-  <script src="core/engine.js?v=20261223a"></script>
-  <script src="core/search.js?v=20261223a"></script>
-  <script src="core/quickrail.js?v=20261223a"></script>
-  <script src="core/lidar_lod.js?v=20261223a"></script>
-  <script src="attr.js?v=20261223a"></script>
-  <script src="trails.js?v=20261223a"></script>
-  <script src="nav.js?v=20261223a"></script>
+  <script src="core/rules.js?v=20261224a"></script>
+  <script src="core/storage.js?v=20261224a"></script>
+  <script src="core/engine.js?v=20261224a"></script>
+  <script src="core/search.js?v=20261224a"></script>
+  <script src="core/quickrail.js?v=20261224a"></script>
+  <script src="core/lidar_lod.js?v=20261224a"></script>
+  <script src="attr.js?v=20261224a"></script>
+  <script src="trails.js?v=20261224a"></script>
+  <script src="nav.js?v=20261224a"></script>
+  <script src="navsight.js?v=20261224a"></script>
 </body>
 </html>

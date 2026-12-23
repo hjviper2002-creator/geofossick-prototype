@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261223a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261224a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,12 +6,12 @@
 (function () {
   'use strict';
 
-  var V = '20261223a';
+  var V = '20261224a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
 
-  /* C3 (20261223a): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
+  /* C3 (20261224a): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
      nothing drawn. Failures (offline + not cached = 504, network error, HTTP error) are surfaced per row. */
   var seqFail = window.__navSeqFail = [];
   function navSeqFetch(url, opts) {
@@ -230,6 +230,78 @@
     el.hidden = false;
   }
 
+  /* ==== 20261224a: QLD approved mobile speed camera & camera trailer candidate zones (Outdoor Adventure Oz only) ==== */
+  var CAM = { meta: null, typeCodes: { P: 'Primary', S: 'School', K: 'Stake Holder', C: 'Public Complaint', R: 'Road Safety Camera Trailer', O: 'Other' }, statusCodes: { A: 'Active', P: 'Parked' } };
+  var CAM_NOTICE = 'Approved candidate zone where QPS mobile speed cameras or trailers are permitted to operate — NOT a live deployment location. Pin marks the road/locality zone centre.';
+  function camAgeDays(iso) {
+    var t = Date.parse(iso + 'T00:00:00+10:00');
+    return isFinite(t) ? Math.floor((Date.now() - t) / 864e5) : null;
+  }
+  function camAsOfHtml(label, iso) {
+    var d = camAgeDays(iso);
+    var stale = d != null && d > 90;
+    return '<div class="nav-cam-asof">' + label + ' data as of <b>' + R.esc(iso) + '</b>' +
+      (d != null ? ' · <span class="' + (stale ? 'nav-cam-stale' : '') + '">' + (stale ? '⚠ STALE: ' : '') + d + ' days old</span>' : '') + '</div>';
+  }
+  function camMetaHtml() {
+    var m = CAM.meta || {};
+    var mob = m.mobile || { data_as_of: '2026-07-06' }, trl = m.trailer || { data_as_of: '2026-03-17' };
+    return '<div class="nav-small">Custodian: <b>Queensland Police Service — Road Safety Camera Office</b> · Licence: <b>CC BY 4.0</b> (zone centres matched with QSpatial Locality &amp; Roads, CC BY 4.0)</div>' +
+      camAsOfHtml('Mobile camera sites', mob.data_as_of) + camAsOfHtml('Camera trailer sites', trl.data_as_of);
+  }
+  function camPopupHtml(p, ll) {
+    var esc = R.esc;
+    var n = Number(p.n) || 1;
+    var sites = String(p.sites || '').split(',').filter(Boolean).map(function (x) {
+      var a = x.split(':');
+      return '<li>' + esc(a[0]) + ' · ' + esc(CAM.typeCodes[a[1]] || a[1]) + ' · ' + esc(CAM.statusCodes[a[2]] || a[2]) + (a[3] ? ' · ' + esc(a[3]) : '') + '</li>';
+    }).join('');
+    var prog = p.prog === 'trailer' ? 'Road safety camera trailer site' : p.prog === 'both' ? 'Mobile speed camera + camera trailer sites' : 'Mobile speed camera site';
+    var prec = p.prec === 'locality-centroid' ? 'locality-centroid (road not matched: pin is the suburb centre)' : 'road-in-locality (pin is the road’s midpoint inside the suburb)';
+    return '<b>' + esc(p.road || 'Road') + ', ' + esc(p.suburb || '') + '</b>' +
+      '<div><span class="nav-badge nav-badge-amber">' + esc(prog) + '</span> <span class="nav-badge ' + (p.status === 'Parked' ? 'nav-badge-slate' : 'nav-badge-blue') + '">' + esc(p.status || '') + '</span></div>' +
+      '<div class="nav-small">LGA: ' + esc(p.lga || '—') + ' · Site type: ' + esc(p.types || '—') + '</div>' +
+      '<div class="nav-small"><b>' + n + '</b> approved site' + (n === 1 ? '' : 's') + ' at this zone centre' + (n > 1 ? ' (grouped)' : '') + ':</div><ul class="nav-pop-list">' + sites + '</ul>' +
+      '<div class="nav-small">Coordinate precision: ' + esc(prec) + '</div>' +
+      '<div class="nav-cam-notice">' + esc(CAM_NOTICE) + '</div>' + camMetaHtml() +
+      '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
+  }
+  function renderCamLegend(on) {
+    var el = document.getElementById('nav-cam-legend');
+    if (!el) return;
+    if (!on) { el.hidden = true; return; }
+    var m = CAM.meta || {};
+    var un = Array.isArray(m.unlocated_sites) ? m.unlocated_sites : [];
+    el.innerHTML =
+      '<b>QLD Mobile Speed Camera &amp; Trailer Candidate Zones</b>' +
+      '<div class="nav-leg-row">' +
+      '<span><span class="nav-cam-sw nav-cam-sw-m"></span>Mobile camera zone</span>' +
+      '<span><span class="nav-cam-sw nav-cam-sw-t"></span>Camera trailer zone</span>' +
+      '<span><span class="nav-cam-sw nav-cam-sw-b"></span>Both</span>' +
+      '<span><span class="nav-cam-sw nav-cam-sw-m nav-cam-sw-p"></span>Parked only (faded)</span>' +
+      '</div>' +
+      '<div class="nav-cam-notice">' + R.esc(CAM_NOTICE) + '</div>' +
+      '<div class="nav-small">' + (m.grouped_points ? Number(m.grouped_points).toLocaleString('en-AU') + ' zone pins for ' + (m.mobile ? Number(m.mobile.total_sites).toLocaleString('en-AU') : '3,606') + ' mobile + ' + (m.trailer ? m.trailer.total_sites : 125) + ' trailer sites (statewide; a number on a pin = sites grouped at the same zone centre).' : 'Loading…') +
+      (un.length ? ' ' + un.length + ' sites have no matchable location and are not pinned: ' + un.map(function (u) { return R.esc(u.loc + ' (' + u.id + ')'); }).join('; ') + '.' : '') + '</div>' +
+      camMetaHtml() +
+      '<div class="nav-small"><a href="https://www.data.qld.gov.au/dataset/active-mobile-speed-camera-sites" target="_blank" rel="noopener">QLD Open Data source ↗</a></div>';
+    el.hidden = false;
+  }
+  function camChkOn() {
+    var c = document.querySelector('#nav-drawer input[data-layer="seq_cameras"]');
+    return !!(c && c.checked);
+  }
+  function camIcon(id, fill, stroke, alpha) {
+    if (map.hasImage(id)) return;
+    var S = 40, c = document.createElement('canvas'); c.width = c.height = S;
+    var g = c.getContext('2d');
+    g.globalAlpha = alpha;
+    g.beginPath(); g.moveTo(S / 2, 3); g.lineTo(S - 3, S / 2); g.lineTo(S / 2, S - 3); g.lineTo(3, S / 2); g.closePath();
+    g.fillStyle = fill; g.fill(); g.lineWidth = 4; g.strokeStyle = stroke; g.setLineDash([5, 3]); g.stroke();
+    g.setLineDash([]); g.beginPath(); g.arc(S / 2, S / 2, 4.5, 0, Math.PI * 2); g.fillStyle = stroke; g.fill();
+    map.addImage(id, g.getImageData(0, 0, S, S), { pixelRatio: 2 });
+  }
+
   function renderClimbLegend(on) {
     var el = document.getElementById('nav-climb-legend');
     if (!el) return;
@@ -304,6 +376,7 @@
   }
 
   map.on('load', function () {
+    if (E && E.watchImageryErrors) E.watchImageryErrors(map);
     // 1. Base layers from shared core
     map.addSource('dem-src', E.DEM);
     Object.keys(E.BASES).forEach(function (k) {
@@ -442,8 +515,10 @@
 
   map.on('moveend', updateCredits);
 
-  /* ==== 20261223a: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  /* ==== 20261224a: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
   var POINT_LAYERS = [
+    'lyr-private-sight',
+    'lyr-seq-cameras',
     'lyr-seq-climbing',
     'lyr-seq-camp-sites',
     'lyr-seq-free-camps',
@@ -499,6 +574,11 @@
   function poiHtml(layerId, p, ll) {
     var esc = R.esc;
     var coords = '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
+
+    // 0a. Private on-device speed camera sightings (20261224a, never uploaded)
+    if (layerId === 'lyr-private-sight' && window.gfNavSight) return window.gfNavSight.popupHtml(p, ll);
+    // 0b. QLD approved mobile speed camera / camera trailer candidate zones (20261224a)
+    if (layerId === 'lyr-seq-cameras') return camPopupHtml(p, ll);
 
     // 1. Rock Climbing crags (GEO-65)
     if (layerId === 'lyr-seq-climbing') {
@@ -865,7 +945,7 @@
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) placeDrawerBelowTopbar();
   }
-  // 20261223a: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  // 20261224a: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
   var topbar = document.getElementById('nav-topbar');
   function placeDrawerBelowTopbar() {
     if (!topbar) return;
@@ -881,7 +961,7 @@
   window.addEventListener('resize', placeDrawerBelowTopbar);
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
-  // 20261223a: on phones the options drawer starts collapsed so the map and top bar are clear
+  // 20261224a: on phones the options drawer starts collapsed so the map and top bar are clear
   if (window.innerWidth <= 640) setDrawerOpen(false);
 
   function setCheckboxLayer(group, on) {
@@ -973,6 +1053,40 @@
         map.addSource('ov-seq-lgas', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-lgas', type: 'line', source: 'ov-seq-lgas',
           paint: { 'line-color': '#495057', 'line-width': 1.4, 'line-dasharray': [4, 3], 'line-opacity': 0.8 } });
+      }).catch(function () {});
+
+    } else if (group === 'seq_cameras') {
+      navSeqFetch('data/nav-seq/cameras/qld_speed_camera_zones.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !Array.isArray(d.rows) || !map.getStyle()) return;
+        CAM.meta = d.meta || null;
+        if (d.meta && d.meta.site_type_codes) CAM.typeCodes = d.meta.site_type_codes;
+        if (d.meta && d.meta.site_status_codes) CAM.statusCodes = d.meta.site_status_codes;
+        var cols = d.cols;
+        var gj = { type: 'FeatureCollection', features: d.rows.map(function (row) {
+          var pr = {};
+          for (var i = 2; i < cols.length; i++) pr[cols[i]] = row[i];
+          return { type: 'Feature', geometry: { type: 'Point', coordinates: [row[0], row[1]] }, properties: pr };
+        }) };
+        camIcon('gf-cam-mobile', '#f59e0b', '#334155', 1);
+        camIcon('gf-cam-trailer', '#334155', '#f59e0b', 1);
+        camIcon('gf-cam-both', '#fbbf24', '#7c2d12', 1);
+        camIcon('gf-cam-parked', '#f59e0b', '#334155', 0.55);
+        if (!map.getSource('ov-seq-cameras')) map.addSource('ov-seq-cameras', { type: 'geojson', data: gj });
+        if (!map.getLayer('lyr-seq-cameras')) map.addLayer({
+          id: 'lyr-seq-cameras', type: 'symbol', source: 'ov-seq-cameras',
+          layout: {
+            'icon-image': ['case', ['==', ['get', 'prog'], 'trailer'], 'gf-cam-trailer', ['==', ['get', 'prog'], 'both'], 'gf-cam-both', ['==', ['get', 'status'], 'Parked'], 'gf-cam-parked', 'gf-cam-mobile'],
+            'icon-size': ['interpolate', ['linear'], ['zoom'], 6, 0.75, 12, 1.05, 16, 1.25],
+            'icon-allow-overlap': true, 'icon-ignore-placement': true,
+            'text-field': ['case', ['>', ['get', 'n'], 1], ['to-string', ['get', 'n']], ''],
+            'text-font': ['Open Sans Regular,Arial Unicode MS Regular'], 'text-size': 10, 'text-allow-overlap': true, 'text-ignore-placement': true,
+            visibility: camChkOn() ? 'visible' : 'none'
+          },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': '#334155', 'text-halo-width': 1.4 }
+        });
+        seqLoaded[group] = gj.features.length;
+        window.__navCamMeta = CAM.meta;
+        renderCamLegend(camChkOn());
       }).catch(function () {});
 
     } else if (group === 'seq_climbing') {
@@ -1210,6 +1324,7 @@
       seq_fuel: ['lyr-seq-fuel'],
       seq_lgas: ['lyr-seq-lgas'],
       seq_climbing: ['lyr-seq-climbing', 'lyr-seq-climbing-lbl'],
+      seq_cameras: ['lyr-seq-cameras'],
       seq_park_camping: ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'],
       seq_camp_sites: ['lyr-seq-camp-sites'],
       seq_day_use: ['lyr-seq-day-use'],
@@ -1225,6 +1340,7 @@
       if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
     });
     if (group === 'seq_climbing') renderClimbLegend(on);
+    if (group === 'seq_cameras') renderCamLegend(on);
     if (group === 'seq_park_camping') renderCampLegend(on);
     if (group.indexOf('seq_fish_') === 0) updateFishLegend();
   }

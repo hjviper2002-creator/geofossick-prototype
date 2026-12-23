@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261223a) */
+/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261224a) */
 :root {
   --gf-bg: #e9e4d8;
   --gf-surface: rgba(255, 255, 255, 0.96);
@@ -243,7 +243,7 @@ details.gf-src summary::-webkit-details-marker {
   margin-top: 4px;
 }
 
-/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261223a) ==== */
+/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261224a) ==== */
 .gf-quick-rail {
   position: absolute;
   right: 12px;
@@ -376,7 +376,7 @@ body.home-open .gf-quick-rail, body.home-open .gf-lod-badge, body.home-open #gf-
 body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 320px; }
 @media (max-width: 700px) { body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 8px; } }
 
-/* ==== 20261223a audit fixes: shared z-index tokens, toast, offline banner, 44 px touch targets ==== */
+/* ==== 20261224a audit fixes: shared z-index tokens, toast, offline banner, 44 px touch targets ==== */
 :root {
   --gf-z-map-ui: 5;      /* quick rail, LOD badge, map controls */
   --gf-z-drawer: 20;     /* app drawers (nav) sit above all map UI */

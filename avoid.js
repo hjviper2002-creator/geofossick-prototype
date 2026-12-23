@@ -1,11 +1,11 @@
-/* GeoFossick Avoid layer and land-access labels (v=20261223a). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
+/* GeoFossick Avoid layer and land-access labels (v=20261224a). Spec: SAFETY_PLANNING_STACK.md and OFF_TRAIL_PATHFINDER.md, "12 Dec 2026 land access change".
    Avoid = official hard no-go zones (Defence / prohibited areas, Defence land use, Abandoned Mines Program priority sites, mine-openings areas, open or unknown unremediated shafts).
    Avoid is a ROUTING BLOCK ONLY: routes are refused through it. It never filters, masks or clips hotspots, probability surfaces, explain/reasoning or any prediction.
    Protected land (parks, State forests, reserves, leases, private freehold) stays visible, labelled, observe only, and passable for routing with a non-dismissible label.
    Data loads only when a layer or the route builder is opened (bundled file). No polling, no timers. */
 (function(){
 'use strict';
-var V='20261223a',AV=null,P=null,shown=false,bound=false;
+var V='20261224a',AV=null,P=null,shown=false,bound=false;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function src(ids){return window.gfSrc?gfSrc(ids):'';}
 function bbox(g){var b=[999,999,-999,-999],polys=g.type==='Polygon'?[g.coordinates]:g.coordinates;polys.forEach(function(pl){pl[0].forEach(function(c){if(c[0]<b[0])b[0]=c[0];if(c[1]<b[1])b[1]=c[1];if(c[0]>b[2])b[2]=c[0];if(c[1]>b[3])b[3]=c[1];});});return b;}

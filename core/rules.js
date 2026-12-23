@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Rules & Standing Invariants (v=20261223a).
+/* GeoFossick Suite — Shared Core Rules & Standing Invariants (v=20261224a).
    Enforced across GeoFossick (index.html), Outdoor Adventure Oz (nav.html), and Log (log.html).
    Standing invariants:
    - Protected land & tenure always visible, labelled verbatim, drawn amber (never green).
@@ -11,7 +11,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261223a';
+  var VERSION = '20261224a';
   var NO_POLLING = true;
   var PERF_TARGETS = Object.freeze({
     device: 'Red Magic 12 Pro (Snapdragon 8 Elite, 12GB RAM, 512GB)',

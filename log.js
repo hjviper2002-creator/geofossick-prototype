@@ -1,4 +1,4 @@
-/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261223a).
+/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261224a).
    Shares core/rules.js and core/storage.js ('geofossick_suite_v1') without loading heavy map tiles. */
 (function () {
   'use strict';
@@ -392,7 +392,7 @@
     box.hidden = false;
   }
   function initQldCatalog() {
-    fetch('data/qld_minerals.json?v=20261223a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch('data/qld_minerals.json?v=20261224a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.entries) return;
       QLD_CAT = j;
       window.__logQldCatalog = j;

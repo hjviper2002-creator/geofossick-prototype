@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261223a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261224a).
    Survey Sheet parchment & ink styling paired with DrillResults-inspired 3D volumetric weather. */
 * { box-sizing: border-box; }
 html, body {
@@ -108,7 +108,7 @@ html, body {
 .maplibregl-ctrl-bottom-right { bottom: 232px !important; }
 body .gf-lod-badge { top: calc(var(--wx-topbar-h, 50px) + 6px); left: 10px; z-index: 7; max-width: calc(100vw - 80px); }
 body .gf-lod-pop { top: calc(var(--wx-topbar-h, 50px) + 56px); left: 10px; z-index: 14; }
-/* 20261223a: rail sits between the (possibly wrapped) top bar + map controls and the bottom dock; it scrolls if short */
+/* 20261224a: rail sits between the (possibly wrapped) top bar + map controls and the bottom dock; it scrolls if short */
 body .gf-quick-rail { right: 8px; top: var(--wx-rail-top, 152px); bottom: auto; z-index: 7; max-height: var(--wx-rail-maxh, calc(100vh - 420px)); overflow-y: auto; overscroll-behavior: contain; }
 .wx-cache-note { margin: 0 0 6px; padding: 6px 8px; border-left: 4px solid #d97b00; background: #fff4df; color: #5c3400; font: 700 12px/1.35 system-ui, sans-serif; border-radius: 4px; }
 .wx-cache-note[hidden] { display: none; }
@@ -369,7 +369,7 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
   .wx-btn { padding: 5px 7px; font-size: 12px; }
 }
 
-/* 20261223a: forecast playback controls */
+/* 20261224a: forecast playback controls */
 .wx-play-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .wx-play-btn, .wx-speed-btn {
   min-width: 44px; min-height: 44px; height: 44px;
@@ -384,12 +384,12 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
 #wx-scrub-range { height: 44px; }
 .wx-h-btn { min-height: 44px; min-width: 44px; }
 
-/* 20261223a: rainfall-intensity legend (radar-style ramp) */
+/* 20261224a: rainfall-intensity legend (radar-style ramp) */
 .wx-rain-legend { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; margin: 0 0 6px; padding: 3px 6px; border: 1px solid rgba(43,32,21,0.22); border-radius: 6px; background: rgba(255,255,255,0.55); font: 600 10px system-ui, sans-serif; color: #2b2015; overflow: hidden; white-space: nowrap; }
 .wx-rain-legend .wx-rl-title { font-weight: 800; margin-right: 1px; }
 .wx-rain-legend .wx-rl-item { display: inline-flex; align-items: center; gap: 3px; }
 .wx-rain-legend i { display: inline-block; width: 11px; height: 9px; border-radius: 2px; border: 1px solid rgba(43,32,21,0.45); }
 @media (max-width: 400px) { .wx-rain-legend { gap: 4px; font-size: 9.5px; padding: 3px 5px; } .wx-rain-legend i { width: 9px; height: 8px; } }
 
-/* 20261223a H4: drawer controls >= 44 px */
+/* 20261224a H4: drawer controls >= 44 px */
 .wx-reg-grid button, #wx-base-sel, #wx-drawer select, #wx-drawer button { min-height: 44px; font-size: 12px; box-sizing: border-box; }

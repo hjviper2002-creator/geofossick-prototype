@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261224a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261224b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,12 +6,12 @@
 (function () {
   'use strict';
 
-  var V = '20261224a';
+  var V = '20261224b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
 
-  /* C3 (20261224a): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
+  /* C3 (20261224b): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
      nothing drawn. Failures (offline + not cached = 504, network error, HTTP error) are surfaced per row. */
   var seqFail = window.__navSeqFail = [];
   function navSeqFetch(url, opts) {
@@ -230,7 +230,7 @@
     el.hidden = false;
   }
 
-  /* ==== 20261224a: QLD approved mobile speed camera & camera trailer candidate zones (Outdoor Adventure Oz only) ==== */
+  /* ==== 20261224b: QLD approved mobile speed camera & camera trailer candidate zones (Outdoor Adventure Oz only) ==== */
   var CAM = { meta: null, typeCodes: { P: 'Primary', S: 'School', K: 'Stake Holder', C: 'Public Complaint', R: 'Road Safety Camera Trailer', O: 'Other' }, statusCodes: { A: 'Active', P: 'Parked' } };
   var CAM_NOTICE = 'Approved candidate zone where QPS mobile speed cameras or trailers are permitted to operate — NOT a live deployment location. Pin marks the road/locality zone centre.';
   function camAgeDays(iso) {
@@ -515,7 +515,7 @@
 
   map.on('moveend', updateCredits);
 
-  /* ==== 20261224a: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  /* ==== 20261224b: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
   var POINT_LAYERS = [
     'lyr-private-sight',
     'lyr-seq-cameras',
@@ -575,9 +575,9 @@
     var esc = R.esc;
     var coords = '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
 
-    // 0a. Private on-device speed camera sightings (20261224a, never uploaded)
+    // 0a. Private on-device speed camera sightings (20261224b, never uploaded)
     if (layerId === 'lyr-private-sight' && window.gfNavSight) return window.gfNavSight.popupHtml(p, ll);
-    // 0b. QLD approved mobile speed camera / camera trailer candidate zones (20261224a)
+    // 0b. QLD approved mobile speed camera / camera trailer candidate zones (20261224b)
     if (layerId === 'lyr-seq-cameras') return camPopupHtml(p, ll);
 
     // 1. Rock Climbing crags (GEO-65)
@@ -945,7 +945,7 @@
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) placeDrawerBelowTopbar();
   }
-  // 20261224a: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  // 20261224b: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
   var topbar = document.getElementById('nav-topbar');
   function placeDrawerBelowTopbar() {
     if (!topbar) return;
@@ -961,7 +961,7 @@
   window.addEventListener('resize', placeDrawerBelowTopbar);
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
-  // 20261224a: on phones the options drawer starts collapsed so the map and top bar are clear
+  // 20261224b: on phones the options drawer starts collapsed so the map and top bar are clear
   if (window.innerWidth <= 640) setDrawerOpen(false);
 
   function setCheckboxLayer(group, on) {

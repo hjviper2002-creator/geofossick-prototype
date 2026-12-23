@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261224a';
+var V='20261224b';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -102,6 +102,7 @@ function runTool(t){toMap();setTimeout(function(){
   else if(t==='heritage'){collapseMenu();loadHeritage();}
   else if(/^safety-/.test(t)){collapseMenu();closePanel();loadSafety(t.slice(7));}
   else if(/^sky-/.test(t)){collapseMenu();closePanel();if(window.gfSky)gfSky.open(t.slice(4));}
+  else if(/^trr-/.test(t)){collapseMenu();closePanel();if(window.gfTrailRouter){var mo=t.slice(4);if(mo==='back'){gfTrailRouter.open('walk');gfTrailRouter.getMeBack();}else gfTrailRouter.open(mo);}}
   else if(/^trail-/.test(t)){collapseMenu();closePanel();if(window.gfTrails){var ty=t.slice(6);if(map.getZoom()<11){var c=map.getCenter();map.jumpTo({center:c,zoom:11});}gfTrails.open([ty]);}}
   window.__hubTool=t;},60);}
 /* Heritage and History is lazy-loaded: its code and data are fetched only when the card is opened (keeps startup and the terrain viewer smooth). */
@@ -111,7 +112,7 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261224a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20261224b): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true">⌖</span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);

@@ -1,4 +1,4 @@
-/* GeoFossick long-press route builder (v=20261224a). Loaded lazily when opened.
+/* GeoFossick long-press route builder (v=20261224b). Loaded lazily when opened.
    While the builder is on, press and hold the map for 1 s to drop the next waypoint (1 = start). A tap, a pan or a pinch cancels the hold.
    Legs are straight lines until the real pathfinder exists. 12 Dec 2026 land access change: protected land (QPWS parks, State forests, reserves), leases and private land are PASSABLE with a
    non-dismissible observe-only label (no specimen removal); Avoid zones (avoid.js, official Defence / prohibited / abandoned-mine hazard data) are HARD no-go: a waypoint inside one is refused,
@@ -121,7 +121,7 @@ function open(){var el=panelEl();if(!el)return;active=true;bind();document.body.
   if(!el.__rbBound){el.__rbBound=1;el.addEventListener('click',function(e){if(e.target.closest('.rb-x')){if(!nav){active=false;document.body.classList.remove('rb-on');}return;}onClick(e);});}
   var av=(window.gfAvoid?Promise.resolve():loadAv()).then(function(){return gfAvoid.show(true);}).catch(function(e){console.warn('avoid',e);});
   return Promise.all([listSaved(),av]).then(function(){if(!R&&saved.length)R=JSON.parse(JSON.stringify(saved[0]));legScan();draw();checkParks();render();});}
-function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261224a';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
+function loadAv(){return new Promise(function(ok,no){var s=document.createElement('script');s.src='avoid.js?v=20261224b';s.onload=ok;s.onerror=function(){no(new Error('avoid.js'));};document.head.appendChild(s);});}
 window.gfRB={open:open,active:function(){return isOn();},eatClick:eatClick,addPt:addPt,undo:undo,clear:clearAll,delPt:delPt,start:start,end:end,
   points:function(){return R?R.pts.slice():[];},legs:function(){return legs;},nav:function(){return nav;},HOLD_MS:HOLD_MS,ARRIVE_M:ARRIVE_M,
   refresh:function(){legScan();draw();render();},useForRehearse:function(){return !!window.__gfRBRehearse&&!!R&&R.pts.length>0;},off:function(){active=false;document.body.classList.remove('rb-on');}};

@@ -1,11 +1,11 @@
-/* GeoFossick Search this area core (v=20261224a, map-first additions v=20261224a). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20261224b, map-first additions v=20261224b). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261224a',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20261224b',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json();});}
 function load(){if(D)return Promise.resolve(D);if(DP)return DP;
   DP=Promise.all([jget('data/hotspots.geojson?v='+V),jget('data/hotspot_list.json?v='+V),jget('data/minocc_local.geojson?v='+V),jget('data/commodity_codes.json'),
@@ -176,7 +176,7 @@ function terrain(A,dem1m){var b=A.bb;
   var z=pickZ(b,dem1m.maxzoom||16,Math.max(dem1m.minzoom||10,10));
   return sample(A,dem1m,z,true).then(function(r){if(r.e&&r.miss<=r.n*0.1){r.res='1m';r.label=dem1m.label||'on-device 1 m LiDAR DEM';return r;}return fallback('1 m LiDAR tiles for this area are not cached on the phone');});}
 
-/* ===================== v=20261224a: map-first predictions (all on-device, in this worker) =====================
+/* ===================== v=20261224b: map-first predictions (all on-device, in this worker) =====================
    extras(A): recorded fossil localities, quartz-vein records and vegetation-stress anomalies inside the area (bundled, licence-checked data).
    predict(P): one DEM grid over the area -> slope, hillshade, curvature, priority-flood + D8 flow and accumulation, creeks snapped to GSQ watercourses,
      GSQ geology raster, vein raster; then predicted erosion points for the top hotspot cells, predicted fossil outcrop points from fossil-bearing units,
@@ -416,7 +416,7 @@ function zLocal(xa,valid,unit,W,H,r){var z=new Float32Array(W*H).fill(NaN),us={}
       var mu=B(s,x0,y0,x1,y1)/nn,sd=Math.sqrt(Math.max(B(s2,x0,y0,x1,y1)/nn-mu*mu,1e-6));z[i3]=(xa[i3]-mu)/Math.max(sd,0.02);}});return z;}
 function arcGeo(path,bb,where,fields){var p=new URLSearchParams({f:'geojson',where:where,geometry:bb.join(','),geometryType:'esriGeometryEnvelope',inSR:'4326',spatialRel:'esriSpatialRelIntersects',outFields:fields,returnGeometry:'true',outSR:'4326',maxAllowableOffset:'0.0002',resultRecordCount:'2000'});
   return fetch('https://spatial-gis.information.qld.gov.au/arcgis/rest/services/'+path+'/query',{method:'POST',body:p}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){return j.features||[];});}
-/* 20261224a NSW live masks from the bundled NSW baseline mask tiles (R = last burnt year-1900 from NPWS fire history + FESM, G = 0 no clearing series, B = 255 woody SVTM).
+/* 20261224b NSW live masks from the bundled NSW baseline mask tiles (R = last burnt year-1900 from NPWS fire history + FESM, G = 0 no clearing series, B = 255 woody SVTM).
    Coverage = inside an NSW tile and inside the Tenterfield LGA (stats tile count > 0 or a non-zero mask); pixels outside are 'no NSW mask' and never compared. Loaded only on search. */
 function nswLiveMasks(bb,W,H,d){return loadX().then(function(){var B=X&&X.vbase;if(!B)throw new Error('NSW masks need the baseline manifest');var N=W*H,WO=new Uint8Array(N),BU=new Uint8Array(N),cov=new Uint8Array(N),yr=+d.slice(0,4),S=vbSeason(d).S,nt=0;
   var ts=B.tiles.filter(function(t){return /^(n_|nswtent_)/.test(t.id)&&t.bbox[0]<bb[2]&&t.bbox[2]>bb[0]&&t.bbox[1]<bb[3]&&t.bbox[3]>bb[1];}).sort(function(a,b){return (a.tier==='10m'?0:1)-(b.tier==='10m'?0:1);});
@@ -426,7 +426,7 @@ function nswLiveMasks(bb,W,H,d){return loadX().then(function(){var B=X&&X.vbase;
       if(!inL)continue;cov[i]=1;if(Bl)WO[i]=1;if(R&&R+1900>=yr-1)BU[i]=1;}}});});},Promise.resolve()).then(function(){return {WO:WO,BU:BU,cov:cov,tiles:nt};});});}
 /* P = {A, geo:[{g,sym}]|null}. Returns anomalies like the precomputed ones, labelled with the scene date and the masks applied. */
 function vegLive(P){var A=P.A,bb=A.bb;if(A.km2>VEG_MAX_KM2)return Promise.resolve({ok:false,why:'area is '+Math.round(A.km2)+' km², over the '+VEG_MAX_KM2+' km² limit for computing vegetation stress on the phone'});
-  /* 20261224a: NSW areas (Tenterfield / NSW centroid) use the NSW masks (SVTM woody, NPWS fire history + FESM, no clearing series) instead of the QLD SLATS queries */
+  /* 20261224b: NSW areas (Tenterfield / NSW centroid) use the NSW masks (SVTM woody, NPWS fire history + FESM, no clearing series) instead of the QLD SLATS queries */
   var LIVE_NSW=P.nsw===true||P.area==='tenterfield'||vbNSW({},[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2]);
   var t1=new Date(),t0=new Date(t1.getTime()-90*864e5),W=Math.ceil((bb[2]-bb[0])/VRES),H=Math.ceil((bb[3]-bb[1])/VRES);
   var q=STAC+'?collections=ga_s2am_ard_3,ga_s2bm_ard_3,ga_s2cm_ard_3&bbox='+bb.join(',')+'&datetime='+t0.toISOString().slice(0,10)+'/'+t1.toISOString().slice(0,10)+'&limit=100';

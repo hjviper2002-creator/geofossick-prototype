@@ -1,11 +1,11 @@
-/* Outdoor Adventure Oz — Private first-party speed camera sighting log (v=20261224a).
+/* Outdoor Adventure Oz — Private first-party speed camera sighting log (v=20261224b).
    STRICTLY ZERO-NETWORK: sightings live only in this phone's localStorage. This file makes no network request of any
    kind (no requests, beacons, sockets or remote URLs). Export / Import is a local JSON file the user saves
    or picks. Loaded by nav.html ONLY (never by index.html, log.html or weather.html). */
 (function () {
   'use strict';
 
-  var V = '20261224a';
+  var V = '20261224b';
   var KEY = 'gf-nav-private-sightings-v1';
   var TYPES = ['Mobile Van', 'Camera Trailer', 'Handheld Radar', 'Other'];
   var PRIVATE_NOTE = 'Private on-device sightings — stored on this phone only, never uploaded.';

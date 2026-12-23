@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261224a">
+  <link rel="stylesheet" href="core/theme.css?v=20261224b">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -67,14 +67,14 @@
     .nav-pop-src-body { margin-top: 4px; line-height: 1.35; }
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
     .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
-    .maplibregl-popup { z-index: 7; } /* 20261224a: map popups sit above the LOD badge / base rail */
-    /* 20261224a: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
+    .maplibregl-popup { z-index: 7; } /* 20261224b: map popups sit above the LOD badge / base rail */
+    /* 20261224b: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
        anchor choice always keeps it inside a 412 px viewport */
     @media (max-width: 640px) { .maplibregl-popup { max-width: min(260px, calc(100vw - 24px)) !important; } }
-    /* 20261224a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
+    /* 20261224b: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
     #gf-lod-badge { top: auto !important; bottom: 54px !important; left: 10px !important; right: auto !important; z-index: var(--gf-z-map-ui, 5); }
     body.gf-is-offline #nav-topbar { top: calc(var(--gf-offline-h, 40px) + 6px); }
-    /* H5 (20261224a): on phones nothing map-side floats over the open drawer */
+    /* H5 (20261224b): on phones nothing map-side floats over the open drawer */
     @media (max-width: 640px) {
       body.nav-drawer-open #gf-lod-badge, body.nav-drawer-open #gf-lod-pop, body.nav-drawer-open .gf-quick-rail, body.nav-drawer-open .gf-base-pill { visibility: hidden !important; }
     }
@@ -84,7 +84,7 @@
       .nav-btn { font-size: 12px; padding: 5px 9px; }
       #nav-drawer { left: 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100vh - var(--nav-drawer-top, 54px) - 54px); }
     }
-    /* 20261224a: QLD speed camera candidate zones (amber/slate dashed diamonds) + private on-device sighting log (magenta) */
+    /* 20261224b: QLD speed camera candidate zones (amber/slate dashed diamonds) + private on-device sighting log (magenta) */
     .nav-badge-amber { background: #b45309; }
     .nav-cam-sw { display: inline-block; width: 13px; height: 13px; transform: rotate(45deg); margin: 0 6px 0 3px; border: 2px dashed #334155; background: #f59e0b; box-sizing: border-box; vertical-align: -2px; }
     .nav-cam-sw-t { background: #334155; border-color: #f59e0b; }
@@ -285,15 +285,15 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261224a"></script>
-  <script src="core/storage.js?v=20261224a"></script>
-  <script src="core/engine.js?v=20261224a"></script>
-  <script src="core/search.js?v=20261224a"></script>
-  <script src="core/quickrail.js?v=20261224a"></script>
-  <script src="core/lidar_lod.js?v=20261224a"></script>
-  <script src="attr.js?v=20261224a"></script>
-  <script src="trails.js?v=20261224a"></script>
-  <script src="nav.js?v=20261224a"></script>
-  <script src="navsight.js?v=20261224a"></script>
+  <script src="core/rules.js?v=20261224b"></script>
+  <script src="core/storage.js?v=20261224b"></script>
+  <script src="core/engine.js?v=20261224b"></script>
+  <script src="core/search.js?v=20261224b"></script>
+  <script src="core/quickrail.js?v=20261224b"></script>
+  <script src="core/lidar_lod.js?v=20261224b"></script>
+  <script src="attr.js?v=20261224b"></script>
+  <script src="trails.js?v=20261224b"></script>
+  <script src="nav.js?v=20261224b"></script>
+  <script src="navsight.js?v=20261224b"></script>
 </body>
 </html>

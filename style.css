@@ -511,7 +511,7 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 #panel .row.below-zoom{opacity:1}#panel .row.below-zoom .n{color:#5d5346}#panel .row.below-zoom input{opacity:.6}
 .zh{color:#6b3a00}
 .gf-stale,#sky-panel .gf-stale,#safety-panel .gf-stale,#trail-legend .tr-stale{color:#8a4300!important}
-/* 20261224a (audit C2): the margin no longer reserves blank room for the Avoid legend when Avoid is off; the map resizes via the margin ResizeObserver */
+/* 20261224b (audit C2): the margin no longer reserves blank room for the Avoid legend when Avoid is off; the map resizes via the margin ResizeObserver */
 #gf-margin #av-legend[hidden]{display:none}
 
 /* Search this area (v=20261216c): map button + Survey Sheet results panel + draw bar */
@@ -658,7 +658,7 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-vb-sum{font-size:12.5px;background:rgba(75,0,130,.05);border-left:3px solid #4B0082;padding:5px 7px}
 .ar-vexp{font-style:italic}
 
-/* 20261224a Queensland mineral catalogue & region-aware filtering */
+/* 20261224b Queensland mineral catalogue & region-aware filtering */
 .srch-reg-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;background:#f4ebd3;border-bottom:1px solid #d5cfc2;font-size:11px;color:#4a443b}
 .srch-reg-btn{border:1px solid #b8ad98;background:#fff;color:#2b2015;border-radius:4px;padding:2px 6px;font-size:11px;cursor:pointer}
 .srch-badge,.gf-badge-warn{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;vertical-align:middle}
@@ -685,3 +685,59 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-sh-mins{margin:5px 0;font-size:11px;line-height:1.6}
 .ar-sh-m{display:inline-block;margin:0 4px 3px 0;padding:1px 5px;border:1px solid #d5cfc2;border-radius:4px;background:#f9f6ef}
 #gf-home .hb-app{display:flex;align-items:center;min-height:48px;margin:8px 0;padding:0 14px;border:2px solid var(--ink);background:var(--pp);color:var(--ink);font:700 15px/1.2 var(--serif);text-decoration:none}
+
+/* ---- Phase 2 on-device trail routing (20261224b) ---- */
+#trr-panel{position:absolute;top:8px;right:64px;width:370px;max-height:calc(100% - 16px);background:#fff;border-radius:12px;box-shadow:0 4px 18px #0005;z-index:8;display:flex;flex-direction:column;overflow:hidden;font:14px/1.35 system-ui,sans-serif;color:#1b1b1b;box-sizing:border-box}
+#trr-panel[hidden]{display:none}
+#trr-panel *{box-sizing:border-box}
+#trr-panel .trr-head{display:flex;align-items:center;gap:6px;padding:0 4px 0 12px;border-bottom:1px solid #e3e3e3;min-height:48px}
+#trr-panel .trr-head b{font-size:15px;white-space:nowrap}
+#trr-panel .trr-sub{flex:1;min-width:0;font-size:12px;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#trr-panel .trr-x,#trr-panel .trr-min{width:44px;height:44px;min-width:44px;border:0;background:none;font-size:24px;line-height:1;cursor:pointer;padding:0;color:#222}
+#trr-panel .trr-body{overflow-y:auto;overflow-x:hidden;padding:6px 12px 14px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#trr-panel .trr-body[hidden]{display:none}
+#trr-panel .trr-row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center}
+#trr-panel button,#trr-panel select{min-height:44px;min-width:44px;border:1px solid #c9d3cc;border-radius:8px;background:#f6f8f6;padding:4px 12px;font:inherit;color:#1b1b1b;cursor:pointer;max-width:100%}
+#trr-panel .trr-head button{border:0;background:none}
+#trr-panel button:disabled{opacity:.45;cursor:default}
+#trr-panel .trr-seg.on{background:#1b6b2d;color:#fff;border-color:#1b6b2d}
+#trr-panel .trr-go{background:#1c7ed6;color:#fff;border-color:#1c7ed6;font-weight:600}
+#trr-panel .trr-gmb{background:#0b2f6b;color:#fff;border-color:#0b2f6b;font-weight:600}
+#trr-panel .trr-cap{display:flex;align-items:center;gap:6px;font-size:13px}
+#trr-panel .trr-pt{display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:13px;overflow-wrap:anywhere}
+#trr-panel .trr-lbl{min-width:0;flex:1}
+.trr-dot,.trr-mk{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;color:#fff;font:700 12px/1 system-ui,sans-serif;flex-shrink:0;border:2px solid #fff;box-shadow:0 1px 4px #0006}
+.trr-a{background:#2f9e44}.trr-b{background:#c92a2a}.trr-mk.trr-car{background:#fff;color:#000;width:28px;height:28px;font-size:16px;border-color:#0b2f6b}
+#trr-panel .trr-note{font-size:12px;color:#555;margin:6px 0;overflow-wrap:anywhere}
+#trr-panel .trr-msg{font-size:13px;color:#7a4b00;background:#fff4e0;border-radius:6px;padding:6px 8px;margin:6px 0;overflow-wrap:anywhere}
+#trr-panel .trr-msg[hidden]{display:none}
+#trr-panel .trr-title{font-weight:700;margin:8px 0 2px}
+#trr-panel .trr-sum{margin:8px 0 4px;font-size:14px;overflow-wrap:anywhere}
+#trr-panel .trr-sum b{font-size:16px}
+#trr-panel .trr-gbar{display:flex;height:10px;border-radius:5px;overflow:hidden;background:#e9ecef;margin:4px 0}
+#trr-panel .trr-gbar span{display:block;height:100%}
+#trr-panel .trr-gl{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px}
+#trr-panel .trr-gl i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#trr-panel .trr-prof{margin:6px 0;padding:0}
+#trr-panel .trr-prof svg{display:block;width:100%;height:74px;background:#f8f9fa;border-radius:6px}
+#trr-panel .trr-prof figcaption{font-size:11px;color:#555;margin-top:2px}
+#trr-panel .trr-prot{border:2px solid #d97b00;border-left-width:6px;background:#fff1dc;color:#5c3100;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:13px;overflow-wrap:anywhere}
+#trr-panel .trr-priv{border:2px solid #e8590c;background:#fff4e6;color:#5c3b00;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:12.5px;overflow-wrap:anywhere}
+#trr-panel .trr-avoid{border:2px solid #c92a2a;background:#fff0f0;color:#6b0000;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#trr-panel .trr-warn{border:1px solid #f59f00;background:#fff9db;color:#5c4400;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:13px;overflow-wrap:anywhere}
+#trr-panel .trr-straight{border:2px dashed #c92a2a;background:#fff;color:#4a0000;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:13px;overflow-wrap:anywhere}
+#trr-panel .trr-steps{margin:6px 0;padding-left:20px;font-size:12.5px}
+#trr-panel .trr-steps li{margin:3px 0;overflow-wrap:anywhere}
+#trr-panel .trr-pk{color:#b35f00;font-weight:600}
+#trr-panel .trr-opts{font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 2px;border-top:1px solid #e3e3e3;padding-top:8px}
+#trr-panel .trr-armbar{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#e7f5ff;font-size:13px}
+#trr-panel .trr-armbar span{flex:1;min-width:0}
+#trr-panel .gf-src,#trr-panel details{max-width:100%;overflow-wrap:anywhere}
+.trr-here-wrap,.tr-here{margin:6px 0}
+.maplibregl-popup.tr-popup{z-index:7} /* a trail popup the user just opened sits above the floating trail legend, so Route here is never hidden */
+button.trr-here{min-height:44px;min-width:44px;padding:4px 12px;border:1px solid #1c7ed6;border-radius:8px;background:#e7f5ff;color:#0b3d75;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer}
+@media (max-width:700px){
+ #trr-panel{left:0;right:0;top:auto;bottom:0;width:auto;max-height:56vh;border-radius:14px 14px 0 0;box-shadow:0 -4px 18px #0006}
+ body.trr-tapping #trr-panel .trr-body{display:none}
+ body.trr-open .gf-ci-fab,body.trr-open .gf-area-fab,body.trr-open .gf-fav-fab{display:none}
+}

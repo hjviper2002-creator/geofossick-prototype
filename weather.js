@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261224a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261224b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261224a';
+  var V = '20261224b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -448,7 +448,7 @@
     ];
   }
 
-  /* ==== Sculpted physically realistic 3D cloud formations (20261224a) ====
+  /* ==== Sculpted physically realistic 3D cloud formations (20261224b) ====
      Organic multi-lobed outlines, formation types from cloud_cover_low/mid/high,
      precipitation and weather_code, advected along the forecast wind vector.
      Layers: wx-clouds-low (low cumulus / stratocumulus / CB bodies + turrets),
@@ -466,7 +466,7 @@
   var WIDE_W = 0.45, WIDE_H = 0.35; // viewport span above which 5-point multi-location sampling is used
   // Visible ground span of a pitched 3D camera is the trapezoid on screen; cap how far toward the horizon it reaches
   var VISIBLE_CAP = 2.4;
-  // 20261224a: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
+  // 20261224b: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
   function fieldW() { return state.fieldBounds ? state.fieldBounds.w : FIELD_W; }
   function fieldH() { return state.fieldBounds ? state.fieldBounds.h : FIELD_H; }
   function fieldScaleK() {
@@ -546,7 +546,7 @@
     return state.fieldBounds;
   }
 
-  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261224a) ==== */
+  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261224b) ==== */
   var RAIN_BANDS = [
     { id: 'dry', label: 'Dry', base: '#e2e8f0', mid: '#f1f5f9', crown: '#ffffff', shaft: '#e2e8f0' },
     { id: 'trace', label: 'Trace', base: '#60a5fa', mid: '#7db4fb', crown: '#ffffff', shaft: '#38bdf8' },
@@ -1234,7 +1234,7 @@
     return !!state.fieldBounds && (state.fieldBounds.w > WIDE_W || state.fieldBounds.h > WIDE_H);
   }
 
-  /* H6 (20261224a): last successful Open-Meteo forecast per area, kept on the phone only (localStorage, no network). */
+  /* H6 (20261224b): last successful Open-Meteo forecast per area, kept on the phone only (localStorage, no network). */
   var WX_CACHE_KEY = 'gf-wx-forecast-cache-v1', WX_CACHE_MAX = 6;
   function wxCacheAll() { try { return JSON.parse(localStorage.getItem(WX_CACHE_KEY) || '[]') || []; } catch (_) { return []; } }
   function saveForecastCache(lng, lat, wide, payload, quad, mode, asOf) {
@@ -1433,7 +1433,7 @@
       });
     }
 
-    // 20261224a mobile layout guard: the top bar and the bottom dock never cover the right-hand controls/rail.
+    // 20261224b mobile layout guard: the top bar and the bottom dock never cover the right-hand controls/rail.
     // Driven by ResizeObserver/resize events only (no polling).
     var layoutWx = window.__wxLayout = function () {
       var tb = document.getElementById('wx-topbar'), dock = document.getElementById('wx-dock');
@@ -1468,7 +1468,7 @@
       });
     }
 
-    // Single-shot GPS origin if no explicit ?lat=&lon= params. H6 (20261224a): after 1.5 s we render the default
+    // Single-shot GPS origin if no explicit ?lat=&lon= params. H6 (20261224b): after 1.5 s we render the default
     // area so the screen is never empty, but a LATE GPS fix (up to 15 s) is no longer discarded: it re-centres
     // and re-fetches the forecast for the user's real position. One request each, never polled.
     if (!hasParamCoords && navigator.geolocation && navigator.geolocation.getCurrentPosition) {

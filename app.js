@@ -11,14 +11,14 @@ const REGIONS = [
   ['Tenterfield / NSW corridor', [152.0, -28.93], 10.5], /* 20261216d: about 50 km south of Stanthorpe into NSW */
 ];
 const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
-/* 20261224a: QLD/NSW government credits are shown by the region-aware credits line (setGov), not per source */
+/* 20261224b: QLD/NSW government credits are shown by the region-aware credits line (setGov), not per source */
 const srcAttr = a => (a === ATTR_QLD || /^© (State of New South Wales|Spatial Services)/.test(a || '')) ? undefined : a;
 /* 20261216d NSW corridor sources (licences checked 16 Dec 2026: data.nsw.gov.au catalogue 'Creative Commons Attribution'; GSNSW services AccessConstraints CC-BY-4.0) */
 const SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/', PGW = 'https://public-gs.geoscience.nsw.gov.au/geoserver/ows', SGW = 'https://gs-seamless.geoscience.nsw.gov.au/geoserver/ows';
 const ATTR_NSW = '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW), CC BY 4.0', ATTR_DPIRD = '© State of New South Wales (DPIRD Forest Science), CC BY 4.0', ATTR_SIX = '© Spatial Services, NSW Department of Customer Service, CC BY 4.0';
 const wmsT = (base, layers) => base + '?service=WMS&version=1.3.0&request=GetMap&layers=' + layers + '&styles=&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=512&height=512&format=image/png&transparent=true';
 const ras = (tiles, o = {}) => Object.assign({ type: 'raster', tiles: Array.isArray(tiles) ? tiles : [tiles], tileSize: o.tileSize || 256, maxzoom: o.maxzoom || 19, attribution: srcAttr(o.attr) || '' }, o.bounds ? { bounds: o.bounds } : {});
-/* 20261224a high-zoom imagery fix: aerial sources stop at their highest REAL zoom and MapLibre overzooms real imagery to z22.
+/* 20261224b high-zoom imagery fix: aerial sources stop at their highest REAL zoom and MapLibre overzooms real imagery to z22.
    Esri World Imagery returns a grey "Map data not yet available" placeholder at z19+ in rural SEQ, so it is clamped to z18;
    QLD / NSW state imagery is clipped to its state with source bounds. Same constants as core/engine.js. */
 const SAT_REAL_MAXZOOM = 18, QAER_REAL_MAXZOOM = 19, NSWIMG_REAL_MAXZOOM = 20, QLD_BOUNDS = [137.9, -29.2, 153.6, -9.0], NSW_BOUNDS = [140.9, -37.6, 153.7, -28.1];
@@ -105,7 +105,7 @@ const map = window.map = new maplibregl.Map({
   const slot = document.getElementById('gf-mg-attr'), mg = document.getElementById('gf-margin');
   const move = () => { const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib'); if (el && slot && el.parentNode !== slot) { slot.appendChild(el); } };
   move(); map.once('load', move);
-  /* 20261224a: region-aware government credit. NSW wording in the NSW corridor, QLD wording elsewhere, both when the view straddles the border. Updated on moveend only (no polling). */
+  /* 20261224b: region-aware government credit. NSW wording in the NSW corridor, QLD wording elsewhere, both when the view straddles the border. Updated on moveend only (no polling). */
   const GOV = { qld: ATTR_QLD, nsw: '© State of New South Wales (NSW Resources, Spatial Services, DCCEEW, DPIRD), CC BY 4.0' };
   const govRegion = () => { const b = map.getBounds(), w = b.getWest(), e = b.getEast(), s0 = b.getSouth(), n0 = b.getNorth(); let q = 0, n = 0;
     for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) { const p = [w + (e - w) * i / 4, s0 + (n0 - s0) * j / 4]; if ((window.gfNSW && gfNSW.inCorridor(p)) || p[1] < -29.12) n++; else q++; }
@@ -124,7 +124,7 @@ const map = window.map = new maplibregl.Map({
 map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 const gfGeo = new maplibregl.GeolocateControl({ trackUserLocation: true }); map.addControl(gfGeo, 'top-right');
-// C4 (20261224a): a denied or failed GPS fix is shown on screen, not just in a tooltip
+// C4 (20261224b): a denied or failed GPS fix is shown on screen, not just in a tooltip
 gfGeo.on('error', e => { if (window.gfEngine && window.gfEngine.toast) window.gfEngine.toast(window.gfEngine.gpsErrorMessage(e), { kind: 'error', id: 'gps' }); });
 // once denied, MapLibre disables the button (tooltip only): a tap on it still explains what to do
 (() => { const box = gfGeo._container; if (!box) return; const hint = () => { const b = box.querySelector('.maplibregl-ctrl-geolocate'); if (b && b.disabled && window.gfEngine && window.gfEngine.toast) window.gfEngine.toast('Location permission denied — enable GPS in browser settings to centre on your position.', { kind: 'error', id: 'gps' }); }; box.addEventListener('pointerup', hint); })();
@@ -177,7 +177,7 @@ function buildUI() {
       body.appendChild(l);
       if (o.id === 'unworked') body.appendChild(hotLegend());
     });
-    // H3 (20261224a): the hosted bushfire overlay needed a server proxy and always errored on GitHub Pages.
+    // H3 (20261224b): the hosted bushfire overlay needed a server proxy and always errored on GitHub Pages.
     // Official live incident maps open externally instead (no fabricated or stale hazard polygons on our map).
     if (cid === 'haz') body.innerHTML = '<p class="small gf-ext-note">Live bushfire and hazard incidents open on the official sites (external, need a connection):</p>' +
       '<a class="gf-ext-link" href="https://www.fire.qld.gov.au/Current-Incidents" target="_blank" rel="noopener">Queensland Fire Department: Current Incidents <span aria-hidden="true">↗</span><span class="gf-sr"> (opens external site)</span></a>' +
@@ -202,14 +202,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261224a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261224b'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261224a'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261224b'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -249,7 +249,7 @@ function hotLegend() {
     .map(([c, n, t]) => '<div class="lg"><i style="background:' + c + '33;border-color:' + c + '"></i><span><b>' + n + '</b> – ' + t + '</span></div>').join('') + '<div class="small">Inferred from geology, drainage and records – a lead, not a recorded find. Tap a cell for the reasoning.</div>' + (window.gfSrc ? gfSrc(['hotspot', 'unworked']) : '');
   return d;
 }
-function hotHtml(p) { return '<div class="gf-item">' + hotHtml0(p) + (window.gfExplainButton ? window.gfExplainButton(p) : '') + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : '') + (window.gfRouteButton ? window.gfRouteButton(p) : '') + '<button type="button" class="gf-inspect3d-btn" data-inspect3d="1" data-title="' + hesc((p.material || 'Hotspot') + ' ' + (p.id || '')) + '">⛰ Inspect in 3D</button>' + (window.gfSrc ? gfSrc([p.kind === 'unworked' ? 'unworked' : 'hotspot'].concat(window.gfTransportSection ? ['transport'] : [], window.gfSearch && gfSearch.state ? ['minocc_local'] : [])) : '') + '</div>'; }
+function hotHtml(p) { return '<div class="gf-item">' + hotHtml0(p) + (window.gfExplainButton ? window.gfExplainButton(p) : '') + (window.gfTransportSection ? window.gfTransportSection(p) : '') + (window.gfSearchSection ? window.gfSearchSection(p) : '') + (window.gfRouteButton ? window.gfRouteButton(p) : '') + (window.gfTrailRouteButton ? window.gfTrailRouteButton(p) : '') + '<button type="button" class="gf-inspect3d-btn" data-inspect3d="1" data-title="' + hesc((p.material || 'Hotspot') + ' ' + (p.id || '')) + '">⛰ Inspect in 3D</button>' + (window.gfSrc ? gfSrc([p.kind === 'unworked' ? 'unworked' : 'hotspot'].concat(window.gfTransportSection ? ['transport'] : [], window.gfSearch && gfSearch.state ? ['minocc_local'] : [])) : '') + '</div>'; }
 // 20261216b: low-weight vegetation stress signal (GA DEA Sentinel-2, scene-dated); display of the delta that build_vegstress_signal.py added to the score
 function vegSig(p) { const J = x => { if (typeof x === 'string') { try { return JSON.parse(x); } catch (_) { return null; } } return x; }; const f = J(p.forum_signal), lv = p.lava_group_id ? '<p class="hs-note hs-lava">Lava: ' + hesc(p.lava_group_id) + ' in ' + hesc(p.lava_field) + ' (field grouping inferred; textbook potential, not recorded here).</p>' : '', ff = f && f.delta ? '<p class="hs-note">' + hesc(f.text) + '</p>' : '';
   return vegSig0(p) + lv + ff; }
@@ -282,14 +282,14 @@ function hotLayersVisible() { return ['ov-hotspot', 'ov-unworked'].filter(l => m
 function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []; const seen = new Set(); return map.queryRenderedFeatures([[pt.x - pad, pt.y - pad], [pt.x + pad, pt.y + pad]], { layers: L }).map(f => HOT_BY_ID[f.properties.id] || f.properties).filter(p => !seen.has(p.id) && seen.add(p.id)); }
 // registered BEFORE the generic click handler so a long-press release (lpFired) can be told apart from a real tap
 map.on('click', e => {
-  if (lpFired || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return;
+  if (lpFired || (window.gfTrr && gfTrr.eatClick()) || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return;
   if (map.getLayer('dst-hit') && map.queryRenderedFeatures(e.point, { layers: ['dst-hit'] }).length) return;
   const ps = hotAt(e.point, 4); if (ps.length) openHot(ps.slice(0, 3)); else closeHot();
 });
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261224a');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261224b');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -321,7 +321,7 @@ function addOverlays() {
         map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': 1.5 } });
         map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 9, layout: { visibility: v, 'text-field': ['concat', ['get', 'n'], '\n', ['get', 't'], ' · observe and identify only'], 'text-size': 11, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
         o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line', 'ov-' + o.id + '-lbl'];
-      } else if (o.style === 'landten') { /* 20261224a NSW Land Tenure (DPIRD): official class verbatim + access label; amber only, never green */
+      } else if (o.style === 'landten') { /* 20261224b NSW Land Tenure (DPIRD): official class verbatim + access label; amber only, never green */
         map.addLayer({ id: 'ov-' + o.id, type: 'fill', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'fill-color': ['case', ['==', ['get', 'p'], 1], '#ffb000', '#f59f00'], 'fill-opacity': ['case', ['==', ['get', 'p'], 1], .3, .14] } });
         map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': ['case', ['==', ['get', 'p'], 1], 1.5, .8] } });
         map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 11, layout: { visibility: v, 'text-field': ['concat', ['get', 't'], '\n', ['get', 'lab']], 'text-size': 10, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
@@ -371,7 +371,7 @@ map.on('mousemove', e => lpMove(e.point)); map.on('mouseup', lpCancel);
 map.on('dragstart', lpCancel); map.on('zoomstart', lpCancel); map.on('rotatestart', lpCancel); map.on('pitchstart', lpCancel);
 map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault());
 // a normal tap closes an open info popup (but not the release of the long-press that opened it)
-map.on('click', () => { if ((window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
+map.on('click', () => { if ((window.gfTrr && gfTrr.eatClick()) || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs' || o.kind === 'gj') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
@@ -399,7 +399,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261224a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261224b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -491,7 +491,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261224a'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261224b'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

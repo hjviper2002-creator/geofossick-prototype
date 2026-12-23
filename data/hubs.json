@@ -1,6 +1,6 @@
 {
  "schema": "geofossick.hubs/1",
- "built": "2026-12-11",
+ "built": "2026-12-24",
  "budget": {
   "total_bytes": 5368709120,
   "note": "Allocation targets, not measured sizes. Measured sizes replace these as each pack is built.",
@@ -190,23 +190,32 @@
    "icon": "🥾",
    "badge": "live",
    "phase": 2,
-   "desc": "Get there: 4WD access, trail bike routes, remote bushwalking corridors. Graded track layers live; routing comes later in Phase 2.",
-   "data": "QLD roads (4WD), QPWS trails, OSM tracks; slope from terrain tiles on the phone.",
+   "desc": "Get there: 4WD access, trail bike routes, remote bushwalking corridors. Graded track layers and Phase 2 on-device trail routing are live: difficulty routing, Route here, and Get Me Back to a saved car pin, all offline on the phone.",
+   "data": "QLD roads (4WD), QPWS trails, OSM tracks; slope from terrain tiles on the phone; routing computed on the phone (no routing server).",
    "subs": [
     {
      "id": "4wd",
      "name": "4WD access",
      "badge": "live",
-     "desc": "4WD tracks graded by section (slope + surface), names on zoom, access restrictions. Routing not built yet.",
+     "desc": "4WD tracks graded by section (slope + surface), names on zoom, access restrictions. On-device trail routing on the tracks: Shortest or Easiest, a max-grade cap, Route here from any track or hotspot, Get Me Back. Avoid zones are never routed through.",
      "data": "QLD roads and tracks (4WD), OSM highway=track tags, terrain tiles",
      "gaps": [
-      "Route-here into Trips and difficulty routing not built yet (Phase 2)",
-      "OSM track tags are patchy; untagged surfaces grade on slope only"
+      "OSM track surface tags are patchy; untagged surfaces grade on slope only",
+      "Routes follow mapped tracks only: gaps under 30 m in the mapped data are joined, bigger gaps are reported, never bridged",
+      "Freehold and lease tenure along a route is not checked offline: landholder's or leaseholder's permission needed"
      ],
      "tools": [
       {
        "id": "trail-4wd",
        "name": "Map: graded 4WD tracks"
+      },
+      {
+       "id": "trr-4wd",
+       "name": "Trail routing: 4WD (on this phone)"
+      },
+      {
+       "id": "trr-back",
+       "name": "Get Me Back to my car pin"
       }
      ]
     },
@@ -214,15 +223,24 @@
      "id": "bike",
      "name": "Trail bike routes",
      "badge": "live",
-     "desc": "QPWS trail bike trails and OSM motorcycle-permitted tracks graded by section. Registration and park rules shown, not assumed.",
+     "desc": "QPWS trail bike trails and OSM motorcycle-permitted tracks graded by section, with on-device difficulty routing (trail bike trails + 4WD tracks open to vehicles). Registration and park rules shown, not assumed.",
      "data": "QPWS trail bike trails, OSM motorcycle tags, terrain tiles",
      "gaps": [
-      "Routing not built yet (Phase 2)"
+      "OSM motorcycle and surface tags are patchy; registration and park rules still apply on every route",
+      "National parks, conservation parks, reserves and State forests: observe and identify only, specimen removal prohibited"
      ],
      "tools": [
       {
        "id": "trail-bike",
        "name": "Map: graded trail bike routes"
+      },
+      {
+       "id": "trr-bike",
+       "name": "Trail routing: trail bike (on this phone)"
+      },
+      {
+       "id": "trr-back",
+       "name": "Get Me Back to my car pin"
       }
      ]
     },
@@ -230,55 +248,24 @@
      "id": "walk",
      "name": "Remote bushwalking corridors",
      "badge": "live",
-     "desc": "QPWS walking tracks and great walks graded by section. Off-track pathfinder (Strict default) and Get Me Back stay as specified, not built here.",
+     "desc": "QPWS walking tracks and great walks graded by section, with on-device track routing (walking tracks + vehicle tracks on foot), elevation profile, and Get Me Back to a car pin saved on this phone.",
      "data": "QPWS walking tracks and great walks, terrain tiles",
      "gaps": [
-      "Off-track pathfinding and Get Me Back not built yet (Phase 2)",
-      "Protected land is passable with an observe-only label; Avoid zones block routing only; national parks never turn green"
+      "Strict off-track DEM pathfinder (raster A* across open country) is future work: routes follow mapped tracks, and Get Me Back falls back to a labelled straight-line bearing when off the track network",
+      "National parks are information only: observe and identify only, specimen removal prohibited"
      ],
      "tools": [
       {
        "id": "trail-walk",
        "name": "Map: graded bushwalking tracks"
-      }
-     ]
-    },
-    {
-     "id": "safety",
-     "name": "Safety and planning",
-     "badge": "live",
-     "desc": "Hiker water and food plan, vehicle fuel range and resupply, route rehearsal with flood-prone crossings, permit colour states, encrypted medical alerts. All on this phone; data loads only on tap.",
-     "data": "AWS Terrarium DEM, SLATS 2024 woody extent (canopy pack, 0.55 MB), QLD watercourses and protected areas, Mining administrative areas, OSM fuel stations (ODbL), your own profiles and permits",
-     "gaps": [
-      "Legs are straight lines between stops (no road or track routing yet)",
-      "Canopy = SLATS 2024 woody cover share per ~250 m cell (2024 imagery); heuristic only outside Queensland coverage",
-      "Flood-prone = major watercourse crossings (proxy, not a flood model)",
-      "Permits: strict, each area needs its own stored permit naming it"
-     ],
-     "tools": [
-      {
-       "id": "routebuilder",
-       "name": "Route builder: hold the map 1 s per waypoint"
       },
       {
-       "id": "safety-rehearse",
-       "name": "Route rehearsal from my GPS"
+       "id": "trr-walk",
+       "name": "Trail routing: bushwalk (on this phone)"
       },
       {
-       "id": "safety-profiles",
-       "name": "Hiker and vehicle profiles"
-      },
-      {
-       "id": "safety-permits",
-       "name": "Permits and access (red / green)"
-      },
-      {
-       "id": "safety-fuel",
-       "name": "Fuel and resupply"
-      },
-      {
-       "id": "safety-medical",
-       "name": "Medical alerts (encrypted)"
+       "id": "trr-back",
+       "name": "Get Me Back to my car pin"
       }
      ]
     }
@@ -315,7 +302,7 @@
       }
      ],
      "app": {
-      "href": "log.html?v=20261224a",
+      "href": "log.html?v=20261224b",
       "label": "Open the Log app"
      }
     },
@@ -355,7 +342,7 @@
    ],
    "subs_note": "Approved override (11 Dec 2026): Find has four subcategories (Heritage and History added); the other hubs keep three.",
    "app": {
-    "href": "log.html?v=20261224a",
+    "href": "log.html?v=20261224b",
     "label": "Open the Log app"
    }
   },
@@ -431,7 +418,7 @@
      "desc": "Live in the 3D Weather app: volumetric cloud and rain columns, wind streamlines, heat/flood/fire/wind hazard spikes and a 48 h forecast scrubber. Open-Meteo forecast fetched on demand; the last forecast is kept on the phone for offline use, labelled with its as-of time.",
      "data": "Open-Meteo forecast (CC BY 4.0), RainViewer radar, AWS Terrarium 30 m DEM.",
      "app": {
-      "href": "weather.html?v=20261224a",
+      "href": "weather.html?v=20261224b",
       "label": "Open 3D Weather"
      }
     },
@@ -451,7 +438,7 @@
     }
    ],
    "app": {
-    "href": "weather.html?v=20261224a",
+    "href": "weather.html?v=20261224b",
     "label": "Open 3D Weather"
    }
   },

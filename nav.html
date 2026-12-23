@@ -68,6 +68,9 @@
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
     .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
     .maplibregl-popup { z-index: 7; } /* 20261224a: map popups sit above the LOD badge / base rail */
+    /* 20261224a: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
+       anchor choice always keeps it inside a 412 px viewport */
+    @media (max-width: 640px) { .maplibregl-popup { max-width: min(260px, calc(100vw - 24px)) !important; } }
     /* 20261224a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
     #gf-lod-badge { top: auto !important; bottom: 54px !important; left: 10px !important; right: auto !important; z-index: var(--gf-z-map-ui, 5); }
     body.gf-is-offline #nav-topbar { top: calc(var(--gf-offline-h, 40px) + 6px); }

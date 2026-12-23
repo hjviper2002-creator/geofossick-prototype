@@ -1,4 +1,4 @@
-/* GeoFossick map-first pins (v=20261222d). Shared by Search this area and Favourite lists.
+/* GeoFossick map-first pins (v=20261223a). Shared by Search this area and Favourite lists.
    Draws numbered pins (canvas icons in a MapLibre symbol layer, not DOM markers), predicted-erosion zones, quartz-vein traces, terrain exposure overlays
    and vegetation-stress zones, plus an on-map legend for just the types on screen. Everything sits ABOVE the Avoid hatch: Avoid is routing only and never
    hides or masks a pin, zone, vein or prediction. Survey Sheet palette; nothing tenure or park related is ever green (protected land stays amber in the sheets).

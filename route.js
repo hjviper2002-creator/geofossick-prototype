@@ -1,8 +1,8 @@
-/* GeoFossick route planner v1 (v=20261222d). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
+/* GeoFossick route planner v1 (v=20261223a). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
    No account, no network except fetching the bundled access_points.json. Start fix stays on the phone. */
 (function(){
 'use strict';
-var V='20261222d';
+var V='20261223a';
 var MAX_WAYPOINTS_PER_LINK=3;            // mobile Google Maps: 3 waypoints + destination per link
 var ROAD_FACTOR=1.4, SPEED_KMH=60;       // estimate only; road routing is left to Google
 var GPS_TIMEOUT_MS=15000;
@@ -48,10 +48,10 @@ function optimise(o,stops){if(stops.length<2)return stops.slice();var left=stops
   return res;}
 /* ---- start point (R-1) ---- */
 function setStart(s){st.start=s;lsSet(LS_START,s);render();drawMap();}
-function requestFix(){if(!navigator.geolocation){noFix('no geolocation on this device');return;}
+function requestFix(){if(!navigator.geolocation){if(window.gfEngine&&gfEngine.toast)gfEngine.toast('GPS unavailable on this device or browser.',{kind:'error',id:'gps'});noFix('no geolocation on this device');return;}
   gpsAsked=true;setStatus('Getting your position (up to 15 s)…');
   navigator.geolocation.getCurrentPosition(function(p){var f={lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||0),t:Date.now()};lsSet(LS_FIX,f);setStart({type:'gps',lat:f.lat,lon:f.lon,acc:f.acc,t:f.t});setStatus('');},
-    function(err){noFix(err&&err.code===1?'location permission denied':'no GPS fix');},{enableHighAccuracy:true,timeout:GPS_TIMEOUT_MS,maximumAge:0});}
+    function(err){if(window.gfEngine&&gfEngine.toast)gfEngine.toast(gfEngine.gpsErrorMessage(err),{kind:'error',id:'gps'});noFix(err&&err.code===1?'location permission denied':'no GPS fix');},{enableHighAccuracy:true,timeout:GPS_TIMEOUT_MS,maximumAge:0});}
 function noFix(why){var f=ls(LS_FIX,null);
   if(f){setStart({type:'last',lat:f.lat,lon:f.lon,acc:f.acc,t:f.t});setStatus(why+' — using where you were '+ago(f.t)+'.');}
   else{st.start=null;lsSet(LS_START,null);setStatus(why+'. Tap the map to set a start, or pick a saved place.');render();beginTap('start');}}

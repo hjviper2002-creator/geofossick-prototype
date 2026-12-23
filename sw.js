@@ -1,19 +1,60 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261222d';
+const V = '20261223a';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
 const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 20971520, SKY_AGE = 864e5; // radar loop cap 1 MB (rolling 24 h expiry), Sentinel-2 tile cap 20 MB: both count against the 0.4 GB headroom // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
-const PRECACHE = ['./', 'index.html', 'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'disturbance.js?v=' + V, 'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css',
-  'data/hotspots.geojson?v=' + V, 'data/legend.json?v=' + V, 'disturbance-demo/example_events.geojson', 'disturbance-demo/example_ranked_polygons.geojson',
-  'disturbance-demo/notify_preview.json', 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V, 'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V, 'areacore.js?v=' + V, 'nsw.js?v=' + V, 'data/nsw/region_nsw.json?v=' + V, 'data/nsw/tenure_nsw.geojson?v=' + V, 'data/nsw/landtenure_nsw.geojson?v=' + V, 'data/nsw/tenterfield_lga.geojson?v=' + V, 'data/nsw/geology_nsw.geojson?v=' + V, 'data/nsw/heritage_nsw.json?v=' + V, 'data/nsw/poi_nsw.geojson?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'data/fossils.geojson?v=' + V, 'data/veins.geojson?v=' + V, 'data/boreholes.geojson?v=' + V, 'data/lavaflow_groups.geojson?v=' + V, 'data/mine_plans.json?v=' + V, 'data/forum_finds.geojson?v=' + V, 'data/vegstress/manifest.json?v=' + V, 'data/vegstress/anomalies.geojson?v=' + V, 'data/vegstress/gympie.png?v=' + V, 'data/vegstress/maryvalley.png?v=' + V, 'data/vegstress/hinterland.png?v=' + V, 'data/vegstress/stanthorpe.png?v=' + V, 'data/vegstress/tenterfield.png?v=' + V, 'data/avoid/avoid.geojson?v=' + V, 'data/access_points.json?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V, 'heritage_config.js?v=' + V, 'data/hubs.json?v=' + V, 'data/ground_cells.json?v=' + V, 'data/historic_mines.geojson?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/region_lidar_coverage.geojson?v=' + V, 'trails.js?v=' + V, 'data/trails/index.json?v=' + V, 'data/explain.json?v=' + V + 'n', 'data/hotspot_list.json?v=' + V, 'data/hotspot_transport.json?v=' + V + 'b', 'data/minocc_local.geojson?v=' + V, 'data/commodity_codes.json', 'data/lithology_minerals.json', 'data/qld_minerals.json?v=' + V, 'core/theme.css?v=' + V, 'core/rules.js?v=' + V, 'core/storage.js?v=' + V, 'core/engine.js?v=' + V, 'core/search.js?v=' + V, 'core/quickrail.js?v=' + V, 'core/lidar_lod.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.html', 'nav.js?v=' + V, 'log.html', 'log.js?v=' + V, 'weather.html', 'weather.js?v=' + V, 'weather.css?v=' + V, 'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];
+// H1 (20261223a): precache ONLY the small app shells for all four apps (~2 MB). Heavy datasets
+// (vegetation-stress tiles, anomalies, NSW bundles, fossils/boreholes/lava, demo data) are never fetched in
+// the background: they are cached when a page actually uses them, and vegetation-stress + the Outdoor
+// Adventure Oz SEQ bundle go to the persistent pack cache (gf-packs-v1) that survives version bumps.
+const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
+  'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'core/theme.css?v=' + V, 'core/rules.js?v=' + V, 'core/storage.js?v=' + V, 'core/engine.js?v=' + V,
+  'core/search.js?v=' + V, 'core/quickrail.js?v=' + V, 'core/lidar_lod.js?v=' + V,
+  'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
+  'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
+  'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,
+  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
+  'data/legend.json?v=' + V, 'data/hubs.json?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/hotspots.geojson?v=' + V,
+  'data/commodity_codes.json', 'data/lithology_minerals.json', 'data/qld_minerals.json?v=' + V,
+  'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('precache failed', u, err))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gf-') && ![SHELL, TILES, DATA, PACKS, SKY, SAT].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
+/* Persistent on-demand datasets (20261223a): SEQ outdoor bundle + vegetation-stress tiles. Stored in gf-packs-v1 under
+   the query-less URL so a version bump never wipes them; revalidated at most once a day when online. */
+const isPersist = p => p.includes('/data/nav-seq/') || p.includes('/data/vegstress/');
+const stripKey = u => { const x = new URL(u); x.search = ''; x.hash = ''; return x.href; };
+async function persistFirst(e) {
+  const req = e.request, key = stripKey(req.url), c = await caches.open(PACKS), hit = await c.match(key);
+  const net = () => fetch(req).then(r => { if (r.ok) c.put(key, r.clone()).catch(() => {}); return r; });
+  if (hit) {
+    const d = Date.parse(hit.headers.get('date') || '');
+    if (!(d > Date.now() - 864e5)) e.waitUntil(net().catch(() => {}));
+    return hit;
+  }
+  try { return await net(); } catch (err) { return new Response('', { status: 504, statusText: 'offline, not downloaded yet' }); }
+}
+/* Pages post the same-origin files they actually used before this worker controlled them (no extra datasets). */
+async function warm(urls) {
+  const sh = await caches.open(SHELL), pk = await caches.open(PACKS);
+  for (const u of urls) {
+    try {
+      const x = new URL(u); if (x.origin !== self.location.origin) continue;
+      const p = x.pathname;
+      if (p.includes('/data/heritage/') || p.includes('/data/packs/') || p.includes('/data/trails/') || p.includes('/proxy/') || p.includes('/disturbance-demo/')) continue;
+      if (!/\.(html|js|css|json|geojson|svg|webmanifest|png)$/.test(p) && !p.endsWith('/')) continue;
+      const per = isPersist(p), c = per ? pk : sh, key = per ? stripKey(u) : u;
+      if (await c.match(key)) continue;
+      const r = await fetch(u); if (r.ok) await c.put(key, r);
+    } catch (_) {}
+  }
+}
+self.addEventListener('message', e => { const d = e.data || {}; if (d.type === 'gf-warm' && Array.isArray(d.urls)) e.waitUntil(warm(d.urls.slice(0, 400))); });
 const puts = {};
 async function trim(name, max) {
   puts[name] = (puts[name] || 0) + 1; if (puts[name] % 50) return;
@@ -80,7 +121,7 @@ self.addEventListener('fetch', e => {
   if (u.origin === self.location.origin && u.pathname.includes('/data/heritage/')) { e.respondWith(packFirst(req, () => cacheFirst(req, SHELL))); return; }
   if (u.origin === self.location.origin && (u.pathname.includes('/data/packs/') || u.pathname.includes('/data/trails/'))) { e.respondWith(packFirst(req, () => cacheFirst(req, SHELL))); return; }
   // Outdoor Adventure Oz (nav.html) isolated SEQ bundle: strictly on-demand, never precached by index.html or log.html
-  if (u.origin === self.location.origin && u.pathname.includes('/data/nav-seq/')) { e.respondWith(packFirst(req, () => cacheFirst(req, DATA))); return; }
+  if (u.origin === self.location.origin && isPersist(u.pathname)) { e.respondWith(persistFirst(e)); return; }
   if (u.origin === self.location.origin) {
     if (req.mode === 'navigate' || /\.(html|js)$/.test(u.pathname) || u.pathname.endsWith('/')) { e.respondWith(networkFirst(req, SHELL, 4000)); return; }
     if (/\/(vendor|data|disturbance-demo)\//.test(u.pathname) || u.pathname.includes('/core/') || /\.(css|webmanifest|svg|png)$/.test(u.pathname) || /manifest-(geofossick|nav|log|weather)\.json$/.test(u.pathname)) { e.respondWith(cacheFirst(req, SHELL)); return; }

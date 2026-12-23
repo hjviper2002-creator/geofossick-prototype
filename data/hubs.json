@@ -288,9 +288,9 @@
    "id": "find",
    "name": "Find",
    "icon": "💎",
-   "badge": "soon",
+   "badge": "live",
    "phase": 3,
-   "desc": "Log what you find and read the history of the ground: specimen records with QR labels, heritage sites.",
+   "desc": "Log what you find and read the history of the ground: the Log app for specimens and visits (live), heritage sites.",
    "data": "Phase 1 ground cell record, existing find log, Heritage and History sources (Trove, SLQ Picture Queensland, GSQ, QSA).",
    "subs": [
     {
@@ -313,7 +313,11 @@
        "id": "worked",
        "name": "Worked ground (your search history)"
       }
-     ]
+     ],
+     "app": {
+      "href": "log.html?v=20261223a",
+      "label": "Open the Log app"
+     }
     },
     {
      "id": "plants",
@@ -349,7 +353,11 @@
      ]
     }
    ],
-   "subs_note": "Approved override (11 Dec 2026): Find has four subcategories (Heritage and History added); the other hubs keep three."
+   "subs_note": "Approved override (11 Dec 2026): Find has four subcategories (Heritage and History added); the other hubs keep three.",
+   "app": {
+    "href": "log.html?v=20261223a",
+    "label": "Open the Log app"
+   }
   },
   {
    "id": "sky",
@@ -357,7 +365,7 @@
    "icon": "⛅",
    "badge": "live",
    "phase": 4,
-   "desc": "Weather and sky data. Live now: rain radar loop with a BoM comparison link, SILO rainfall replay, Sentinel-2 recent imagery and methane plumes. 3D viewer, snapshots and alerts come later in Phase 4.",
+   "desc": "Weather and sky data. Live now: the 3D Weather app (volumetric cloud and rain, wind, hazard spikes, 48 h forecast playback), rain radar loop with a BoM comparison link, SILO rainfall replay, Sentinel-2 recent imagery and methane plumes. Snapshot export and local alerts are still planned.",
    "data": "RainViewer radar (BoM data, personal use), SILO daily rainfall (CC BY 4.0), DEA Sentinel-2 (CC BY 4.0), UNEP MARS methane (CC BY-NC-SA 4.0).",
    "subs": [
     {
@@ -418,10 +426,14 @@
     },
     {
      "id": "viewer",
-     "name": "3D weather, fire and flood viewer",
-     "badge": "soon",
-     "desc": "Base Sky view: rainfall, wind, gauges, fire danger layers. Needs its own spec.",
-     "data": "Radar, rainfall, gauges, fire danger"
+     "name": "3D weather viewer",
+     "badge": "live",
+     "desc": "Live in the 3D Weather app: volumetric cloud and rain columns, wind streamlines, heat/flood/fire/wind hazard spikes and a 48 h forecast scrubber. Open-Meteo forecast fetched on demand; the last forecast is kept on the phone for offline use, labelled with its as-of time.",
+     "data": "Open-Meteo forecast (CC BY 4.0), RainViewer radar, AWS Terrarium 30 m DEM.",
+     "app": {
+      "href": "weather.html?v=20261223a",
+      "label": "Open 3D Weather"
+     }
     },
     {
      "id": "snapshot",
@@ -437,7 +449,11 @@
      "desc": "River height and fire danger thresholds checked on the phone; wakes on cache refresh and one alarm per forecast fire-danger day. Native app only.",
      "data": "Gauge and fire danger caches"
     }
-   ]
+   ],
+   "app": {
+    "href": "weather.html?v=20261223a",
+    "label": "Open 3D Weather"
+   }
   },
   {
    "id": "connect",

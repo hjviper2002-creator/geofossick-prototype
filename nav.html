@@ -9,39 +9,45 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261222d">
+  <link rel="stylesheet" href="core/theme.css?v=20261223a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
-    #nav-map { position: absolute; inset: 0 0 34px 0; }
+    #nav-map { position: absolute; inset: 0 0 44px 0; }
     #nav-topbar { position: absolute; top: 10px; left: 10px; right: 58px; z-index: 8; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; pointer-events: none; }
     #nav-topbar > * { pointer-events: auto; }
     .nav-brand { background: rgba(29, 91, 121, 0.96); color: #fff; padding: 6px 11px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: 0 2px 8px rgba(0,0,0,0.2); display: inline-flex; align-items: center; gap: 6px; }
-    .nav-btn { border: 1px solid var(--gf-border); background: rgba(255,255,255,0.95); color: var(--gf-ink); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.14); }
+    .nav-btn { min-height: 44px; min-width: 44px; box-sizing: border-box; border: 1px solid var(--gf-border); background: rgba(255,255,255,0.95); color: var(--gf-ink); padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.14); }
     .nav-btn.active { background: #1d5b79; border-color: #1d5b79; color: #fff; }
     .nav-btn-gps { background: #1b6b2d; border-color: #1b6b2d; color: #fff; }
-    #nav-drawer { position: absolute; top: var(--nav-drawer-top, 54px); left: 10px; width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 102px); overflow-y: auto; z-index: 6; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 10px; }
+    #nav-drawer { position: absolute; top: var(--nav-drawer-top, 54px); left: 8px; width: min(420px, calc(100vw - 16px)); box-sizing: border-box; max-height: calc(100vh - var(--nav-drawer-top, 54px) - 54px); overflow-y: auto; overflow-x: hidden; z-index: var(--gf-z-drawer, 20); background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 10px; }
     #nav-drawer.collapsed { display: none; }
     .nav-drawer-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -4px 0 -2px; }
     .nav-drawer-hd b { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-muted); }
-    #nav-drawer-close { border: 1px solid var(--gf-border); background: #fff; color: var(--gf-ink); width: 34px; height: 34px; border-radius: 999px; font-size: 20px; line-height: 1; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    #nav-drawer-close { flex: none; border: 1px solid var(--gf-border); background: #fff; color: var(--gf-ink); width: 44px; height: 44px; border-radius: 999px; font-size: 20px; line-height: 1; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .nav-sec { border-top: 1px solid #e5e0d4; padding-top: 8px; }
     .nav-sec:first-child { border-top: 0; padding-top: 0; }
     .nav-sec h2 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gf-muted); }
     .nav-modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
-    .nav-mode-btn { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--gf-border); background: #f8f5ee; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
+    .nav-mode-btn { min-height: 44px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--gf-border); background: #f8f5ee; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
     .nav-mode-btn.active { background: #1d5b79; border-color: #1d5b79; color: #fff; }
-    .nav-chk { display: flex; align-items: center; gap: 7px; margin: 4px 0; font-size: 12.5px; cursor: pointer; }
-    .nav-chk input { margin: 0; flex-shrink: 0; }
-    .nav-chk-sub { margin-left: 18px; font-size: 11.8px; color: var(--gf-muted); }
+    .nav-chk { display: flex; align-items: center; gap: 9px; margin: 2px 0; min-height: 44px; font-size: 13px; cursor: pointer; }
+    .nav-chk input { margin: 0; flex-shrink: 0; width: 24px; height: 24px; accent-color: #1d5b79; }
+    .nav-chk-sub { margin-left: 18px; font-size: 12px; color: var(--gf-muted); }
+    .nav-chk.nav-chk-err { color: #9f1239; background: #fdecea; border-radius: 6px; box-shadow: inset 3px 0 0 #c92a2a; padding-left: 6px; }
+    .nav-chk-errmsg { display: block; flex-basis: 100%; font-size: 12px; font-weight: 700; color: #b91c1c; }
+    .nav-chk.nav-chk-err { flex-wrap: wrap; }
+    .nav-pack-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+    .nav-pack-btn { min-height: 44px; }
+    #nav-pack-status.ok { color: #1b6b2d; font-weight: 600; }
     .nav-regions { display: flex; flex-wrap: wrap; gap: 5px; }
-    .nav-regions button { flex: 1 1 46%; padding: 5px 6px; border: 1px solid var(--gf-border); border-radius: 6px; background: #f5f1e7; font-size: 11.5px; cursor: pointer; }
+    .nav-regions button { flex: 1 1 46%; min-height: 44px; padding: 5px 6px; border: 1px solid var(--gf-border); border-radius: 6px; background: #f5f1e7; font-size: 11.5px; cursor: pointer; }
     .nav-regions button:hover { background: #e8e1d2; }
     .nav-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-    .nav-small { font-size: 11.5px; color: var(--gf-muted); }
+    .nav-small { font-size: 12px; color: var(--gf-muted); }
     #nav-route-status { font-size: 12px; }
-    #nav-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 34px; z-index: 9; background: rgba(255,253,248,0.96); border-top: 1px solid var(--gf-border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; color: var(--gf-muted); gap: 8px; }
-    #nav-src-pop { position: fixed; right: 10px; bottom: 42px; width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow-y: auto; z-index: 12; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 12px; }
-    .nav-select { width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--gf-border); background: #fff; font-size: 12.5px; }
+    #nav-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 9; background: rgba(255,253,248,0.96); border-top: 1px solid var(--gf-border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; color: var(--gf-muted); gap: 8px; }
+    #nav-src-pop { position: fixed; right: 10px; bottom: 52px; width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow-y: auto; z-index: 12; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 12px; }
+    .nav-select { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--gf-border); background: #fff; font-size: 12.5px; }
     .nav-sub { margin: 6px 0 2px; padding: 7px 8px; background: #f7f4ec; border: 1px solid #e2dccd; border-radius: 8px; font-size: 11.5px; }
     .nav-leg-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0; align-items: center; }
     .nav-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; flex-shrink: 0; }
@@ -61,13 +67,18 @@
     .nav-pop-src-body { margin-top: 4px; line-height: 1.35; }
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
     .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
-    /* 20261222d: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
-    #gf-lod-badge { top: auto !important; bottom: 44px !important; left: 10px !important; right: auto !important; z-index: 7; }
+    /* 20261223a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
+    #gf-lod-badge { top: auto !important; bottom: 54px !important; left: 10px !important; right: auto !important; z-index: var(--gf-z-map-ui, 5); }
+    body.gf-is-offline #nav-topbar { top: calc(var(--gf-offline-h, 40px) + 6px); }
+    /* H5 (20261223a): on phones nothing map-side floats over the open drawer */
+    @media (max-width: 640px) {
+      body.nav-drawer-open #gf-lod-badge, body.nav-drawer-open #gf-lod-pop, body.nav-drawer-open .gf-quick-rail, body.nav-drawer-open .gf-base-pill { visibility: hidden !important; }
+    }
     @media (max-width: 640px) {
       #nav-topbar { top: 8px; left: 8px; right: 54px; gap: 5px; }
       .nav-brand { font-size: 12px; padding: 5px 9px; }
-      .nav-btn { font-size: 11.5px; padding: 5px 9px; }
-      #nav-drawer { left: 8px; width: calc(100vw - 16px); max-height: calc(100vh - var(--nav-drawer-top, 54px) - 44px); }
+      .nav-btn { font-size: 12px; padding: 5px 9px; }
+      #nav-drawer { left: 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100vh - var(--nav-drawer-top, 54px) - 54px); }
     }
   </style>
 </head>
@@ -189,6 +200,13 @@
       <div class="nav-regions" id="nav-seq-hubs"></div>
     </div>
 
+    <div class="nav-sec" id="nav-pack-sec">
+      <h2>Offline: SEQ Outdoor Pack</h2>
+      <div id="nav-pack-status" class="nav-small" role="status" aria-live="polite">Checking SEQ outdoor pack…</div>
+      <div class="nav-pack-row"><button type="button" class="nav-btn nav-pack-btn" id="nav-pack-dl">Download SEQ outdoor pack</button></div>
+      <div class="nav-small" style="margin-top:4px">Saves camping, fishing, climbing, waterholes, trailheads, fuel and SEQ trail packs to this device (kept across app updates) so those layers work with no signal. Map tiles you have not viewed online still need a connection.</div>
+    </div>
+
     <div class="nav-sec">
       <h2>Shared Offline Cache</h2>
       <div id="nav-cache-info" class="nav-small">Reading shared 5 GB suite cache…</div>
@@ -205,26 +223,26 @@
   <div id="nav-src-pop" hidden>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
       <b>Sources, Licences &amp; Data As-Of</b>
-      <button type="button" id="nav-src-close" class="nav-btn" style="padding:2px 8px">×</button>
+      <button type="button" id="nav-src-close" class="nav-btn" style="padding:2px 8px" aria-label="Close sources">×</button>
     </div>
     <div id="nav-src-list"></div>
   </div>
 
   <footer id="nav-footer">
     <span id="nav-credits">© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0</span>
-    <button type="button" id="nav-src-btn" class="nav-btn" style="padding:3px 9px;font-size:11px" aria-expanded="false">Source ▸</button>
+    <button type="button" id="nav-src-btn" class="nav-btn" style="padding:3px 12px;font-size:12px" aria-expanded="false">Source ▸</button>
   </footer>
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261222d"></script>
-  <script src="core/storage.js?v=20261222d"></script>
-  <script src="core/engine.js?v=20261222d"></script>
-  <script src="core/search.js?v=20261222d"></script>
-  <script src="core/quickrail.js?v=20261222d"></script>
-  <script src="core/lidar_lod.js?v=20261222d"></script>
-  <script src="attr.js?v=20261222d"></script>
-  <script src="trails.js?v=20261222d"></script>
-  <script src="nav.js?v=20261222d"></script>
+  <script src="core/rules.js?v=20261223a"></script>
+  <script src="core/storage.js?v=20261223a"></script>
+  <script src="core/engine.js?v=20261223a"></script>
+  <script src="core/search.js?v=20261223a"></script>
+  <script src="core/quickrail.js?v=20261223a"></script>
+  <script src="core/lidar_lod.js?v=20261223a"></script>
+  <script src="attr.js?v=20261223a"></script>
+  <script src="trails.js?v=20261223a"></script>
+  <script src="nav.js?v=20261223a"></script>
 </body>
 </html>

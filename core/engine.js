@@ -1,11 +1,13 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261222d).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261223a).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261222d';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261223a';
+  // H1 warm-up reads this page's resource list: keep more than the default 250 entries
+  try { if (G.performance && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(1500); } catch (_) {}
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
   var QI = 'https://spatial-img.information.qld.gov.au/arcgis/rest/services/';
   var SIXP = 'https://maps.six.nsw.gov.au/arcgis/rest/services/public/';
@@ -156,6 +158,100 @@
       '</nav>';
   }
 
+
+  /* ==== Shared toast, offline banner & GPS error copy (C3/C4, 20261223a) ====
+     One accessible notification component for all four apps: role="status", aria-live="polite",
+     auto-dismiss with a manual close. Event-driven only (online/offline events), never polled. */
+  var toastTimers = {};
+  function toastHost() {
+    var host = document.getElementById('gf-toast-host');
+    if (!host) {
+      host = document.createElement('div');
+      host.id = 'gf-toast-host';
+      host.setAttribute('role', 'status');
+      host.setAttribute('aria-live', 'polite');
+      host.setAttribute('aria-atomic', 'false');
+      (document.body || document.documentElement).appendChild(host);
+    }
+    return host;
+  }
+  function toast(msg, opts) {
+    opts = opts || {};
+    if (!document.body) return null;
+    var host = toastHost();
+    var id = opts.id || String(msg);
+    var el = null;
+    for (var i = 0; i < host.children.length; i++) if (host.children[i].dataset.toastId === id) el = host.children[i];
+    if (!el) {
+      el = document.createElement('div');
+      el.dataset.toastId = id;
+      el.innerHTML = '<span class="gf-toast-msg"></span><button type="button" class="gf-toast-x" aria-label="Dismiss message">×</button>';
+      el.querySelector('.gf-toast-x').addEventListener('click', function () { dismiss(); });
+      host.appendChild(el);
+    }
+    el.className = 'gf-toast gf-toast-' + (opts.kind || 'info');
+    el.querySelector('.gf-toast-msg').textContent = String(msg);
+    function dismiss() { clearTimeout(toastTimers[id]); delete toastTimers[id]; if (el.parentNode) el.parentNode.removeChild(el); }
+    clearTimeout(toastTimers[id]);
+    var ms = opts.ms == null ? 8000 : opts.ms;
+    if (ms > 0) toastTimers[id] = setTimeout(dismiss, ms);
+    return el;
+  }
+  function gpsErrorMessage(err) {
+    var code = err && (err.code != null ? err.code : (err.error && err.error.code));
+    var m = String((err && (err.message || (err.error && err.error.message))) || '');
+    if (code === 1 || /denied|permission/i.test(m)) return 'Location permission denied — enable GPS in browser settings to centre on your position.';
+    if (code === 3 || /timeout|timed out/i.test(m)) return 'GPS timed out — no fix yet. Move to open sky and try again.';
+    if (/unavailable on this device|not supported/i.test(m)) return 'GPS unavailable on this device or browser.';
+    return 'GPS unavailable — check device location settings.';
+  }
+  var offlineMsg = 'Offline — cached data only. Layers and map areas not opened online or downloaded as packs won\'t draw until you reconnect.';
+  function setOffline(on, msg) {
+    if (!document.body) return;
+    var b = document.getElementById('gf-offline-banner');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'gf-offline-banner';
+      b.setAttribute('role', 'status');
+      b.setAttribute('aria-live', 'polite');
+      b.hidden = true;
+      document.body.appendChild(b);
+    }
+    if (msg) b.textContent = msg; else if (!b.textContent) b.textContent = offlineMsg;
+    b.hidden = !on;
+    document.body.classList.toggle('gf-is-offline', !!on);
+    document.documentElement.style.setProperty('--gf-offline-h', on ? (b.offsetHeight || 40) + 'px' : '0px');
+    try { window.dispatchEvent(new Event('gf-offline-change')); } catch (_) {}
+  }
+  function isOffline() { return typeof navigator !== 'undefined' && navigator.onLine === false; }
+  /* A critical fetch failed: show the banner when we are (or look) offline, plus a toast naming the layer. */
+  function reportFetchFail(what, err) {
+    var off = isOffline() || (err && /Failed to fetch|NetworkError|offline|504/i.test(String(err.message || err)));
+    if (off) setOffline(true, offlineMsg);
+    toast((off ? 'Offline — ' : 'Could not load ') + what + (off ? ' is not cached on this device yet.' : '. Try again when you have signal.'), { kind: 'error', id: 'fetch-' + what });
+  }
+  function initOfflineWatch() {
+    if (typeof window === 'undefined' || !window.addEventListener) return;
+    var go = function () { setOffline(isOffline(), isOffline() ? offlineMsg : null); };
+    window.addEventListener('offline', function () { setOffline(true, offlineMsg); });
+    window.addEventListener('online', function () { setOffline(false); toast('Back online.', { kind: 'ok', id: 'net', ms: 3000 }); });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+  }
+  initOfflineWatch();
+  /* H1 (20261223a): the service worker precaches only small app shells. Once it is active, hand it the
+     same-origin files this page actually used so they work offline next time (no extra datasets). */
+  function warmServiceWorker() {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker || !G.performance || !performance.getEntriesByType) return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      var origin = location.origin;
+      var urls = performance.getEntriesByType('resource').map(function (e) { return e.name; })
+        .filter(function (u) { return u.indexOf(origin + '/') === 0 && !/\/proxy\//.test(u); });
+      urls.push(location.href.split('#')[0]);
+      if (reg.active) reg.active.postMessage({ type: 'gf-warm', urls: urls.slice(0, 400) });
+    }).catch(function () {});
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', function () { setTimeout(warmServiceWorker, 4000); });
+
   G.gfEngine = {
     VERSION: VERSION,
     QG: QG,
@@ -179,6 +275,12 @@
     haversineKm: haversineKm,
     routeDistanceKm: routeDistanceKm,
     computeRegionCredits: computeRegionCredits,
-    renderSuiteSwitcherHtml: renderSuiteSwitcherHtml
+    renderSuiteSwitcherHtml: renderSuiteSwitcherHtml,
+    toast: toast,
+    gpsErrorMessage: gpsErrorMessage,
+    setOffline: setOffline,
+    isOffline: isOffline,
+    reportFetchFail: reportFetchFail,
+    warmServiceWorker: warmServiceWorker
   };
 })(typeof window !== 'undefined' ? window : globalThis);

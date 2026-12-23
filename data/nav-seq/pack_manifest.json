@@ -1,0 +1,88 @@
+{
+ "schema": "geofossick.nav_seq_pack/1",
+ "built": "2026-12-23",
+ "app_scope": "nav.html ONLY",
+ "total_bytes": 8723541,
+ "files": [
+  {
+   "f": "access_points_seq.json",
+   "bytes": 15977
+  },
+  {
+   "f": "camping/designated_camping_areas_seq.geojson",
+   "bytes": 164923
+  },
+  {
+   "f": "camping/free_gov_camps_seq.geojson",
+   "bytes": 58010
+  },
+  {
+   "f": "camping/park_camping_lookup_seq.json",
+   "bytes": 263088
+  },
+  {
+   "f": "camping/park_camping_status_seq.geojson",
+   "bytes": 1149504
+  },
+  {
+   "f": "camping/public_day_use_areas_seq.geojson",
+   "bytes": 320660
+  },
+  {
+   "f": "climbing/climbing_crags_seq.geojson",
+   "bytes": 21109
+  },
+  {
+   "f": "fishing/fish_habitat_areas_seq.geojson",
+   "bytes": 291817
+  },
+  {
+   "f": "fishing/fish_species_grid_seq.geojson",
+   "bytes": 837592
+  },
+  {
+   "f": "fishing/fishing_access_ramps_seq.geojson",
+   "bytes": 220546
+  },
+  {
+   "f": "fishing/fishing_closures_seq.geojson",
+   "bytes": 912664
+  },
+  {
+   "f": "fishing/sips_stocked_dams_seq.geojson",
+   "bytes": 448416
+  },
+  {
+   "f": "nav_hubs.json",
+   "bytes": 4009
+  },
+  {
+   "f": "nav_packs.json",
+   "bytes": 1491
+  },
+  {
+   "f": "safety/fuel.geojson",
+   "bytes": 221436
+  },
+  {
+   "f": "safety/waterholes_pois.geojson",
+   "bytes": 519165
+  },
+  {
+   "f": "trails/index.json",
+   "bytes": 5950
+  },
+  {
+   "f": "trails/r20_w.json",
+   "bytes": 35663
+  },
+  {
+   "f": "trails/r30.json",
+   "bytes": 1387202
+  },
+  {
+   "f": "trails/r31.json",
+   "bytes": 1844319
+  }
+ ]
+}

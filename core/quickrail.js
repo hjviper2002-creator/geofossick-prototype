@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Survey Sheet Quick-Switch Base-Layer Rail (v=20261222d).
+/* GeoFossick Suite — Shared Survey Sheet Quick-Switch Base-Layer Rail (v=20261223a).
    Used by both GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Compact Survey Sheet margin icon-tab rail on the map frame edge.
    - Single tap on Cycle button (or active tab) advances through base modes.
@@ -8,7 +8,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261222d';
+  var VERSION = '20261223a';
 
   var DEFAULT_MODES = [
     {
@@ -44,11 +44,11 @@
     {
       id: 'dem',
       baseId: 'dem',
-      label: 'LiDAR',
-      title: 'LiDAR / DEM Hillshade (live terrain shading)',
+      label: 'Hillshade 30 m',
+      title: 'Hillshade (30 m) — AWS Terrarium 30 m DEM, live terrain shading',
       icon: '◩',
-      res: '30 m DEM · 0.5–1 m QLD LiDAR LOD',
-      source: 'Mapzen/AWS Terrarium + QSpatial CC BY 4.0 registry',
+      res: 'AWS Terrarium 30 m DEM',
+      source: 'Mapzen/AWS Terrarium 30 m DEM (no 1 m LiDAR loaded)',
       licence: 'Open / CC BY 4.0',
       hillshadeExag: 0.55
     },
@@ -58,8 +58,8 @@
       label: 'Slope',
       title: 'Slope & Micro-Relief Emphasis (live DEM)',
       icon: '📐',
-      res: 'Enhanced slope shading (on-device)',
-      source: 'AWS Terrarium DEM + local 1 m LiDAR cache',
+      res: 'Slope shading from AWS Terrarium 30 m DEM',
+      source: 'AWS Terrarium 30 m DEM (on-device slope shading)',
       licence: 'Open / CC BY 4.0',
       hillshadeExag: 0.92,
       slopeMode: true
@@ -137,6 +137,9 @@
     pill.hidden = true;
 
     container.appendChild(rail);
+    // 20261223a: publish the rail width so neighbours (GeoFossick 3D button) never overlap it
+    var syncW = function () { if (rail.offsetWidth) document.documentElement.style.setProperty('--gf-rail-w', rail.offsetWidth + 'px'); };
+    if (window.ResizeObserver) new ResizeObserver(syncW).observe(rail); setTimeout(syncW, 0);
     container.appendChild(pill);
 
     var pillTimer = null;

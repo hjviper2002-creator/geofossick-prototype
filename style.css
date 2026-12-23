@@ -511,8 +511,8 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 #panel .row.below-zoom{opacity:1}#panel .row.below-zoom .n{color:#5d5346}#panel .row.below-zoom input{opacity:.6}
 .zh{color:#6b3a00}
 .gf-stale,#sky-panel .gf-stale,#safety-panel .gf-stale,#trail-legend .tr-stale{color:#8a4300!important}
-/* the margin keeps the legend's room when Avoid is off, so toggling Avoid never resizes the map view */
-#gf-margin #av-legend[hidden]{display:block;visibility:hidden}
+/* 20261223a (audit C2): the margin no longer reserves blank room for the Avoid legend when Avoid is off; the map resizes via the margin ResizeObserver */
+#gf-margin #av-legend[hidden]{display:none}
 
 /* Search this area (v=20261216c): map button + Survey Sheet results panel + draw bar */
 .gf-area-fab{position:fixed;left:16px;bottom:calc(var(--gf-mg) + 72px);z-index:4;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:0;background:var(--pp);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 16px var(--serif);cursor:pointer}
@@ -658,7 +658,7 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-vb-sum{font-size:12.5px;background:rgba(75,0,130,.05);border-left:3px solid #4B0082;padding:5px 7px}
 .ar-vexp{font-style:italic}
 
-/* 20261222d Queensland mineral catalogue & region-aware filtering */
+/* 20261223a Queensland mineral catalogue & region-aware filtering */
 .srch-reg-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 8px;background:#f4ebd3;border-bottom:1px solid #d5cfc2;font-size:11px;color:#4a443b}
 .srch-reg-btn{border:1px solid #b8ad98;background:#fff;color:#2b2015;border-radius:4px;padding:2px 6px;font-size:11px;cursor:pointer}
 .srch-badge,.gf-badge-warn{display:inline-block;padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700;vertical-align:middle}
@@ -684,3 +684,4 @@ body.earth-open .gf-fav-fab,body.home-open .gf-fav-fab,body.area-open .gf-fav-fa
 .ar-min-det{margin-top:6px;padding-top:6px;border-top:1px solid #e2dac9;font-size:12px;color:#2b2015}
 .ar-sh-mins{margin:5px 0;font-size:11px;line-height:1.6}
 .ar-sh-m{display:inline-block;margin:0 4px 3px 0;padding:1px 5px;border:1px solid #d5cfc2;border-radius:4px;background:#f9f6ef}
+#gf-home .hb-app{display:flex;align-items:center;min-height:48px;margin:8px 0;padding:0 14px;border:2px solid var(--ink);background:var(--pp);color:var(--ink);font:700 15px/1.2 var(--serif);text-decoration:none}

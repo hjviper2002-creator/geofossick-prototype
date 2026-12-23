@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Storage, Cache Accounting & Cross-App Handoff Bridge (v=20261222d).
+/* GeoFossick Suite — Shared Storage, Cache Accounting & Cross-App Handoff Bridge (v=20261223a).
    Shared origin namespace: 'geofossick_suite_v1' (localStorage) + bridge to IndexedDB 'fossick-personal'.
    Allows GeoFossick (index.html), Outdoor Adventure Oz (nav.html), and Log (log.html) to share:
    - Offline pack & Service Worker cache metadata (zero duplicated map tiles or geological packs)
@@ -49,7 +49,7 @@
   function touchMeta(appId) {
     var m = lsGet(K_META, { namespace: NS, apps: {} });
     m.namespace = NS;
-    m.version = (G.gfRules && G.gfRules.VERSION) || '20261222d';
+    m.version = (G.gfRules && G.gfRules.VERSION) || '20261223a';
     m.apps = m.apps || {};
     m.apps[appId] = { lastOpened: Date.now() };
     lsSet(K_META, m);

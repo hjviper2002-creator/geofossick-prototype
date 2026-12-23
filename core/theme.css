@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261222d) */
+/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261223a) */
 :root {
   --gf-bg: #e9e4d8;
   --gf-surface: rgba(255, 255, 255, 0.96);
@@ -243,7 +243,7 @@ details.gf-src summary::-webkit-details-marker {
   margin-top: 4px;
 }
 
-/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261222d) ==== */
+/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261223a) ==== */
 .gf-quick-rail {
   position: absolute;
   right: 12px;
@@ -375,3 +375,53 @@ body.home-open .gf-quick-rail, body.home-open .gf-lod-badge, body.home-open #gf-
 
 body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 320px; }
 @media (max-width: 700px) { body:not(.panel-collapsed) .gf-lod-badge, body:not(.panel-collapsed) .gf-lod-pop { left: 8px; } }
+
+/* ==== 20261223a audit fixes: shared z-index tokens, toast, offline banner, 44 px touch targets ==== */
+:root {
+  --gf-z-map-ui: 5;      /* quick rail, LOD badge, map controls */
+  --gf-z-drawer: 20;     /* app drawers (nav) sit above all map UI */
+  --gf-z-pop: 30;        /* popovers opened from a drawer or control */
+  --gf-z-banner: 900;    /* offline banner */
+  --gf-z-toast: 1000;    /* shared toast notifications */
+  --gf-tap: 44px;        /* minimum touch target */
+  --gf-offline-h: 0px;
+}
+#gf-toast-host {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + var(--gf-offline-h, 0px) + 60px);
+  z-index: var(--gf-z-toast); width: min(440px, calc(100vw - 24px)); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.gf-toast {
+  pointer-events: auto; display: flex; align-items: center; gap: 6px; box-sizing: border-box;
+  background: #1e2420; color: #fff; border-radius: 10px; border-left: 6px solid #1d5b79;
+  padding: 2px 2px 2px 12px; font: 600 14px/1.35 system-ui, -apple-system, sans-serif;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
+}
+.gf-toast-error { border-left-color: #d90429; }
+.gf-toast-warn { border-left-color: #d97b00; }
+.gf-toast-ok { border-left-color: #2b8a3e; }
+.gf-toast-msg { flex: 1; padding: 8px 0; }
+.gf-toast-x { flex: none; min-width: var(--gf-tap); min-height: var(--gf-tap); border: 0; background: transparent; color: #fff; font-size: 24px; line-height: 1; cursor: pointer; }
+#gf-offline-banner {
+  position: fixed; left: 0; right: 0; top: 0; z-index: var(--gf-z-banner); box-sizing: border-box;
+  background: #7f1d1d; color: #fff; text-align: center; pointer-events: none;
+  font: 600 12.5px/1.35 system-ui, -apple-system, sans-serif;
+  padding: calc(env(safe-area-inset-top, 0px) + 5px) 12px 5px;
+}
+#gf-offline-banner[hidden] { display: none; }
+body.gf-is-offline .maplibregl-ctrl-top-right, body.gf-is-offline .maplibregl-ctrl-top-left { margin-top: var(--gf-offline-h, 40px); }
+.gf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.gf-ext-link { display: flex; align-items: center; min-height: var(--gf-tap); padding: 0 6px; margin: 2px 0; font-weight: 600; color: #1d5b79; text-decoration: underline; }
+.gf-ext-note { margin: 4px 0; }
+
+/* H4: >= 44 px touch targets suite-wide (map controls, rail, pills, LOD badge, close buttons) */
+.maplibregl-ctrl-group button { width: var(--gf-tap); height: var(--gf-tap); }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { background-size: 30px 30px; }
+.gf-quick-rail { z-index: var(--gf-z-map-ui); max-height: calc(100vh - 140px); overflow-y: auto; overscroll-behavior: contain; }
+.gf-qr-cycle, .gf-qr-tab { min-width: var(--gf-tap) !important; min-height: var(--gf-tap) !important; }
+.gf-qr-lbl { font-size: 12px; white-space: normal; max-width: 60px; text-align: center; line-height: 1.05; }
+.gf-suite-pill { min-height: var(--gf-tap); min-width: var(--gf-tap); box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; }
+.gf-lod-badge { min-height: var(--gf-tap); box-sizing: border-box; font-size: 12px; }
+.gf-lod-x { width: var(--gf-tap) !important; height: var(--gf-tap) !important; }
+.gf-loc-go, .gf-loc-input, .gf-loc-results button, .gf-loc-pop button { min-height: var(--gf-tap); min-width: var(--gf-tap); box-sizing: border-box; }

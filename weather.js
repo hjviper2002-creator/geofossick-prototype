@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261222d).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261223a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261222d';
+  var V = '20261223a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -448,7 +448,7 @@
     ];
   }
 
-  /* ==== Sculpted physically realistic 3D cloud formations (20261222d) ====
+  /* ==== Sculpted physically realistic 3D cloud formations (20261223a) ====
      Organic multi-lobed outlines, formation types from cloud_cover_low/mid/high,
      precipitation and weather_code, advected along the forecast wind vector.
      Layers: wx-clouds-low (low cumulus / stratocumulus / CB bodies + turrets),
@@ -466,7 +466,7 @@
   var WIDE_W = 0.45, WIDE_H = 0.35; // viewport span above which 5-point multi-location sampling is used
   // Visible ground span of a pitched 3D camera is the trapezoid on screen; cap how far toward the horizon it reaches
   var VISIBLE_CAP = 2.4;
-  // 20261222d: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
+  // 20261223a: clouds/rain/hazards cover the whole anchored viewport (set by Refresh / Search / Region jump / initial load only)
   function fieldW() { return state.fieldBounds ? state.fieldBounds.w : FIELD_W; }
   function fieldH() { return state.fieldBounds ? state.fieldBounds.h : FIELD_H; }
   function fieldScaleK() {
@@ -546,7 +546,7 @@
     return state.fieldBounds;
   }
 
-  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261222d) ==== */
+  /* ==== Rainfall-intensity colour coding (radar-style ramp, 20261223a) ==== */
   var RAIN_BANDS = [
     { id: 'dry', label: 'Dry', base: '#e2e8f0', mid: '#f1f5f9', crown: '#ffffff', shaft: '#e2e8f0' },
     { id: 'trace', label: 'Trace', base: '#60a5fa', mid: '#7db4fb', crown: '#ffffff', shaft: '#38bdf8' },
@@ -1234,6 +1234,35 @@
     return !!state.fieldBounds && (state.fieldBounds.w > WIDE_W || state.fieldBounds.h > WIDE_H);
   }
 
+  /* H6 (20261223a): last successful Open-Meteo forecast per area, kept on the phone only (localStorage, no network). */
+  var WX_CACHE_KEY = 'gf-wx-forecast-cache-v1', WX_CACHE_MAX = 6;
+  function wxCacheAll() { try { return JSON.parse(localStorage.getItem(WX_CACHE_KEY) || '[]') || []; } catch (_) { return []; } }
+  function saveForecastCache(lng, lat, wide, payload, quad, mode, asOf) {
+    try {
+      var all = wxCacheAll().filter(function (e) { return !(Math.abs(e.lng - lng) < 0.05 && Math.abs(e.lat - lat) < 0.05); });
+      all.unshift({ lng: lng, lat: lat, wide: !!wide, t: Date.now(), asOf: asOf, payload: payload, quad: quad || null, mode: mode });
+      all = all.slice(0, WX_CACHE_MAX);
+      for (;;) {
+        try { localStorage.setItem(WX_CACHE_KEY, JSON.stringify(all)); break; }
+        catch (e) { if (all.length <= 1) { all[0].quad = null; localStorage.setItem(WX_CACHE_KEY, JSON.stringify(all)); break; } all.pop(); }
+      }
+    } catch (_) {}
+  }
+  function loadForecastCache(lng, lat) {
+    var best = null, bd = 1e9;
+    wxCacheAll().forEach(function (e) {
+      var d = Math.hypot(e.lng - lng, (e.lat - lat));
+      if (d < bd && e.payload) { bd = d; best = e; }
+    });
+    return best && bd <= 0.3 ? best : null; // ~30 km: never show another region's weather as if it were here
+  }
+  function showCacheNote(txt) {
+    var el = document.getElementById('wx-cache-note');
+    if (!el) return;
+    el.hidden = !txt;
+    el.textContent = txt || '';
+  }
+
   function fetchWeather(lng, lat, label, opts) {
     if (state.fetching) return Promise.resolve();
     state.fetching = true;
@@ -1275,16 +1304,38 @@
         state.payload = d;
         cloudFieldCache.key = '';
         state.offline = false;
+        state.cachedForecast = false;
         state.fetchedAt = new Date().toLocaleString('en-AU', { timeZone: 'Australia/Brisbane' }) + ' AEST';
+        saveForecastCache(lng, lat, wide, d, state.quadPayloads, state.sampleMode, state.fetchedAt);
+        showCacheNote(null);
         state.fetchCount += 1;
         SOURCES[0].asOf = state.fetchedAt;
         renderAttribution();
         renderHour(state.hourOffset);
       })
       .catch(function () {
+        // H6: offline or feed failure -> last successful forecast for this area, clearly labelled; else honest empty state
+        var hit = loadForecastCache(lng, lat);
+        if (hit) {
+          state.offline = false;
+          state.cachedForecast = true;
+          state.cachedAsOf = hit.asOf;
+          state.payload = hit.payload;
+          state.quadPayloads = hit.quad || null;
+          state.sampleMode = hit.quad ? 'multi5' : 'single';
+          cloudFieldCache.key = '';
+          state.fetchedAt = 'Offline cached forecast — as of ' + hit.asOf;
+          SOURCES[0].asOf = state.fetchedAt;
+          renderAttribution();
+          showCacheNote('Offline cached forecast — as of ' + hit.asOf + '. Tap ↻ when back online for a live update.');
+          renderHour(state.hourOffset);
+          return;
+        }
         state.offline = true;
+        state.cachedForecast = false;
         state.payload = null;
         state.quadPayloads = null;
+        showCacheNote(null);
         renderHour(state.hourOffset);
       })
       .finally(function () {
@@ -1381,6 +1432,34 @@
       });
     }
 
+    // 20261223a mobile layout guard: the top bar and the bottom dock never cover the right-hand controls/rail.
+    // Driven by ResizeObserver/resize events only (no polling).
+    var layoutWx = window.__wxLayout = function () {
+      var tb = document.getElementById('wx-topbar'), dock = document.getElementById('wx-dock');
+      var rail = document.querySelector('.gf-quick-rail'), ctr = document.querySelector('.maplibregl-ctrl-top-right');
+      var root = document.documentElement;
+      var tbBottom = tb ? Math.ceil(tb.getBoundingClientRect().bottom) : 44;
+      root.style.setProperty('--wx-topbar-h', tbBottom + 'px');
+      if (!rail) return;
+      var top = tbBottom + 8;
+      if (ctr) { var cr = ctr.getBoundingClientRect(); if (cr.height > 0) top = Math.max(top, Math.ceil(cr.bottom) + 8); }
+      var limit = window.innerHeight - 12;
+      if (dock && !dock.hidden) {
+        var dr = dock.getBoundingClientRect(), rr = rail.getBoundingClientRect();
+        if (dr.height > 0 && dr.right > rr.left - 4) limit = Math.min(limit, Math.floor(dr.top) - 8);
+      }
+      root.style.setProperty('--wx-rail-top', top + 'px');
+      root.style.setProperty('--wx-rail-maxh', Math.max(96, limit - top) + 'px');
+    };
+    if (window.ResizeObserver) {
+      var wxRO = new ResizeObserver(function () { layoutWx(); });
+      ['wx-topbar', 'wx-dock'].forEach(function (id) { var el = document.getElementById(id); if (el) wxRO.observe(el); });
+      var ctrEl = document.querySelector('.maplibregl-ctrl-top-right'); if (ctrEl) wxRO.observe(ctrEl);
+    }
+    window.addEventListener('resize', layoutWx);
+    window.addEventListener('gf-offline-change', layoutWx);
+    setTimeout(layoutWx, 0);
+
     // Shared Viewport LiDAR LOD Badge & Popover
     if (window.gfLidarLOD) {
       window.__wxLidarLOD = window.gfLidarLOD.mount({
@@ -1388,33 +1467,46 @@
       });
     }
 
-    // Single-shot GPS origin if no explicit ?lat=&lon= params, falling back cleanly to SEQ default
+    // Single-shot GPS origin if no explicit ?lat=&lon= params. H6 (20261223a): after 1.5 s we render the default
+    // area so the screen is never empty, but a LATE GPS fix (up to 15 s) is no longer discarded: it re-centres
+    // and re-fetches the forecast for the user's real position. One request each, never polled.
     if (!hasParamCoords && navigator.geolocation && navigator.geolocation.getCurrentPosition) {
-      var gpsSettled = false;
+      var gpsSettled = false, fallbackUsed = false;
+      state.gps = 'pending';
       var fallbackTimer = setTimeout(function () {
         if (!gpsSettled) {
-          gpsSettled = true;
+          fallbackUsed = true;
           fetchWeather(state.center[0], state.center[1], state.locLabel);
         }
       }, 1500);
+      var applyFix = function (pos) {
+        var glon = pos.coords.longitude;
+        var glat = pos.coords.latitude;
+        if (!isFinite(glon) || !isFinite(glat)) return;
+        state.center = [glon, glat];
+        state.locLabel = 'Current GPS · ' + glat.toFixed(3) + ', ' + glon.toFixed(3);
+        map.easeTo({ center: state.center, pitch: state.mode3d ? 60 : 0, duration: 500 });
+        var tries = 0;
+        (function go() {
+          if (state.fetching && ++tries < 60) { setTimeout(go, 250); return; }
+          fetchWeather(state.center[0], state.center[1], state.locLabel, { anchor: true });
+        })();
+      };
       navigator.geolocation.getCurrentPosition(function (pos) {
         if (gpsSettled) return;
         gpsSettled = true;
         clearTimeout(fallbackTimer);
-        var glon = pos.coords.longitude;
-        var glat = pos.coords.latitude;
-        if (isFinite(glon) && isFinite(glat)) {
-          state.center = [glon, glat];
-          state.locLabel = 'Current GPS · ' + glat.toFixed(3) + ', ' + glon.toFixed(3);
-          map.easeTo({ center: state.center, pitch: state.mode3d ? 60 : 0, duration: 500 });
-        }
-        fetchWeather(state.center[0], state.center[1], state.locLabel);
-      }, function () {
+        state.gps = fallbackUsed ? 'late' : 'ok';
+        state.gpsLate = fallbackUsed;
+        applyFix(pos);
+      }, function (err) {
         if (gpsSettled) return;
         gpsSettled = true;
         clearTimeout(fallbackTimer);
-        fetchWeather(state.center[0], state.center[1], state.locLabel);
-      }, { enableHighAccuracy: false, timeout: 1400, maximumAge: 300000 });
+        state.gps = 'error';
+        if (E && E.toast) E.toast(E.gpsErrorMessage(err) + ' Showing ' + state.locLabel + '.', { kind: 'error', id: 'gps' });
+        if (!fallbackUsed) fetchWeather(state.center[0], state.center[1], state.locLabel);
+      }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 });
     } else {
       fetchWeather(state.center[0], state.center[1], state.locLabel);
     }
@@ -1577,6 +1669,10 @@
         showHazards: state.showHazards,
         showRadar: state.showRadar,
         offline: state.offline,
+        cachedForecast: !!state.cachedForecast,
+        cachedAsOf: state.cachedAsOf || null,
+        gps: state.gps || null,
+        gpsLate: !!state.gpsLate,
         hasPayload: !!state.payload,
         fetchCount: state.fetchCount,
         drift: (function () { var sn = getHourSnapshot(state.hourOffset); return sn ? deckDrift(sn, state.playT, 1.0) : null; })(),

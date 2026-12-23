@@ -1,5 +1,5 @@
 /* GeoFossick Suite — Viewport Level-of-Detail (LOD) LiDAR & Imagery Controller
-   + Verified QLD Open LiDAR Coverage & Licence Registry (v=20261222d).
+   + Verified QLD Open LiDAR Coverage & Licence Registry (v=20261223a).
    Facts verified 20 Dec 2026 against QSpatial ElevationProjectExtents, ISO 19115 metadata, and ELVIS.
    STRICT LICENCE HARD RULE:
    - Never silently serve DEM_TimeSeries_AllUsers (CC BY-NC 4.0 non-commercial) in the public build.
@@ -9,7 +9,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261222d';
+  var VERSION = '20261223a';
   var AS_OF = '2026-12-20';
   var MAX_CACHE_BYTES = 5368709120; // 5 GB unified offline budget
 
@@ -151,9 +151,18 @@
     return null;
   }
 
+  /* Truthful elevation source (C1, 20261223a): only claim 1 m when a real 1 m DEM source is loaded. */
+  function activeDemIs1m() {
+    var d = G.GF_DEM_1M;
+    return !!(d && typeof d === 'object' && d.tiles && d.active !== false && /(^|\D)(0\.5|1) ?m/i.test(String(d.label || '') + ' ' + String(d.res || '')));
+  }
+  function activeDemLabel() {
+    return activeDemIs1m() ? String(G.GF_DEM_1M.label || '1 m LiDAR DEM') : 'AWS Terrarium 30 m DEM';
+  }
+
   function computeLodTier(zoom) {
     if (zoom >= 13.5) {
-      return { tier: 2, label: 'LOD 2 · Fine', detail: 'High-res viewport relief & local 1 m cache ready', exag: 1.55 };
+      return { tier: 2, label: 'LOD 2 · Fine', detail: 'Fine viewport relief from the AWS Terrarium 30 m DEM', exag: 1.55 };
     }
     if (zoom >= 10.0) {
       return { tier: 1, label: 'LOD 1 · Corridor', detail: 'Corridor relief & state imagery streaming', exag: 1.4 };
@@ -199,7 +208,7 @@
       var lod = computeLodTier(z);
       var hits = capturesForPoint(c.lng, c.lat);
       var stale = staleWarningForPoint(c.lng, c.lat);
-      var hasLocal1m = typeof G.GF_DEM_1M === 'function';
+      var hasLocal1m = activeDemIs1m();
 
       var html =
         '<div class="gf-lod-pop-hd">' +
@@ -208,12 +217,12 @@
         '</div>' +
         '<div class="gf-lod-sec">' +
           '<div class="gf-lod-kv"><span>Active Viewport:</span> <b>' + esc(lod.label) + '</b> (z' + z.toFixed(1) + ')</div>' +
-          '<div class="gf-lod-note">' + esc(lod.detail) + (hasLocal1m ? ' · Cached 1 m LiDAR hook active' : ' · AWS Terrarium 30 m active; ELVIS 0.5–1 m packs optional') + '</div>' +
+          '<div class="gf-lod-note">' + esc(lod.detail) + ' · Active elevation source: <b>' + esc(activeDemLabel()) + '</b>' + (hasLocal1m ? '' : ' (no 1 m LiDAR loaded on this device; open captures below are listed for reference only)') + '</div>' +
           '<div id="gf-lod-budget" class="gf-lod-note">Cache budget: ≤ 5.0 GB unified suite cap</div>' +
         '</div>';
 
       if (hits.length) {
-        html += '<div class="gf-lod-sec"><div class="gf-lod-sub">Verified Open Captures Here (CC BY 4.0)</div>';
+        html += '<div class="gf-lod-sec"><div class="gf-lod-sub">Open captures here (CC BY 4.0, reference only: not loaded)</div>';
         hits.forEach(function (h) {
           var cap = h.capture;
           html += '<div class="gf-lod-card">' +
@@ -269,14 +278,15 @@
       var lod = computeLodTier(z);
       var hits = capturesForPoint(c.lng, c.lat);
       var best = hits.length ? hits[0] : null;
-      var txt = lod.label;
-      if (best && !best.inExcludedCore) {
-        txt += ' · ' + best.capture.name.split(' (')[0] + ' ' + best.capture.gridM + 'm · CC BY 4.0';
+      // C1 (20261223a): the badge names the elevation source actually rendering. Open 1 m captures are
+      // reference-only ("not loaded") unless a real 1 m DEM source (window.GF_DEM_1M) is loaded and active.
+      var txt = lod.label + ' · ' + (activeDemIs1m() ? activeDemLabel() : '30 m DEM');
+      if (best && !best.inExcludedCore && !activeDemIs1m()) {
+        txt += ' · ' + best.capture.name.split(' (')[0] + ' ' + best.capture.gridM + ' m not loaded';
       } else if (best && best.inExcludedCore) {
         txt += ' · Stanthorpe town (2023 Ltd Use hidden · 2011 stale)';
-      } else {
-        txt += ' · 30m DEM';
       }
+      badge.title = 'Active elevation source: ' + activeDemLabel() + '. Tap for the open LiDAR coverage & licence registry.';
       var tEl = badge.querySelector('.gf-lod-txt');
       if (tEl) tEl.textContent = txt;
       badge.dataset.lodTier = String(lod.tier);
@@ -338,6 +348,8 @@
     QLDDEM_STALE_EPOCHS: QLDDEM_STALE_EPOCHS,
     capturesForPoint: capturesForPoint,
     staleWarningForPoint: staleWarningForPoint,
+    activeDemIs1m: activeDemIs1m,
+    activeDemLabel: activeDemLabel,
     mount: mount
   };
 })(typeof window !== 'undefined' ? window : globalThis);

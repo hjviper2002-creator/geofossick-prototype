@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261222d).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261223a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,10 +6,23 @@
 (function () {
   'use strict';
 
-  var V = '20261222d';
+  var V = '20261223a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
+
+  /* C3 (20261223a): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
+     nothing drawn. Failures (offline + not cached = 504, network error, HTTP error) are surfaced per row. */
+  var seqFail = window.__navSeqFail = [];
+  function navSeqFetch(url, opts) {
+    return fetch(url, opts).then(function (r) {
+      if (!r.ok) seqFail.push({ url: url, t: Date.now(), why: r.status === 504 ? 'offline' : 'HTTP ' + r.status });
+      return r;
+    }, function (err) {
+      seqFail.push({ url: url, t: Date.now(), why: (navigator.onLine === false) ? 'offline' : String((err && err.message) || err) });
+      throw err;
+    });
+  }
 
   // Tell trails.js that nav.js owns unified tap + 0.2 s press-and-hold popups
   window.__navHandlesTrailPopups = true;
@@ -410,7 +423,8 @@
               addMarker(state.routeStart, '#1b6b2d', 'GPS Origin (±' + pos.accuracy_m + ' m)');
               addMarker(dest, '#1d5b79', res.label || 'Destination');
               updateRoute();
-            }).catch(function () {
+            }).catch(function (err) {
+              if (E && E.toast) E.toast(E.gpsErrorMessage(err) + ' Route starts from the map centre instead.', { kind: 'error', id: 'gps' });
               clearRouteMarkers();
               var c = map.getCenter();
               state.routeStart = [c.lng, c.lat];
@@ -428,7 +442,7 @@
 
   map.on('moveend', updateCredits);
 
-  /* ==== 20261222d: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  /* ==== 20261223a: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
   var POINT_LAYERS = [
     'lyr-seq-climbing',
     'lyr-seq-camp-sites',
@@ -846,11 +860,12 @@
   var toggleBtn = document.getElementById('nav-toggle-drawer');
   function setDrawerOpen(open) {
     drawer.classList.toggle('collapsed', !open);
+    document.body.classList.toggle('nav-drawer-open', !!open);
     toggleBtn.classList.toggle('active', open);
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) placeDrawerBelowTopbar();
   }
-  // 20261222d: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  // 20261223a: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
   var topbar = document.getElementById('nav-topbar');
   function placeDrawerBelowTopbar() {
     if (!topbar) return;
@@ -864,8 +879,9 @@
   var drawerClose = document.getElementById('nav-drawer-close');
   if (drawerClose) drawerClose.addEventListener('click', function () { setDrawerOpen(false); });
   window.addEventListener('resize', placeDrawerBelowTopbar);
+  window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
-  // 20261222d: on phones the options drawer starts collapsed so the map and top bar are clear
+  // 20261223a: on phones the options drawer starts collapsed so the map and top bar are clear
   if (window.innerWidth <= 640) setDrawerOpen(false);
 
   function setCheckboxLayer(group, on) {
@@ -909,7 +925,7 @@
   var freeCampsPromise = null;
   function loadFreeCampsDoc() {
     if (!freeCampsPromise) {
-      freeCampsPromise = fetch('data/nav-seq/camping/free_gov_camps_seq.geojson?v=' + V)
+      freeCampsPromise = navSeqFetch('data/nav-seq/camping/free_gov_camps_seq.geojson?v=' + V)
         .then(function (r) { return r.ok ? r.json() : null; })
         .catch(function () { return null; });
     }
@@ -921,7 +937,7 @@
     seqLoaded[group] = 'loading';
 
     if (group === 'seq_waterholes') {
-      fetch('data/nav-seq/safety/waterholes_pois.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/safety/waterholes_pois.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
@@ -930,7 +946,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_access') {
-      fetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      navSeqFetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !d.points || !map.getStyle()) return;
         seqLoaded[group] = d.points.length;
         var gj = { type: 'FeatureCollection', features: d.points.map(function (pt) {
@@ -942,7 +958,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fuel') {
-      fetch('data/nav-seq/safety/fuel.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/safety/fuel.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fuel', { type: 'geojson', data: gj });
@@ -951,7 +967,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_lgas') {
-      fetch('data/seq_lgas.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/seq_lgas.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-lgas', { type: 'geojson', data: gj });
@@ -960,7 +976,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_climbing') {
-      fetch('data/nav-seq/climbing/climbing_crags_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/climbing/climbing_crags_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-climbing', { type: 'geojson', data: gj });
@@ -992,8 +1008,8 @@
 
     } else if (group === 'seq_park_camping') {
       Promise.all([
-        fetch('data/nav-seq/camping/park_camping_status_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }),
-        fetch('data/nav-seq/camping/park_camping_lookup_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; })
+        navSeqFetch('data/nav-seq/camping/park_camping_status_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }),
+        navSeqFetch('data/nav-seq/camping/park_camping_lookup_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; })
       ]).then(function (res) {
         var gj = res[0], lookup = res[1];
         if (!gj || !map.getStyle()) return;
@@ -1024,7 +1040,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_camp_sites') {
-      fetch('data/nav-seq/camping/designated_camping_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/camping/designated_camping_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-camp-sites', { type: 'geojson', data: gj });
@@ -1040,7 +1056,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_day_use') {
-      fetch('data/nav-seq/camping/public_day_use_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/camping/public_day_use_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-day-use', { type: 'geojson', data: gj });
@@ -1079,7 +1095,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fish_sips') {
-      fetch('data/nav-seq/fishing/sips_stocked_dams_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/fishing/sips_stocked_dams_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fish-sips', { type: 'geojson', data: gj });
@@ -1101,7 +1117,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fish_closures') {
-      fetch('data/nav-seq/fishing/fishing_closures_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/fishing/fishing_closures_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fish-closures', { type: 'geojson', data: gj });
@@ -1121,7 +1137,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fish_species') {
-      fetch('data/nav-seq/fishing/fish_species_grid_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/fishing/fish_species_grid_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fish-species', { type: 'geojson', data: gj });
@@ -1143,7 +1159,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fish_access') {
-      fetch('data/nav-seq/fishing/fishing_access_ramps_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/fishing/fishing_access_ramps_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fish-access', { type: 'geojson', data: gj });
@@ -1163,7 +1179,7 @@
       }).catch(function () {});
 
     } else if (group === 'seq_fish_fha') {
-      fetch('data/nav-seq/fishing/fish_habitat_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+      navSeqFetch('data/nav-seq/fishing/fish_habitat_areas_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-fish-fha', { type: 'geojson', data: gj });
@@ -1215,8 +1231,8 @@
 
   // Load isolated Outdoor Adventure Oz SEQ hubs & pack metadata (never loaded by index.html or log.html)
   Promise.all([
-    fetch('data/nav-seq/nav_hubs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-    fetch('data/nav-seq/nav_packs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+    navSeqFetch('data/nav-seq/nav_hubs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+    navSeqFetch('data/nav-seq/nav_packs.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
   ]).then(function (res) {
     var hubsDoc = res[0], packsDoc = res[1];
     var hubsSlot = document.getElementById('nav-seq-hubs');
@@ -1239,9 +1255,114 @@
     }
   });
 
+  /* C3: bounded post-toggle check (one-shot per toggle, not background polling). If the bundle failed or nothing
+     loaded, untick the box, mark the row red and say why, instead of a silent tick with 0 features drawn. */
+  function rowFor(chk) { return chk.closest('label') || chk.parentNode; }
+  function clearRowError(chk) {
+    var row = rowFor(chk); if (!row) return;
+    row.classList.remove('nav-chk-err');
+    var m = row.querySelector('.nav-chk-errmsg'); if (m) m.parentNode.removeChild(m);
+  }
+  function markRowError(chk, msg) {
+    var row = rowFor(chk); if (!row) return;
+    row.classList.add('nav-chk-err');
+    var m = row.querySelector('.nav-chk-errmsg');
+    if (!m) { m = document.createElement('span'); m.className = 'nav-chk-errmsg'; row.appendChild(m); }
+    m.textContent = msg;
+  }
+  function guardSeqToggle(chk) {
+    var g = chk.dataset.layer;
+    if (g.indexOf('seq_') !== 0) return;
+    var t0 = Date.now() - 50, tries = 0;
+    (function check() {
+      var st = seqLoaded[g];
+      if (typeof st === 'number') { clearRowError(chk); return; }
+      var failed = seqFail.some(function (f) { return f.t >= t0; });
+      if (!failed && st === 'loading' && ++tries < 80) { setTimeout(check, 250); return; }
+      if (!failed && st !== 'loading') return;
+      var off = navigator.onLine === false || seqFail.some(function (f) { return f.t >= t0 && f.why === 'offline'; });
+      delete seqLoaded[g];
+      chk.checked = false;
+      setLayerGroup(g, false);
+      var name = (rowFor(chk).textContent || g).replace(/\s+/g, ' ').trim();
+      var msg = off ? 'Offline — download SEQ pack first' : 'Could not load — try again with signal';
+      markRowError(chk, msg);
+      if (off && E && E.setOffline) E.setOffline(true);
+      if (E && E.toast) E.toast((off ? 'Offline — ' : 'Could not load ') + name.replace(/(Offline|Could not load) —.*$/, '').trim() + (off ? ': not saved on this device. Download the SEQ outdoor pack while online.' : '.'), { kind: 'error', id: 'seq-' + g });
+    })();
+  }
   document.querySelectorAll('#nav-drawer input[data-layer]').forEach(function (chk) {
-    chk.addEventListener('change', function () { setLayerGroup(chk.dataset.layer, chk.checked); });
+    chk.addEventListener('change', function () {
+      setLayerGroup(chk.dataset.layer, chk.checked);
+      if (chk.checked) guardSeqToggle(chk); else clearRowError(chk);
+    });
   });
+
+  /* C3: "Download SEQ outdoor pack" — stores data/nav-seq/ in the persistent gf-packs-v1 cache (survives version bumps). */
+  var PACK_CACHE = 'gf-packs-v1';
+  var packBtn = document.getElementById('nav-pack-dl'), packStatusEl = document.getElementById('nav-pack-status');
+  var packManifest = null;
+  function seqAbs(f) { return new URL('data/nav-seq/' + f, location.href).href; }
+  function mb(b) { return (b / 1048576).toFixed(1) + ' MB'; }
+  function loadPackManifest() {
+    if (packManifest) return Promise.resolve(packManifest);
+    return navSeqFetch('data/nav-seq/pack_manifest.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; }).then(function (m) { packManifest = m; return m; });
+  }
+  function packState() {
+    return loadPackManifest().then(function (m) {
+      if (!m || !window.caches) return { m: m, have: 0, bytes: 0 };
+      return caches.open(PACK_CACHE).then(function (c) {
+        return Promise.all(m.files.map(function (f) { return c.match(seqAbs(f.f)).then(function (r) { return r ? f.bytes : -1; }); }));
+      }).then(function (arr) {
+        var have = arr.filter(function (x) { return x >= 0; });
+        return { m: m, have: have.length, bytes: have.reduce(function (a, b) { return a + b; }, 0) };
+      });
+    }).catch(function () { return { m: packManifest, have: 0, bytes: 0 }; });
+  }
+  function renderPackStatus() {
+    if (!packStatusEl) return Promise.resolve();
+    return packState().then(function (s) {
+      window.__navPackState = { files: s.m ? s.m.files.length : 0, have: s.have, bytes: s.bytes, total: s.m ? s.m.total_bytes : 0 };
+      if (!s.m) { packStatusEl.textContent = navigator.onLine === false ? 'Offline — SEQ outdoor pack not downloaded on this device yet.' : 'SEQ outdoor pack list unavailable.'; packStatusEl.className = 'nav-small'; return; }
+      var n = s.m.files.length;
+      if (s.have >= n) { packStatusEl.textContent = 'Saved on this device: ' + n + '/' + n + ' files · ' + mb(s.bytes) + '. Camping, fishing, climbing and trail layers work offline.'; packStatusEl.className = 'nav-small ok'; if (packBtn) packBtn.textContent = 'Update SEQ outdoor pack'; }
+      else { packStatusEl.textContent = (s.have ? 'Partly saved: ' + s.have + '/' + n + ' files · ' : 'Not downloaded · ') + mb(s.m.total_bytes) + ' total.'; packStatusEl.className = 'nav-small'; if (packBtn) packBtn.textContent = 'Download SEQ outdoor pack (' + mb(s.m.total_bytes) + ')'; }
+    });
+  }
+  function downloadSeqPack() {
+    if (!window.caches) { if (E && E.toast) E.toast('This browser cannot store offline packs.', { kind: 'error', id: 'seqpack' }); return Promise.resolve(false); }
+    if (navigator.onLine === false) { if (E && E.toast) E.toast('Offline — connect to download the SEQ outdoor pack.', { kind: 'error', id: 'seqpack' }); return Promise.resolve(false); }
+    if (packBtn) packBtn.disabled = true;
+    var errors = 0, done = 0;
+    return loadPackManifest().then(function (m) {
+      if (!m) throw new Error('no manifest');
+      return caches.open(PACK_CACHE).then(function (c) {
+        var i = 0;
+        function next() {
+          if (i >= m.files.length) return Promise.resolve();
+          var f = m.files[i++];
+          return fetch('data/nav-seq/' + f.f + '?v=' + V, { cache: 'no-cache' }).then(function (r) {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return c.put(seqAbs(f.f), r);
+          }).then(function () { done++; }, function () { errors++; }).then(function () {
+            if (packStatusEl) packStatusEl.textContent = 'Downloading SEQ outdoor pack… ' + (done + errors) + '/' + m.files.length + ' files';
+            return next();
+          });
+        }
+        return next();
+      });
+    }).then(function () {
+      if (E && E.toast) E.toast(errors ? 'SEQ outdoor pack saved with ' + errors + ' missing file(s). Try again with better signal.' : 'SEQ outdoor pack saved — those layers now work offline.', { kind: errors ? 'warn' : 'ok', id: 'seqpack' });
+      window.__navPackDone = { done: done, errors: errors };
+    }).catch(function (e) {
+      if (E && E.toast) E.toast('Could not download the SEQ outdoor pack (' + ((e && e.message) || e) + ').', { kind: 'error', id: 'seqpack' });
+      window.__navPackDone = { done: done, errors: errors + 1 };
+    }).then(function () { if (packBtn) packBtn.disabled = false; return renderPackStatus(); });
+  }
+  window.navSeqPack = { download: downloadSeqPack, status: renderPackStatus };
+  if (packBtn) packBtn.addEventListener('click', downloadSeqPack);
+  renderPackStatus();
 
   function requestGps(asRouteStart) {
     var statusEl = document.getElementById('nav-route-status');
@@ -1261,6 +1382,8 @@
       }
     }).catch(function (err) {
       statusEl.textContent = 'GPS unavailable (' + err.message + '). Use "Tap Start / End" instead.';
+      // C4: the status line lives inside the (often closed) drawer, so also show the shared on-screen toast
+      if (E && E.toast) E.toast(E.gpsErrorMessage(err), { kind: 'error', id: 'gps' });
     });
   }
 

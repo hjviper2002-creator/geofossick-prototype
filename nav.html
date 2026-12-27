@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261224b">
+  <link rel="stylesheet" href="core/theme.css?v=20261227a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -67,14 +67,14 @@
     .nav-pop-src-body { margin-top: 4px; line-height: 1.35; }
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
     .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
-    .maplibregl-popup { z-index: 7; } /* 20261224b: map popups sit above the LOD badge / base rail */
-    /* 20261224b: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
+    .maplibregl-popup { z-index: 7; } /* 20261227a: map popups sit above the LOD badge / base rail */
+    /* 20261227a: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
        anchor choice always keeps it inside a 412 px viewport */
     @media (max-width: 640px) { .maplibregl-popup { max-width: min(260px, calc(100vw - 24px)) !important; } }
-    /* 20261224b: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
+    /* 20261227a: keep the LOD badge clear of the top bar (and right-edge nav controls) on phones */
     #gf-lod-badge { top: auto !important; bottom: 54px !important; left: 10px !important; right: auto !important; z-index: var(--gf-z-map-ui, 5); }
     body.gf-is-offline #nav-topbar { top: calc(var(--gf-offline-h, 40px) + 6px); }
-    /* H5 (20261224b): on phones nothing map-side floats over the open drawer */
+    /* H5 (20261227a): on phones nothing map-side floats over the open drawer */
     @media (max-width: 640px) {
       body.nav-drawer-open #gf-lod-badge, body.nav-drawer-open #gf-lod-pop, body.nav-drawer-open .gf-quick-rail, body.nav-drawer-open .gf-base-pill { visibility: hidden !important; }
     }
@@ -84,7 +84,7 @@
       .nav-btn { font-size: 12px; padding: 5px 9px; }
       #nav-drawer { left: 8px; width: min(420px, calc(100vw - 16px)); max-height: calc(100vh - var(--nav-drawer-top, 54px) - 54px); }
     }
-    /* 20261224b: QLD speed camera candidate zones (amber/slate dashed diamonds) + private on-device sighting log (magenta) */
+    /* 20261227a: QLD speed camera candidate zones (amber/slate dashed diamonds) + private on-device sighting log (magenta) */
     .nav-badge-amber { background: #b45309; }
     .nav-cam-sw { display: inline-block; width: 13px; height: 13px; transform: rotate(45deg); margin: 0 6px 0 3px; border: 2px dashed #334155; background: #f59e0b; box-sizing: border-box; vertical-align: -2px; }
     .nav-cam-sw-t { background: #334155; border-color: #f59e0b; }
@@ -93,6 +93,26 @@
     .nav-cam-notice { margin: 5px 0; padding: 6px 8px; border-radius: 7px; background: #fff7ed; border: 1px solid #f59e0b; color: #7c2d12; font-weight: 600; font-size: 11.5px; line-height: 1.35; }
     .nav-cam-asof { font-size: 11.5px; margin: 2px 0; }
     .nav-cam-stale { color: #b91c1c; font-weight: 700; }
+    /* 20261227a: waterholes colour key + undiscovered (unmapped) candidate rings */
+    .nav-wh-key { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0 0 6px 33px; font-size: 11.5px; color: var(--gf-muted); }
+    .nav-wh-key span { display: inline-flex; align-items: center; gap: 5px; }
+    .nav-wh-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #343a40; }
+    .nav-wh-ring { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 3px solid #f03e3e; background: rgba(255,255,255,0.6); box-shadow: 0 0 0 1px #212529; box-sizing: border-box; flex-shrink: 0; }
+    .nav-wh-note { margin: 0 0 4px 33px; font-size: 11.5px; line-height: 1.35; }
+    .nav-uwh-pop { max-width: 100%; overflow-wrap: anywhere; font-size: 12px; line-height: 1.32; }
+    .nav-uwh-pop .nav-small { font-size: 11.5px; margin: 1px 0; }
+    .nav-uwh-popup .maplibregl-popup-content { max-height: none; overflow: visible; }
+    .nav-uwh-popup .nav-uwh-pop { max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
+    .nav-uwh-badge { margin: 4px 0; padding: 5px 7px; border-radius: 6px; background: #212529; color: #fff; font-weight: 700; font-size: 11.5px; line-height: 1.3; }
+    .nav-uwh-access { margin: 5px 0; padding: 6px 8px; border-radius: 6px; font-size: 11.5px; line-height: 1.35; }
+    .nav-uwh-park { background: #fff4e0; border: 2px solid #d97b00; color: #7c2d12; }
+    .nav-uwh-private { background: #fff7e6; border: 1px solid #d97b00; color: #7c2d12; }
+    .nav-uwh-safety { background: #fdecea; border: 1px solid #c92a2a; color: #7f1d1d; }
+    .nav-uwh-pop a { display: inline-block; min-height: 44px; line-height: 44px; }
+    .nav-uwh-pop .nav-pop-src summary { min-height: 44px; line-height: 44px; }
+    /* 20261227a: popup close button is a full 44 px touch target; titles leave room for it */
+    #nav-map .maplibregl-popup-close-button, .maplibregl-popup-close-button { min-width: 44px; min-height: 44px; font-size: 22px; line-height: 40px; }
+    .maplibregl-popup-content > b:first-child, .nav-uwh-pop > b:first-child { display: block; padding-right: 34px; }
     .nav-sight-sw { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: #c026d3; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #701a75; margin: 0 4px 0 2px; vertical-align: -2px; }
     .nav-sight-private { margin: 4px 0 6px; padding: 6px 8px; border-radius: 7px; background: #fdf4ff; border: 1px solid #d946ef; color: #701a75; font-weight: 700; font-size: 11.5px; }
     .nav-sight-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
@@ -215,6 +235,25 @@
       <label class="nav-chk" style="margin-top:6px"><input type="checkbox" id="nav-3d-chk"> 3D Terrain &amp; Hillshade (AWS Terrarium DEM)</label>
     </div>
 
+    <div class="nav-sec" id="nav-water-sec">
+      <h2>💧 Waterholes &amp; Falls (SEQ)</h2>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_waterholes"> <span class="nav-sw nav-sw-dot" style="background:#1971c2"></span> Mapped waterholes, falls &amp; camps (SEQ, 2,040)</label>
+      <div class="nav-wh-key" id="nav-wh-key-mapped" aria-label="Mapped waterholes colour key">
+        <span><i class="nav-wh-dot" style="background:#1971c2"></i>Waterfalls &amp; rapids</span>
+        <span><i class="nav-wh-dot" style="background:#22b8cf"></i>Waterholes &amp; swimming spots</span>
+        <span><i class="nav-wh-dot" style="background:#7048e8"></i>Camps</span>
+        <span><i class="nav-wh-dot" style="background:#495057"></i>Lookouts, viewpoints &amp; gorges</span>
+      </div>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_undiscovered_waterholes"> <span class="nav-wh-ring" style="border-color:#f03e3e"></span> Undiscovered waterholes &amp; falls (SEQ, 420 unmapped candidates)</label>
+      <div class="nav-wh-key" id="nav-wh-key-undisc" aria-label="Undiscovered candidates colour key">
+        <span><i class="nav-wh-ring" style="border-color:#f03e3e"></i>High-confidence waterfall / plunge pool</span>
+        <span><i class="nav-wh-ring" style="border-color:#f783ac"></i>Medium waterfall / plunge-pool candidate</span>
+        <span><i class="nav-wh-ring" style="border-color:#fcc419"></i>High / Medium creek waterhole / rockpool</span>
+        <span><i class="nav-wh-ring" style="border-color:#adb5bd"></i>Exploratory gorge / drop</span>
+      </div>
+      <div class="nav-small nav-wh-note">Hollow rings are <b>unmapped candidates</b> from a terrain + creek model (30 m DEM knickpoints and steep-drop-into-bench spots on QSpatial creeks, ≥300 m from every mapped waterhole or fall). Unverified on the ground — no depth or flow is measured. Solid dots are already mapped.</div>
+    </div>
+
     <div class="nav-sec">
       <h2>Outdoor Layers (Shared Core)</h2>
       <label class="nav-chk"><input type="checkbox" data-layer="parks" checked> <span class="gf-sw-amber"></span> Protected areas &amp; forests (QPWS, amber)</label>
@@ -224,7 +263,6 @@
       <label class="nav-chk"><input type="checkbox" data-layer="trails" checked> Bushwalking tracks, access points &amp; POIs</label>
       <label class="nav-chk"><input type="checkbox" data-layer="roads" checked> Roads &amp; townships reference</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_climbing"> <span class="nav-sw nav-sw-dot" style="background:#64748b;border:1.5px solid #d97b00"></span> Rock climbing crags (SEQ, 13 sites)</label>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_waterholes"> Waterholes, falls &amp; camps (SEQ, 2,040)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_access"> SEQ trailheads &amp; access points (155)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_fuel"> Fuel stations (SEQ, 1,168)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_lgas"> SEQ council boundaries (14 LGAs)</label>
@@ -285,15 +323,15 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261224b"></script>
-  <script src="core/storage.js?v=20261224b"></script>
-  <script src="core/engine.js?v=20261224b"></script>
-  <script src="core/search.js?v=20261224b"></script>
-  <script src="core/quickrail.js?v=20261224b"></script>
-  <script src="core/lidar_lod.js?v=20261224b"></script>
-  <script src="attr.js?v=20261224b"></script>
-  <script src="trails.js?v=20261224b"></script>
-  <script src="nav.js?v=20261224b"></script>
-  <script src="navsight.js?v=20261224b"></script>
+  <script src="core/rules.js?v=20261227a"></script>
+  <script src="core/storage.js?v=20261227a"></script>
+  <script src="core/engine.js?v=20261227a"></script>
+  <script src="core/search.js?v=20261227a"></script>
+  <script src="core/quickrail.js?v=20261227a"></script>
+  <script src="core/lidar_lod.js?v=20261227a"></script>
+  <script src="attr.js?v=20261227a"></script>
+  <script src="trails.js?v=20261227a"></script>
+  <script src="nav.js?v=20261227a"></script>
+  <script src="navsight.js?v=20261227a"></script>
 </body>
 </html>

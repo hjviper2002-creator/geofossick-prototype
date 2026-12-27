@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261224b).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261227a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,12 +6,12 @@
 (function () {
   'use strict';
 
-  var V = '20261224b';
+  var V = '20261227a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
 
-  /* C3 (20261224b): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
+  /* C3 (20261227a): every SEQ bundle fetch records failures so a layer toggle never ticks on silently with
      nothing drawn. Failures (offline + not cached = 504, network error, HTTP error) are surfaced per row. */
   var seqFail = window.__navSeqFail = [];
   function navSeqFetch(url, opts) {
@@ -38,6 +38,7 @@
     { name: 'NSW NPWS Estate, DPIRD Land Tenure & POIs', source: E.ATTR_NSW + ' / ' + E.ATTR_DPIRD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2024-12 / 2026-12-16' },
     { name: 'Official Avoid Zones (Defence, Prohibited, Open Shafts)', source: 'Geoscience Australia; State of Queensland', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
     { name: 'SEQ Waterholes, Falls, Camps & Trailheads (Outdoor Adventure Oz)', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
+    { name: 'Undiscovered Waterholes & Falls (SEQ terrain/hydrology model, unverified)', source: 'GeoFossick model from QSpatial Watercourse lines & Water bodies (State of Queensland), AWS Terrain Tiles DEM (SRTM / Geoscience Australia), DEA WOfS (Geoscience Australia), RDMW gauging stations & QPWS estate (State of Queensland)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-27' },
     { name: 'SEQ Fuel Stations & Trail Packs (r31, r30, r20_w)', source: 'QPWS / QLD Roads & Tracks (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
     { name: 'SEQ Local Government Boundaries (14 LGAs)', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
     { name: 'AWS Terrarium Elevation Tiles (3D DEM & On-Device Grading)', source: 'Mapzen / AWS Terrain Tiles (SRTM, GA, USGS)', licence: 'Open Data / Public Domain', asOf: '2026-12-16' },
@@ -230,7 +231,7 @@
     el.hidden = false;
   }
 
-  /* ==== 20261224b: QLD approved mobile speed camera & camera trailer candidate zones (Outdoor Adventure Oz only) ==== */
+  /* ==== 20261227a: QLD approved mobile speed camera & camera trailer candidate zones (Outdoor Adventure Oz only) ==== */
   var CAM = { meta: null, typeCodes: { P: 'Primary', S: 'School', K: 'Stake Holder', C: 'Public Complaint', R: 'Road Safety Camera Trailer', O: 'Other' }, statusCodes: { A: 'Active', P: 'Parked' } };
   var CAM_NOTICE = 'Approved candidate zone where QPS mobile speed cameras or trailers are permitted to operate — NOT a live deployment location. Pin marks the road/locality zone centre.';
   function camAgeDays(iso) {
@@ -515,7 +516,68 @@
 
   map.on('moveend', updateCredits);
 
-  /* ==== 20261224b: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  /* ==== 20261227a: unified POI / feature inspect (tap + 200 ms press-and-hold, 22 px touch hit-slop) ==== */
+  /* ==== 20261227a: colour-coded mapped waterholes + undiscovered (unmapped) waterhole & waterfall candidates ==== */
+  var WH_MAPPED_COLOURS = { falls: '#1971c2', holes: '#22b8cf', camps: '#7048e8', lookouts: '#495057' };
+  var WH_MAPPED_KIND = {
+    waterfall: 'falls', rapids: 'falls',
+    waterhole: 'holes', swimming_hole: 'holes', rockhole: 'holes', lagoon: 'holes', spring: 'holes', pool: 'holes',
+    camp_site: 'camps',
+    viewpoint: 'lookouts', lookout: 'lookouts', gorge: 'lookouts'
+  };
+  var WH_MAPPED_LABEL = { falls: 'Waterfall / rapids (mapped)', holes: 'Waterhole / swimming spot (mapped)', camps: 'Camp site (mapped)', lookouts: 'Lookout / viewpoint / gorge (mapped)' };
+  var WH_MAPPED_COLOR_EXPR = ['match', ['get', 'k'],
+    ['waterfall', 'rapids'], WH_MAPPED_COLOURS.falls,
+    ['waterhole', 'swimming_hole', 'rockhole', 'lagoon', 'spring', 'pool'], WH_MAPPED_COLOURS.holes,
+    ['camp_site'], WH_MAPPED_COLOURS.camps,
+    ['viewpoint', 'lookout', 'gorge'], WH_MAPPED_COLOURS.lookouts,
+    '#868e96'];
+  var UWH_COLOURS = { fall_hi: '#f03e3e', fall_med: '#f783ac', hole: '#fcc419', explore: '#adb5bd' };
+  var UWH_LABEL = { fall_hi: 'High-confidence waterfall / plunge pool', fall_med: 'Medium waterfall / plunge-pool candidate', hole: 'High / Medium creek waterhole / rockpool', explore: 'Exploratory gorge / drop' };
+  var UWH_COLOR_EXPR = ['match', ['get', 'cls'], 'fall_hi', UWH_COLOURS.fall_hi, 'fall_med', UWH_COLOURS.fall_med, 'hole', UWH_COLOURS.hole, 'explore', UWH_COLOURS.explore, '#adb5bd'];
+  window.__navWaterColours = { mapped: WH_MAPPED_COLOURS, undiscovered: UWH_COLOURS };
+  function UWH_SRC() { for (var i = 0; i < SOURCES.length; i++) { if (/^Undiscovered Waterholes/.test(SOURCES[i].name)) return SOURCES[i]; } return SOURCES[0]; }
+  var UWH_BADGE = 'Unmapped candidate — terrain/hydrology model (unverified on the ground)';
+
+  function uwhPopupHtml(p, coords) {
+    var esc = R.esc;
+    var col = UWH_COLOURS[p.cls] || '#adb5bd';
+    var isHole = p.typ === 'waterhole';
+    var num = function (v, d) { var n = Number(v); return isFinite(n) ? n.toFixed(d) : '—'; };
+    var dm = Number(p.d_mapped_m);
+    var dmTxt = isFinite(dm) ? (dm >= 1000 ? (dm / 1000).toFixed(1) + ' km' : Math.round(dm) + ' m') : '—';
+    var wofs = (p.wofs_freq === null || p.wofs_freq === undefined || p.wofs_freq === '') ? null : Number(p.wofs_freq);
+    var park = p.access === 'park';
+    var lip = parseJsonProp(p.lip);
+    return '<div class="nav-uwh-pop">' +
+      '<b>' + (isHole ? '💧 ' : '🏞️ ') + esc(p.type_label || 'Unmapped water feature candidate') + '</b>' +
+      '<div class="nav-uwh-badge">' + esc(UWH_BADGE) + '</div>' +
+      '<div style="margin:3px 0"><span class="nav-badge" style="background:' + col + ';color:' + (p.cls === 'hole' || p.cls === 'explore' || p.cls === 'fall_med' ? '#212529' : '#fff') + '">' + esc(p.tier || 'Exploratory') + ' confidence</span> ' +
+        '<span class="nav-small">score ' + esc(num(p.score, 0)) + '/100 · ' + esc(p.id || '') + '</span></div>' +
+      (park
+        ? '<div class="nav-uwh-access nav-uwh-park"><b>' + esc(p.access_name || 'Protected area') + '</b> (' + esc(p.access_type || 'QPWS estate') + '): QPWS rules apply — use open tracks and areas only, check park alerts and closures, no specimen removal.</div>'
+        : '<div class="nav-uwh-access nav-uwh-private"><b>Tenure not verified:</b> ' + esc(p.access_type || 'Outside mapped QPWS estate') + '. Landholder\'s or leaseholder\'s permission needed before you enter.</div>') +
+      '<div class="nav-uwh-access nav-uwh-safety">Check current water levels and flash-flood risk before going. Depth unknown — never jump or dive.</div>' +
+      '<div class="nav-small"><b>Creek:</b> ' + esc(p.creek || 'Unnamed creek') + (p.lga ? ' · ' + esc(p.lga) : '') + '</div>' +
+      '<div class="nav-small"><b>Computed drop:</b> ' + esc(num(p.drop_m, 1)) + ' m over ' + esc(p.drop_window_m || 100) + ' m of creek (gradient ' + esc(num(Number(p.grad_drop) * 100, 0)) + '%)</div>' +
+      '<div class="nav-small"><b>Gradient break:</b> ' + (isHole
+        ? 'drops into a flat bench (' + esc(num(Number(p.grad_below) * 100, 1)) + '% grade for 200 m) — ' + esc(num(p.slope_break, 1)) + '× steeper above'
+        : esc(num(p.slope_break, 1)) + '× the 300 m reach above (' + esc(num(Number(p.grad_above) * 100, 1)) + '% grade)') + '</div>' +
+      '<div class="nav-small"><b>Stream:</b> order ' + esc(p.stream_order) + ' · ' + (String(p.perennial) === 'true' ? 'perennial' : 'non-perennial / intermittent') + ' (QSpatial) · ~' + esc(p.elev_m) + ' m elevation</div>' +
+      '<div class="nav-small"><b>Nearest mapped waterhole/fall:</b> ' + esc(dmTxt) + (p.nearest_mapped ? ' (' + esc(p.nearest_mapped) + ')' : '') + '</div>' +
+      '<div class="nav-small"><b>Surface water (DEA WOfS 1987–2026):</b> ' + (wofs !== null && isFinite(wofs) && wofs > 0.005
+        ? 'wet in ' + esc((wofs * 100).toFixed(wofs < 0.1 ? 1 : 0)) + '% of clear Landsat looks'
+        : 'not detected') + ' — WOfS misses creeks narrower than ~50 m</div>' +
+      '<div class="nav-small"><b>LiDAR:</b> ' + (p.lidar ? 'open capture ' + esc(p.lidar) + ' covers this spot (not yet processed for this pin; model uses the ~30 m DEM)' : 'no open CC BY 4.0 capture in the registry here (~30 m DEM only)') + '</div>' +
+      '<div class="nav-small"><b>Nearest gauge:</b> ' + (p.gauge_id
+        ? esc(p.gauge_id) + ' ' + esc(p.gauge_name || '') + ' (' + esc(num(p.gauge_km, 1)) + ' km)' + (p.gauge_url ? ' <a href="' + esc(p.gauge_url) + '" target="_blank" rel="noopener">Live gauge ↗</a>' : '')
+        : 'no open RDMW gauging station within 15 km') + '</div>' +
+      '<div class="nav-small">No depth, flow or water quality is measured or implied.</div>' +
+      '<div class="nav-small nav-uwh-attr">Model: QSpatial watercourses + AWS Terrain Tiles DEM · CC BY 4.0 · data as of ' + esc(p.data_as_of || UWH_SRC().asOf) + '</div>' +
+      coords + popSrc(UWH_SRC().source, UWH_SRC().licence, p.data_as_of || UWH_SRC().asOf, 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/InlandWaters/WaterCoursesAndBodies/MapServer') +
+      '</div>';
+  }
+
   var POINT_LAYERS = [
     'lyr-private-sight',
     'lyr-seq-cameras',
@@ -526,6 +588,7 @@
     'lyr-seq-day-use',
     'lyr-seq-fish-sips-pt',
     'lyr-seq-fish-access',
+    'lyr-seq-undisc',
     'lyr-seq-waterholes',
     'lyr-seq-access',
     'lyr-seq-fuel',
@@ -575,9 +638,9 @@
     var esc = R.esc;
     var coords = '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>';
 
-    // 0a. Private on-device speed camera sightings (20261224b, never uploaded)
+    // 0a. Private on-device speed camera sightings (20261227a, never uploaded)
     if (layerId === 'lyr-private-sight' && window.gfNavSight) return window.gfNavSight.popupHtml(p, ll);
-    // 0b. QLD approved mobile speed camera / camera trailer candidate zones (20261224b)
+    // 0b. QLD approved mobile speed camera / camera trailer candidate zones (20261227a)
     if (layerId === 'lyr-seq-cameras') return camPopupHtml(p, ll);
 
     // 1. Rock Climbing crags (GEO-65)
@@ -775,9 +838,14 @@
     }
 
     // Existing SEQ & NSW POIs
+    if (layerId === 'lyr-seq-undisc') {
+      return uwhPopupHtml(p, coords);
+    }
     if (layerId === 'lyr-seq-waterholes') {
+      var whg = WH_MAPPED_KIND[p.k] || '';
       return '<b>' + esc(p.name || 'Outdoor POI') + '</b>' +
-        (p.k ? '<div>' + esc(p.k) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
+        (whg ? '<div style="margin:3px 0"><span class="nav-badge" style="background:' + WH_MAPPED_COLOURS[whg] + '">' + esc(WH_MAPPED_LABEL[whg]) + '</span></div>' : '') +
+        (p.k ? '<div>' + esc(String(p.k).replace(/_/g, ' ')) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
         coords + popSrc(SOURCES[4].source, SOURCES[4].licence, SOURCES[4].asOf);
     }
     if (layerId === 'lyr-seq-access') {
@@ -853,7 +921,10 @@
 
     var ll = poiLatLon(best, map.unproject([x, y]));
     if (poiPopup) { try { poiPopup.remove(); } catch (_) {} }
-    poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false })
+    // 20261227a: undiscovered candidate popups open scrolled to the top (no auto-focus jump to a link further down) and scroll
+    // inside their own body (an inner scroller avoids a grey compositing band below an overflowing popup on phones)
+    var isUwh = !!(best.layer && best.layer.id === 'lyr-seq-undisc');
+    poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, focusAfterOpen: !isUwh, className: isUwh ? 'nav-uwh-popup' : '' })
       .setLngLat([ll.lng, ll.lat])
       .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll)).addTo(map);
     poiShownAt = performance.now();
@@ -945,7 +1016,7 @@
     toggleBtn.setAttribute('aria-expanded', String(open));
     if (open) placeDrawerBelowTopbar();
   }
-  // 20261224b: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
+  // 20261227a: keep the drawer below the (possibly wrapped) top bar so Menu is never covered
   var topbar = document.getElementById('nav-topbar');
   function placeDrawerBelowTopbar() {
     if (!topbar) return;
@@ -961,7 +1032,7 @@
   window.addEventListener('resize', placeDrawerBelowTopbar);
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
-  // 20261224b: on phones the options drawer starts collapsed so the map and top bar are clear
+  // 20261227a: on phones the options drawer starts collapsed so the map and top bar are clear
   if (window.innerWidth <= 640) setDrawerOpen(false);
 
   function setCheckboxLayer(group, on) {
@@ -992,6 +1063,7 @@
         setCheckboxLayer('seq_climbing', true);
       } else if (state.mode === 'water') {
         setCheckboxLayer('seq_waterholes', true);
+        setCheckboxLayer('seq_undiscovered_waterholes', true);
       } else if (state.mode === 'fish') {
         setCheckboxLayer('seq_fish_sips', true);
         setCheckboxLayer('seq_fish_closures', true);
@@ -1022,8 +1094,26 @@
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-waterholes', type: 'circle', source: 'ov-seq-waterholes',
-          paint: { 'circle-radius': 6, 'circle-color': '#0b7285', 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+          paint: { 'circle-radius': 6, 'circle-color': WH_MAPPED_COLOR_EXPR, 'circle-stroke-width': 1.2, 'circle-stroke-color': '#ffffff' } });
+        // undiscovered candidate rings always draw above the solid mapped dots
+        if (map.getLayer('lyr-seq-undisc-halo')) ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot'].forEach(function (l) { map.moveLayer(l); });
       }).catch(function () {});
+
+    } else if (group === 'seq_undiscovered_waterholes') {
+      // 20261227a: unmapped waterhole / waterfall candidates (terrain + hydrology model). Outdoor Adventure Oz only, lazy-loaded.
+      navSeqFetch('data/nav-seq/waterholes/undiscovered_waterholes_seq.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
+        if (!gj || !map.getStyle()) { seqLoaded[group] = 0; return; }
+        seqLoaded[group] = gj.features.length;
+        window.__navUndiscMeta = gj.meta || null;
+        var vis = (document.querySelector('#nav-drawer input[data-layer="seq_undiscovered_waterholes"]') || {}).checked === false ? 'none' : 'visible';
+        map.addSource('ov-seq-undisc', { type: 'geojson', data: gj });
+        map.addLayer({ id: 'lyr-seq-undisc-halo', type: 'circle', source: 'ov-seq-undisc', layout: { visibility: vis, 'circle-sort-key': ['get', 'score'] },
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 6.5, 13, 10], 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-width': 1.4, 'circle-stroke-color': '#212529' } });
+        map.addLayer({ id: 'lyr-seq-undisc', type: 'circle', source: 'ov-seq-undisc', layout: { visibility: vis, 'circle-sort-key': ['get', 'score'] },
+          paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 5, 13, 8.5], 'circle-color': 'rgba(255,255,255,0.18)', 'circle-stroke-width': 3, 'circle-stroke-color': UWH_COLOR_EXPR } });
+        map.addLayer({ id: 'lyr-seq-undisc-dot', type: 'circle', source: 'ov-seq-undisc', layout: { visibility: vis },
+          paint: { 'circle-radius': 1.8, 'circle-color': UWH_COLOR_EXPR } });
+      }).catch(function () { seqLoaded[group] = 0; });
 
     } else if (group === 'seq_access') {
       navSeqFetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
@@ -1320,6 +1410,7 @@
       trails: ['lyr-trails-qld', 'lyr-poi-nsw'],
       roads: ['lyr-roads', 'lyr-towns'],
       seq_waterholes: ['lyr-seq-waterholes'],
+      seq_undiscovered_waterholes: ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot'],
       seq_access: ['lyr-seq-access'],
       seq_fuel: ['lyr-seq-fuel'],
       seq_lgas: ['lyr-seq-lgas'],

@@ -47,7 +47,7 @@ M = {
             {'id': 'snapshot', 'name': 'Snapshot export', 'badge': 'soon', 'desc': 'PNG frame or short MP4 replay with data times burned in. Saved to the phone only.', 'data': 'Cached weather frames'},
             {'id': 'alerts', 'name': 'Local threshold alerts', 'badge': 'soon', 'desc': 'River height and fire danger thresholds checked on the phone; wakes on cache refresh and one alarm per forecast fire-danger day. Native app only.', 'data': 'Gauge and fire danger caches'}]},
   {'id': 'connect', 'name': 'Connect', 'icon': '👥', 'badge': 'shelved', 'phase': None, 'desc': 'Shelved placeholder. Nothing implemented.', 'data': 'None', 'subs': []}]}
-# 20261224b: data/hubs.json carries hand-curated hubs (Find/Log app, Sky/3D Weather, heritage), the measured budget and the
+# 20261227a: data/hubs.json carries hand-curated hubs (Find/Log app, Sky/3D Weather, heritage), the measured budget and the
 # region block from later releases. This script owns the Trail hub entry: when the manifest exists it patches only the Trail
 # hub (+ built date) into it, so nothing curated elsewhere is lost. With no manifest it writes the full file as before.
 OUT = os.path.join(ROOT, 'data/hubs.json')

@@ -1,8 +1,8 @@
 {
  "schema": "geofossick.nav_seq_pack/1",
- "built": "2026-12-24",
+ "built": "2026-12-27",
  "app_scope": "nav.html ONLY",
- "total_bytes": 9112151,
+ "total_bytes": 9486943,
  "files": [
   {
    "f": "access_points_seq.json",
@@ -87,6 +87,10 @@
   {
    "f": "trails/r31.json",
    "bytes": 1844319
+  },
+  {
+   "f": "waterholes/undiscovered_waterholes_seq.geojson",
+   "bytes": 374792
   }
  ]
 }

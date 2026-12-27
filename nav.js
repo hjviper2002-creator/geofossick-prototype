@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261228a';
+  var V = '20261228b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -1233,6 +1233,8 @@
 
   function ensureSeqLayer(group, on) {
     if (!on || seqLoaded[group]) return;
+    /* 20261228b: statewide qld_* groups are loaded by core/qld_tiles.js; marking them 'loading' here left them stuck (mode feedback waited 20 s) */
+    if (/^qld_/.test(group)) return;
     seqLoaded[group] = 'loading';
 
     if (group === 'seq_waterholes') {
@@ -1700,8 +1702,14 @@
         return next();
       });
     }).then(function () {
-      if (E && E.toast) E.toast(errors ? 'SEQ outdoor pack saved with ' + errors + ' missing file(s). Try again with better signal.' : 'SEQ outdoor pack saved — those layers now work offline.', { kind: errors ? 'warn' : 'ok', id: 'seqpack' });
-      window.__navPackDone = { done: done, errors: errors };
+      /* 20261228b: the SEQ pack also saves the statewide South East QLD tiles (fire trails, bushwalks, fuel, waterholes) so 4WD / Walk / Bike work offline too */
+      if (!window.gfQldTiles) return null;
+      if (packStatusEl) packStatusEl.textContent = 'Saving South East QLD fire trails, bushwalks and fuel tiles…';
+      return downloadQldRegion('seq').then(function (res) { return res; }, function () { return { errors: 1 }; });
+    }).then(function (qr) {
+      var qerr = (qr && qr.errors) || 0;
+      if (E && E.toast) E.toast((errors + qerr) ? 'SEQ outdoor pack saved with ' + (errors + qerr) + ' missing file(s). Try again with better signal.' : 'SEQ outdoor pack saved — camping, fishing, waterholes, trails, fire trails and bushwalks now work offline.', { kind: (errors + qerr) ? 'warn' : 'ok', id: 'seqpack' });
+      window.__navPackDone = { done: done, errors: errors + qerr, qld: qr || null };
     }).catch(function (e) {
       if (E && E.toast) E.toast('Could not download the SEQ outdoor pack (' + ((e && e.message) || e) + ').', { kind: 'error', id: 'seqpack' });
       window.__navPackDone = { done: done, errors: errors + 1 };

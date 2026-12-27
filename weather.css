@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261228a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261228b).
    Survey Sheet parchment & ink styling paired with DrillResults-inspired 3D volumetric weather. */
 * { box-sizing: border-box; }
 html, body {
@@ -401,3 +401,7 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
 #wx-map .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) { border-radius: 8px; }
 /* 20261227b M9: on phones the 3D Weather menu leaves most of the map visible (was 326 px = 80% of a 412 px screen) */
 @media (max-width: 640px) { #wx-drawer { width: min(286px, 70vw); padding: 8px 10px 20px; } }
+/* 20261228b: Source summary is a >= 44 px touch target; drawer controls never overflow the drawer width */
+#wx-attr-details summary { min-height: 44px; display: flex; align-items: center; box-sizing: border-box; }
+#wx-drawer select, #wx-drawer input { max-width: 100%; min-width: 0; box-sizing: border-box; }
+#wx-drawer label, #wx-drawer .wx-row { min-width: 0; }

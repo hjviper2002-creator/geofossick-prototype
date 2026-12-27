@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228a). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228b). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -13,7 +13,7 @@
    attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start). */
 (function () {
   'use strict';
-  var V = '20261228a';
+  var V = '20261228b';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -492,7 +492,7 @@
   }
 
   /* ---------- 3. active navigation ---------- */
-  var ARROW = { left: '↰', right: '↱', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↲', 'sharp right': '↳', uturn: '⮌', straight: '⬆' };
+  var ARROW = { left: '↰', right: '↱', 'slight left': '↖', 'slight right': '↗', 'sharp left': '↲', 'sharp right': '↳', uturn: '↩', straight: '⬆' };
   function stepText(s) {
     if (!s) return 'Head to the destination';
     var on = s.name ? ' onto ' + s.name : '';
@@ -509,7 +509,7 @@
       default: return 'Continue' + on;
     }
   }
-  function stepArrow(s) { if (!s) return '⬆'; if (s.type === 'arrive') return '🏁'; if (/roundabout|rotary/.test(s.type)) return '⟳'; if (s.type === 'trail') return '🥾'; return ARROW[s.mod] || '⬆'; }
+  function stepArrow(s) { if (!s) return '⬆'; if (s.type === 'arrive') return '🏁'; if (/roundabout|rotary/.test(s.type)) return '↻'; if (s.type === 'trail') return '🥾'; return ARROW[s.mod] || '⬆'; }
   function ensureHud() {
     if (hud) return hud;
     hud = document.createElement('section'); hud.id = 'nav-go-hud'; hud.setAttribute('aria-label', 'Navigation'); hud.hidden = true;
@@ -531,6 +531,7 @@
     document.body.classList.add('nav-navigating');
     if (sheet) sheet.hidden = true; document.body.classList.remove('nav-sheet-open');
     ensureHud().hidden = false;
+    hudCtrl(); setTimeout(hudCtrl, 120);
     drawRoutes(); drawCams();
     ensureCams().then(function () { if (!st.nav.on) return; r.camList = matchCams(r); r.cams = r.camList.length; st.routeCams = r.camList; drawCams(); navTick(); });
     if (st.loc.watchId == null) startWatch();
@@ -601,6 +602,7 @@
     st.nav = { on: false }; st.alert = null; st.loc.follow = false;
     document.body.classList.remove('nav-navigating');
     if (hud) hud.hidden = true;
+    hudCtrl();
     try { if (st.wake) st.wake.release(); } catch (_) {} st.wake = null;
     var m = map(); m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
     drawRoutes(); drawCams(); renderSheet(); setLocState(st.loc.fix ? 'located' : st.loc.state);
@@ -642,6 +644,16 @@
   };
 
   /* ---------- UI wiring ---------- */
+  /* 20261228b: on a phone the turn-by-turn HUD spans the top of the screen; push the zoom / compass controls below it */
+  function hudCtrl() {
+    var c = document.querySelector('#nav-map .maplibregl-ctrl-top-right'); if (!c) return;
+    c.style.marginTop = '';
+    if (hud && !hud.hidden && st.nav && st.nav.on && window.innerWidth < 700) {
+      var hb = hud.getBoundingClientRect().bottom, ct = c.getBoundingClientRect().top;
+      if (hb > ct) c.style.marginTop = Math.round(hb - ct + 6) + 'px';
+    }
+    placeFab();
+  }
   function placeFab() {
     if (!fab) return;
     var c = document.querySelector('#nav-map .maplibregl-ctrl-top-right');
@@ -652,7 +664,7 @@
   /* 20261227b H5: on a phone, nudge the map so an opened popup sits between the mode chips and the footer */
   function fitPopup(pop, m) {
     try {
-      if (window.innerWidth > 640 || !pop.isOpen()) return;
+      if (!pop.isOpen()) return; /* 20261228b: desktop too (tall popups ran past the bottom / under the top bar at 1280x800) */
       var el = pop.getElement(); if (!el) return;
       var r = el.getBoundingClientRect(), chips = $('nav-modes'), foot = $('nav-footer');
       var top = (chips ? chips.getBoundingClientRect().bottom : 100) + 8, bottom = (foot ? foot.getBoundingClientRect().top : window.innerHeight) - 8;

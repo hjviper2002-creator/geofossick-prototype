@@ -203,14 +203,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261228a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261228b'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261228a'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261228b'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -285,12 +285,14 @@ function hotAt(pt, pad) { const L = hotLayersVisible(); if (!L.length) return []
 map.on('click', e => {
   if (lpFired || (window.gfTrr && gfTrr.eatClick()) || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return;
   if (map.getLayer('dst-hit') && map.queryRenderedFeatures(e.point, { layers: ['dst-hit'] }).length) return;
+  /* 20261228b: tapping an Active mine / quarry dot opens its no-entry safety popup straight away (was press-and-hold only) */
+  if (map.getLayer('ov-active_mines') && map.getLayoutProperty('ov-active_mines', 'visibility') === 'visible' && map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['ov-active_mines'] }).length) { closeHot(); window.__amTap = (window.__amTap || 0) + 1; setTimeout(() => showInfo({ point: e.point, lngLat: e.lngLat }), 0); return; }
   const ps = hotAt(e.point, 4); if (ps.length) openHot(ps.slice(0, 3)); else closeHot();
 });
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261228a');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261228b');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -389,6 +391,17 @@ function activeMineHtml(p) {
     + (more.length ? '<details class="small"><summary>More details</summary><table class="small">' + more.map(r => '<tr><td>' + hesc(r[0]) + '</td><td>' + hesc(String(r[1])) + '</td></tr>').join('') + '</table></details>' : '')
     + '<div class="gf-loc-attr small">Source: GSQ MinOcc, © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '.</div></div>';
 }
+/* 20261228b: the press-and-hold / tap info popup scrolls inside itself and the map pans so the whole popup is on screen (it could run 900 px past the bottom of a phone) */
+function fitInfoPopup(pop) {
+  setTimeout(() => { try {
+    if (!pop || !pop.isOpen()) return; const el = pop.getElement(); if (!el) return;
+    const c = el.querySelector('.maplibregl-popup-content'); if (c) c.scrollTop = 0;
+    const r = el.getBoundingClientRect(), mr = map.getContainer().getBoundingClientRect();
+    const top = Math.max(mr.top, 0) + 52, bottom = Math.min(mr.bottom, window.innerHeight) - 30;
+    const dy = r.top < top ? r.top - top : (r.bottom > bottom ? Math.min(r.bottom - bottom, r.top - top) : 0);
+    if (Math.abs(dy) > 2) map.panBy([0, dy], { duration: 250 });
+  } catch (_) {} }, 60);
+}
 async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs' || o.kind === 'gj') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
@@ -411,13 +424,16 @@ async function showInfo(e) {
   infoPopup?.remove();
   // 20261216b: the long-press popup always opens so any map location can be saved to a favourite list
   const ll = e.lngLat, save = '<div class="gf-favsave"><b>' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + '</b><div class="ar-acts"><button type="button" class="ar-act" data-favsave="' + ll.lng.toFixed(6) + ',' + ll.lat.toFixed(6) + '">☆ Save this spot</button><button type="button" class="ar-act" data-favopen="1">Lists</button><button type="button" class="gf-inspect3d-btn" data-inspect3d="1" data-lng="' + ll.lng.toFixed(6) + '" data-lat="' + ll.lat.toFixed(6) + '" data-title="' + ll.lat.toFixed(4) + ', ' + ll.lng.toFixed(4) + '">⛰ Inspect in 3D</button></div></div>';
-  infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true }).setLngLat(e.lngLat).setHTML([save].concat(hits).join('<hr>')).addTo(map);
+  /* 20261228b: an Active mine / quarry no-entry notice is listed right under the coordinates so it is on screen first */
+  const am = hits.filter(h => h.indexOf('data-active-mine="1"') >= 0), rest = hits.filter(h => h.indexOf('data-active-mine="1"') < 0);
+  infoPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, closeButton: true, className: 'gf-info-pop' }).setLngLat(e.lngLat).setHTML([save].concat(am, rest).join('<hr>')).addTo(map);
+  fitInfoPopup(infoPopup);
 }
 
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261228a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261228b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -511,7 +527,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261228a'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261228b'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

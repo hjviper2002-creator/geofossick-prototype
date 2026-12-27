@@ -741,3 +741,9 @@ button.trr-here{min-height:44px;min-width:44px;padding:4px 12px;border:1px solid
  body.trr-tapping #trr-panel .trr-body{display:none}
  body.trr-open .gf-ci-fab,body.trr-open .gf-area-fab,body.trr-open .gf-fav-fab{display:none}
 }
+/* 20261228b: >=44 px touch targets for menu section headers, the mineral list button and Source toggles */
+#locSearchSec>summary,#baseSec>summary,details.cat>summary,.sm-lay summary{min-height:44px;display:flex;align-items:center;box-sizing:border-box}
+#srchBrowse,#srchClear{flex:0 0 44px;width:44px;height:44px}
+details.gf-attr>summary,#earth-panel details.hz-attr>summary{min-height:44px}
+/* 20261228b: map info popups never run off the screen: they scroll inside a capped height */
+.gf-info-pop .maplibregl-popup-content{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}

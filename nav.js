@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261227a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261227b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261227a';
+  var V = '20261227b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -47,6 +47,25 @@
     { name: 'SEQ Fishing Waters (WildNet Species Grid, SIPS Dams, DAF QLD Closures, Boat Ramps, FHAs)', source: 'State of Queensland (DETSI WildNet, DPI SIPS & Stocking Records, Fisheries Declaration 2019, QSpatial) CC BY 4.0; OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-22' }
   ];
 
+  /* 20261227b: named source lookups (a row inserted in 20261227a had shifted the numeric SOURCES[...] indices, so fuel,
+     climbing, camping and fishing popups were crediting the wrong dataset) */
+  function srcBy(re) { for (var i = 0; i < SOURCES.length; i++) if (re.test(SOURCES[i].name)) return SOURCES[i]; return SOURCES[0]; }
+  var SRCX = { water: srcBy(/^SEQ Waterholes/), fuel: srcBy(/^SEQ Fuel/), climb: srcBy(/Climbing/), camp: srcBy(/Camping Status/), fish: srcBy(/Fishing Waters/), nsw: srcBy(/^NSW NPWS/), avoid: srcBy(/Avoid/) };
+  /* 20261227b M3: freshness comes from each dataset's own metadata (data_as_of / meta.data_as_of), recorded when it loads */
+  var ASOF = window.__navAsOf = {};
+  function docAsOf(d) { return d && (d.data_as_of || (d.meta && (d.meta.data_as_of || d.meta.built)) || d.built) || null; }
+  function asOfFor(layerId) {
+    try { var l = map.getLayer(layerId); if (l && ASOF[l.source]) return ASOF[l.source]; } catch (_) {}
+    return null;
+  }
+  function trailAsOf(p) {
+    var ix = window.gfTrails && window.gfTrails.index && window.gfTrails.index();
+    if (!ix || !ix.sources) return null;
+    var src = String((p && p.src) || ''), hit = ix.sources.filter(function (x) { return src.toLowerCase().indexOf(x.id) >= 0; });
+    var list = (hit.length ? hit : ix.sources).map(function (x) { return x.as_of; }).filter(Boolean).sort();
+    return list.length ? list[0] + (list.length > 1 ? ' (oldest of ' + list.length + ' sources)' : '') : null;
+  }
+
   var srcListEl = document.getElementById('nav-src-list');
   if (srcListEl && R) {
     srcListEl.innerHTML = SOURCES.map(function (s) { return R.formatAttribution(s); }).join('');
@@ -58,7 +77,7 @@
     return '<details class="nav-pop-src"><summary>Source ▸</summary><div class="nav-pop-src-body">' +
       '<div><b>Source:</b> ' + esc(source || 'Verified open dataset') + '</div>' +
       '<div><b>Licence:</b> ' + esc(licence || 'CC BY 4.0') + '</div>' +
-      '<div><b>Data as of:</b> ' + esc(asOf || '2026-12-22') + '</div>' +
+      '<div><b>Data as of:</b> ' + esc(asOf || 'not published by the source') + '</div>' +
       (url ? '<div><a href="' + esc(url) + '" target="_blank" rel="noopener">Official source ↗</a></div>' : '') +
       '</div></details>';
   }
@@ -90,6 +109,49 @@
     },
     attributionControl: false
   });
+
+  var LAYER_GROUPS = {
+    parks: ['lyr-parks-qld'],
+    nsw_tenure: ['lyr-nsw-tenure-fill', 'lyr-nsw-tenure-line'],
+    avoid: ['lyr-avoid-fill', 'lyr-avoid-line'],
+    streams: ['lyr-streams-qld', 'lyr-streams-nsw'],
+    trails: ['lyr-trails-qld', 'lyr-poi-nsw'],
+    roads: ['lyr-roads', 'lyr-towns'],
+    seq_waterholes: ['lyr-seq-waterholes'],
+    seq_undiscovered_waterholes: ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot'],
+    seq_access: ['lyr-seq-access'],
+    seq_fuel: ['lyr-seq-fuel'],
+    seq_lgas: ['lyr-seq-lgas'],
+    seq_climbing: ['lyr-seq-climbing', 'lyr-seq-climbing-lbl'],
+    seq_cameras: ['lyr-seq-cameras'],
+    seq_park_camping: ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'],
+    seq_camp_sites: ['lyr-seq-camp-sites'],
+    seq_day_use: ['lyr-seq-day-use'],
+    seq_free_camps: ['lyr-seq-free-camps'],
+    seq_rest_areas: ['lyr-seq-rest-areas'],
+    seq_fish_sips: ['lyr-seq-fish-sips-fill', 'lyr-seq-fish-sips-line', 'lyr-seq-fish-sips-pt'],
+    seq_fish_closures: ['lyr-seq-fish-closures'],
+    seq_fish_species: ['lyr-seq-fish-species-fill', 'lyr-seq-fish-species-line'],
+    seq_fish_access: ['lyr-seq-fish-access'],
+    seq_fish_fha: ['lyr-seq-fish-fha-fill', 'lyr-seq-fish-fha-line']
+  };
+  var LAYER_TO_GROUP = {};
+  Object.keys(LAYER_GROUPS).forEach(function (g) { LAYER_GROUPS[g].forEach(function (l) { LAYER_TO_GROUP[l] = g; }); });
+  /* 20261227b H8: a SEQ layer whose fetch finishes after its box was unticked is added hidden (never drawn while unticked) */
+  var _addLayer = map.addLayer.bind(map), _addSource = map.addSource.bind(map);
+  map.addLayer = function (spec, before) {
+    var g = spec && LAYER_TO_GROUP[spec.id];
+    if (g && g.indexOf('seq_') === 0) {
+      var c = document.querySelector('#nav-drawer input[data-layer="' + g + '"]');
+      if (c && !c.checked) spec = Object.assign({}, spec, { layout: Object.assign({}, spec.layout || {}, { visibility: 'none' }) });
+    }
+    return _addLayer(spec, before);
+  };
+  var SRCDOC = {};
+  map.addSource = function (id, spec) {
+    if (spec && spec.type === 'geojson' && spec.data && typeof spec.data === 'object') { var a = docAsOf(spec.data); if (a) ASOF[id] = a; SRCDOC[id] = spec.data; }
+    return _addSource(id, spec);
+  };
 
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
@@ -164,38 +226,22 @@
     state.markers = [];
   }
 
+  /* 20261227b C2: no straight lines. With a start and a destination the planner hands over to navgo.js (OSRM road routes with
+     alternatives online, the on-device trail router for 4WD / bike / bushwalk and offline), with the Avoid hard no-go kept. */
   function updateRoute() {
     var statusEl = document.getElementById('nav-route-status');
     var alertEl = document.getElementById('nav-avoid-alert');
     alertEl.hidden = true;
+    if (map.getSource('nav-route')) map.getSource('nav-route').setData({ type: 'FeatureCollection', features: [] });
     if (!state.routeStart || !state.routeEnd) {
-      if (map.getSource('nav-route')) map.getSource('nav-route').setData({ type: 'FeatureCollection', features: [] });
-      statusEl.textContent = state.routeStart ? 'Start pinned. Tap destination on map.' : 'No active route.';
+      statusEl.textContent = state.routeStart ? 'Start pinned. Tap destination on map.' : 'No active route. Long-press the map (about half a second) to drop a destination.';
       return;
     }
-
-    var coords = [state.routeStart, state.routeEnd];
-    var check = R.checkAvoidIntersection(coords, state.avoidData);
-    var distKm = E.routeDistanceKm(coords);
-
-    if (check.blocked) {
-      if (map.getSource('nav-route')) map.getSource('nav-route').setData({ type: 'FeatureCollection', features: [] });
-      var names = check.hits.map(function (h) { return R.esc(h.name); }).join(', ');
-      alertEl.innerHTML = '<b>Route refused (Avoid zone):</b> Direct path intersects official no-go zone (' + names + '). Avoid is a routing hard block. Choose waypoints around the hatched area.';
-      alertEl.hidden = false;
-      statusEl.textContent = 'Route blocked by Avoid zone (' + distKm.toFixed(2) + ' km straight-line).';
-      return;
+    if (window.gfNavGo) {
+      clearRouteMarkers();
+      window.gfNavGo.planBetween(state.routeStart, state.routeEnd);
+      statusEl.textContent = 'Finding real routes (road or graded track) between your two points…';
     }
-
-    if (map.getSource('nav-route')) {
-      map.getSource('nav-route').setData({
-        type: 'FeatureCollection',
-        features: [{ type: 'Feature', properties: { mode: state.mode }, geometry: { type: 'LineString', coordinates: coords } }]
-      });
-    }
-    var speedKmh = state.mode === '4wd' ? 28 : state.mode === 'bike' ? 35 : 4.2;
-    var estMin = Math.max(1, Math.round((distKm / speedKmh) * 60));
-    statusEl.innerHTML = '<b>' + distKm.toFixed(2) + ' km</b> (' + R.esc(state.mode) + ', ~' + estMin + ' min est.) · Clear of Avoid zones. Check amber tenure before entering.';
   }
 
   function addMarker(lngLat, color, label) {
@@ -335,7 +381,7 @@
       '<span class="nav-badge nav-badge-red">No camping (24)</span>' +
       '<span class="nav-badge nav-badge-slate">Check QPWS (308)</span>' +
       '</div>' +
-      '<div class="nav-small">Protected land stays <b>amber (#d97b00, never green)</b>. Tap or 0.2 s hold a park for camping rules &amp; the 36 official QPWS camping areas without published coordinates (listed without fake points). <a href="https://qpws.usedirect.com/QPWS/" target="_blank" rel="noopener">QPWS Bookings ↗</a></div>';
+      '<div class="nav-small">Protected land stays <b>amber (#d97b00, never green)</b>. Tap or 0.2 s hold a park for camping rules &amp; the 36 official QPWS camping areas without published coordinates (listed without fake points). <a href="https://parks.qld.gov.au/camping/bookings" target="_blank" rel="noopener">QPWS camping bookings ↗</a></div>';
     el.hidden = false;
   }
 
@@ -350,11 +396,12 @@
     el.innerHTML =
       '<b>SEQ Fishing Waters &amp; DAF QLD Rules</b>' +
       '<div class="nav-alert-warn"><b>No-take:</b> Australian lungfish &amp; Mary River cod (release immediately). <b>Noxious pests:</b> tilapia, carp, gambusia, weatherloach — must NOT be returned to water or used as bait.</div>' +
-      '<div class="nav-small">SIPS dams require a <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/dams/stocked-impoundment-permits/locations" target="_blank" rel="noopener">SIPS permit ↗</a>. Closures are approximate traces from the <a href="https://www.legislation.qld.gov.au/view/whole/html/inforce/current/sl-2019-0076" target="_blank" rel="noopener">Fisheries Declaration 2019 ↗</a> — check <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/qld-fishing-app" target="_blank" rel="noopener">Qld Fishing 2.0 ↗</a> before fishing.</div>';
+      '<div class="nav-small">SIPS dams require a <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/dams/stocked-impoundment-permits/locations" target="_blank" rel="noopener">SIPS permit ↗</a>. Closures are approximate traces from the <a href="https://www.legislation.qld.gov.au/view/whole/html/inforce/current/sl-2019-0076" target="_blank" rel="noopener">Fisheries Declaration 2019 ↗</a> — check <a href="https://www.qld.gov.au/recreation/activities/boating-fishing/rec-fishing/rules" target="_blank" rel="noopener">QLD recreational fishing rules ↗</a> before fishing.</div>';
     el.hidden = false;
   }
 
   function setGrading(on, modeOverride) {
+    if (on && !modeOverride) { var tm = ['walk', '4wd', 'bike'].filter(function (m) { return state.activeModes && state.activeModes[m]; }); if (tm.length) modeOverride = tm; }
     state.gradingOn = !!on;
     var chk = document.getElementById('nav-grading-chk');
     if (chk) chk.checked = state.gradingOn;
@@ -364,9 +411,10 @@
       renderGradeLegend(null, null);
       return;
     }
-    var t = modeOverride || state.mode;
-    if (t !== 'walk' && t !== '4wd' && t !== 'bike') t = 'walk';
-    window.gfTrails.open([t], {
+    var types = Array.isArray(modeOverride) ? modeOverride.slice() : [modeOverride || state.mode];
+    types = types.filter(function (t) { return t === 'walk' || t === '4wd' || t === 'bike'; });
+    if (!types.length) types = ['walk'];
+    window.gfTrails.open(types, {
       indexUrl: 'data/nav-seq/trails/index.json',
       replace: true,
       suppressFloatingPanel: true,
@@ -482,32 +530,9 @@
           }
         },
         onRouteHere: function (res) {
-          var dest = [res.lon, res.lat];
-          if (state.routeStart) {
-            state.routeEnd = dest;
-            addMarker(dest, '#1d5b79', res.label || 'Destination');
-            updateRoute();
-          } else {
-            var statusEl = document.getElementById('nav-route-status');
-            statusEl.textContent = 'Getting GPS origin for route to ' + res.formatted + '…';
-            R.getGpsOrigin().then(function (pos) {
-              clearRouteMarkers();
-              state.routeStart = [pos.lon, pos.lat];
-              state.routeEnd = dest;
-              addMarker(state.routeStart, '#1b6b2d', 'GPS Origin (±' + pos.accuracy_m + ' m)');
-              addMarker(dest, '#1d5b79', res.label || 'Destination');
-              updateRoute();
-            }).catch(function (err) {
-              if (E && E.toast) E.toast(E.gpsErrorMessage(err) + ' Route starts from the map centre instead.', { kind: 'error', id: 'gps' });
-              clearRouteMarkers();
-              var c = map.getCenter();
-              state.routeStart = [c.lng, c.lat];
-              state.routeEnd = dest;
-              addMarker(state.routeStart, '#1b6b2d', 'Map Centre Start');
-              addMarker(dest, '#1d5b79', res.label || 'Destination');
-              updateRoute();
-            });
-          }
+          var statusEl = document.getElementById('nav-route-status');
+          statusEl.textContent = 'Finding a route to ' + res.formatted + ' from your GPS position…';
+          if (window.gfNavGo) window.gfNavGo.routeTo([res.lon, res.lat], res.label || null);
         }
       });
     }
@@ -668,7 +693,7 @@
         (p.official_url ? '<a href="' + esc(p.official_url) + '" target="_blank" rel="noopener">Official page ↗</a> · ' : '') +
         (p.park_alerts_url ? '<a href="' + esc(p.park_alerts_url) + '" target="_blank" rel="noopener">QPWS Alerts ↗</a> · ' : '') +
         '<a href="https://www.thecrag.com/" target="_blank" rel="noopener">TheCrag (link only) ↗</a></div>' +
-        coords + popSrc(p.source || SOURCES[8].source, p.licence || SOURCES[8].licence, p.data_as_of || '2026-12-22', p.official_url);
+        coords + popSrc(p.source || SRCX.climb.source, p.licence || SRCX.climb.licence, p.data_as_of || asOfFor(layerId), p.official_url);
     }
 
     // 2. Graded & ungraded track sections (GEO-65)
@@ -689,7 +714,7 @@
         (basis.length ? '<div class="nav-small">' + basis.join(' · ') + '</div>' : '') +
         (Number(p.r) === 1 ? '<div class="nav-alert-closed">Access restricted: no public ' + (p.t === 'walk' ? 'foot' : 'vehicle') + ' access recorded.</div>' : '') +
         (Number(p.park) === 1 ? '<div class="gf-tenure-banner" style="margin:5px 0">Inside a protected area: observe and identify only, specimen removal prohibited. Check QPWS park alerts &amp; permits.</div>' : '') +
-        coords + popSrc((p.src || 'QPWS / QLD Roads & Tracks / OSM') + ' + AWS Terrarium DEM', 'CC BY 4.0 / ODbL 1.0', '2026-12-20');
+        coords + popSrc((p.src || 'QPWS / QLD Roads & Tracks / OSM') + ' + AWS Terrarium DEM', 'CC BY 4.0 / ODbL 1.0', trailAsOf(p));
     }
 
     // 3. Park camping status polygons (GEO-66 — amber invariant!)
@@ -719,9 +744,9 @@
         listHtml +
         '<div class="nav-small" style="margin-top:4px">' +
         (p.qpws_camping_url ? '<a href="' + esc(p.qpws_camping_url) + '" target="_blank" rel="noopener">QPWS Camping ↗</a> · ' : (p.qpws_park_url ? '<a href="' + esc(p.qpws_park_url) + '" target="_blank" rel="noopener">QPWS Park ↗</a> · ' : '')) +
-        '<a href="https://qpws.usedirect.com/QPWS/" target="_blank" rel="noopener">QPWS Permits ↗</a> · ' +
+        '<a href="https://parks.qld.gov.au/camping/bookings" target="_blank" rel="noopener">QPWS Permits ↗</a> · ' +
         '<a href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">Park Alerts ↗</a></div>' +
-        coords + popSrc(p.source || SOURCES[9].source, p.licence || 'CC BY 4.0', p.data_as_of || '2026-12-22', p.qpws_camping_url || p.qpws_park_url);
+        coords + popSrc(p.source || SRCX.camp.source, p.licence || 'CC BY 4.0', p.data_as_of || asOfFor(layerId), p.qpws_camping_url || p.qpws_park_url);
     }
 
     // 4. Designated camping areas (142 points, GEO-66)
@@ -743,7 +768,7 @@
         (p.booking_url ? '<a href="' + esc(p.booking_url) + '" target="_blank" rel="noopener">Book QPWS Permit ↗</a> · ' : '') +
         (p.official_url ? '<a href="' + esc(p.official_url) + '" target="_blank" rel="noopener">QPWS Page ↗</a> · ' : '') +
         '<a href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">Park Alerts ↗</a></div>' +
-        coords + popSrc(Array.isArray(srcArr) ? srcArr.join('; ') : (p.source || SOURCES[9].source), Array.isArray(licArr) ? licArr.join(', ') : (p.licence || 'CC BY 4.0'), p.data_as_of || '2026-12-22', p.official_url);
+        coords + popSrc(Array.isArray(srcArr) ? srcArr.join('; ') : (p.source || SRCX.camp.source), Array.isArray(licArr) ? licArr.join(', ') : (p.licence || 'CC BY 4.0'), p.data_as_of || asOfFor(layerId), p.official_url);
     }
 
     // 5. Public day-use & picnic areas (561 points, GEO-66)
@@ -756,7 +781,7 @@
         (p.tenure_verbatim ? '<div class="gf-tenure-banner" style="margin:4px 0"><b>' + esc(p.tenure_verbatim) + '</b> — Observe and identify only, specimen removal prohibited.</div>' : '') +
         (fac2.length ? '<div class="nav-small"><b>Facilities:</b> ' + esc(fac2.join(', ')) + '</div>' : '') +
         '<div class="nav-small">Camping: <b>Not stated</b> (day-use site; check local signage).</div>' +
-        coords + popSrc(p.source || SOURCES[9].source, p.licence || 'CC BY 4.0 / ODbL 1.0', p.data_as_of || '2026-12-22');
+        coords + popSrc(p.source || SRCX.camp.source, p.licence || 'CC BY 4.0 / ODbL 1.0', p.data_as_of || asOfFor(layerId));
     }
 
     // 6. Free gov/council camps (22) & Roadside rest areas (84, distinct!) (GEO-66)
@@ -771,7 +796,7 @@
           ? '<div class="nav-alert-warn">' + esc(p.overnight_rule || 'Overnight permission is NOT explicitly stated. Rest areas are primarily for fatigue breaks — check roadside signage.') + '</div>'
           : '<div class="nav-small"><b>Fee:</b> ' + esc(p.fee || 'Free (OSM fee=no)') + ' · <b>Max stay:</b> ' + esc(p.max_stay || 'Not stated — check signage') + '</div>') +
         (fac3.length ? '<div class="nav-small"><b>Facilities:</b> ' + esc(fac3.join(', ')) + '</div>' : '') +
-        coords + popSrc(p.source || 'OpenStreetMap', p.licence || 'ODbL 1.0, © OpenStreetMap contributors', p.data_as_of || '2026-12-22');
+        coords + popSrc(p.source || 'OpenStreetMap', p.licence || 'ODbL 1.0, © OpenStreetMap contributors', p.data_as_of || asOfFor(layerId));
     }
 
     // 7. SIPS Stocked Dams & Weirs (21 total: 17 SEQ + 4 MD; Woodford Weir Point) (GEO-67)
@@ -786,7 +811,7 @@
         (p.stocking_records_2009_2025 ? '<div class="nav-small"><b>2009–2025 stocking records:</b> ' + esc(p.stocking_records_2009_2025) + (p.stocking_latest_year ? ' (latest ' + esc(p.stocking_latest_year) + ')' : '') + '</div>' : '') +
         (mrc ? '<div class="nav-alert-closed"><b>Mary River Cod Notice:</b> ' + esc(p.mary_river_cod_note || 'Mary River cod is no-take — release immediately; check Qld Fishing 2.0.') + '</div>' : '') +
         (p.geometry_note ? '<div class="nav-small">' + esc(p.geometry_note) + '</div>' : '') +
-        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22', p.sips_url);
+        coords + popSrc(p.attribution || SRCX.fish.source, p.licence || 'CC BY 4.0', asOfFor(layerId), p.sips_url);
     }
 
     // 8. DAF QLD Fishing Closures & Regulated Waters (29) (GEO-67)
@@ -799,7 +824,7 @@
         '<div class="nav-small">' +
         (p.legal_rules_url ? '<a href="' + esc(p.legal_rules_url) + '" target="_blank" rel="noopener">Qld Fishing 2.0 ↗</a> · ' : '') +
         (p.declaration_url ? '<a href="' + esc(p.declaration_url) + '" target="_blank" rel="noopener">Fisheries Declaration 2019 ↗</a>' : '') + '</div>' +
-        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0 / ODbL 1.0', '2026-12-22', p.declaration_url);
+        coords + popSrc(p.attribution || SRCX.fish.source, p.licence || 'CC BY 4.0 / ODbL 1.0', asOfFor(layerId), p.declaration_url);
     }
 
     // 9. WildNet Fish Species Grid (734 cells) (GEO-67)
@@ -813,7 +838,7 @@
         (prot.length ? '<div class="nav-alert-closed"><b>Protected No-Take (' + esc(prot.join(', ')) + '):</b> Never target; release immediately.</div>' : '') +
         (nox.length ? '<div class="nav-alert-warn"><b>Restricted Noxious Pests (' + esc(nox.join(', ')) + '):</b> Must NOT be returned to water or used as bait.</div>' : '') +
         '<div class="nav-small">Recorded presence is not a catch guarantee; blank cells = unknown, not no fish.</div>' +
-        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22');
+        coords + popSrc(p.attribution || SRCX.fish.source, p.licence || 'CC BY 4.0', asOfFor(layerId));
     }
 
     // 10. Boat Ramps & Fishing Access (523 OSM points) (GEO-67)
@@ -824,7 +849,7 @@
         '<div style="margin:3px 0"><span class="nav-badge ' + (p.public_access === 'no' ? 'nav-badge-slate' : 'nav-badge-teal') + '">' + esc(kindF) + '</span> <span class="nav-small">' + esc(pub) + '</span></div>' +
         (p.lga || p.drainage_basin ? '<div class="nav-small">' + esc([p.lga, p.drainage_basin].filter(Boolean).join(' · ')) + '</div>' : '') +
         (p.surface || p.fee || p.operator ? '<div class="nav-small">' + esc([p.surface ? 'Surface: ' + p.surface : '', p.fee ? 'Fee: ' + p.fee : '', p.operator ? 'Operator: ' + p.operator : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
-        coords + popSrc(p.attribution || 'OpenStreetMap contributors', p.licence || 'ODbL 1.0', '2026-12-22', p.osm_url);
+        coords + popSrc(p.attribution || 'OpenStreetMap contributors', p.licence || 'ODbL 1.0', asOfFor(layerId), p.osm_url);
     }
 
     // 11. Fish Habitat Areas — coastal/estuarine (28) (GEO-67)
@@ -834,7 +859,7 @@
         (p.locality || p.plan_num ? '<div class="nav-small">' + esc([p.locality, p.plan_num, p.management ? 'Management ' + p.management : ''].filter(Boolean).join(' · ')) + '</div>' : '') +
         '<div class="nav-small">' + esc(p.note || 'Fishing is allowed in FHAs, but works and habitat disturbance are restricted.') + '</div>' +
         (p.plan_url ? '<div class="nav-small"><a href="' + esc(p.plan_url) + '" target="_blank" rel="noopener">Official FHA Plan PDF ↗</a></div>' : '') +
-        coords + popSrc(p.attribution || SOURCES[10].source, p.licence || 'CC BY 4.0', '2026-12-22', p.plan_url);
+        coords + popSrc(p.attribution || SRCX.fish.source, p.licence || 'CC BY 4.0', asOfFor(layerId), p.plan_url);
     }
 
     // Existing SEQ & NSW POIs
@@ -846,17 +871,18 @@
       return '<b>' + esc(p.name || 'Outdoor POI') + '</b>' +
         (whg ? '<div style="margin:3px 0"><span class="nav-badge" style="background:' + WH_MAPPED_COLOURS[whg] + '">' + esc(WH_MAPPED_LABEL[whg]) + '</span></div>' : '') +
         (p.k ? '<div>' + esc(String(p.k).replace(/_/g, ' ')) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
-        coords + popSrc(SOURCES[4].source, SOURCES[4].licence, SOURCES[4].asOf);
+        coords + popSrc(SRCX.water.source, SRCX.water.licence, asOfFor(layerId) || SRCX.water.asOf);
     }
     if (layerId === 'lyr-seq-access') {
       return '<b>' + esc(p.name || 'Trailhead / Access Point') + '</b>' +
         (p.kind ? '<div>' + esc(String(p.kind).replace(/_/g, ' ')) + '</div>' : '') +
-        coords + popSrc(SOURCES[4].source, SOURCES[4].licence, SOURCES[4].asOf);
+        coords + popSrc(SRCX.water.source, SRCX.water.licence, asOfFor(layerId) || SRCX.water.asOf);
     }
     if (layerId === 'lyr-seq-fuel') {
       return '<b>' + esc(p.name || p.brand || 'Fuel Station') + '</b>' +
         (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + esc(p.diesel) : '') + (p.hours ? ' · ' + esc(p.hours) : '') + '</div>' : '') +
-        coords + popSrc(SOURCES[5].source, SOURCES[5].licence, SOURCES[5].asOf);
+        '<div class="nav-small">Live bowser prices are not shown: the QLD Fuel Price Reporting feed needs a registered publisher token.</div>' +
+        coords + popSrc('OpenStreetMap contributors (amenity=fuel)', 'ODbL 1.0', asOfFor(layerId) || SRCX.fuel.asOf);
     }
     return '<b>' + esc(p.name || p.title || 'Point of Interest') + '</b>' +
       (p.category || p.type ? '<div>' + esc(p.category || p.type) + '</div>' : '') +
@@ -926,17 +952,23 @@
     var isUwh = !!(best.layer && best.layer.id === 'lyr-seq-undisc');
     poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, focusAfterOpen: !isUwh, className: isUwh ? 'nav-uwh-popup' : '' })
       .setLngLat([ll.lng, ll.lat])
-      .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll)).addTo(map);
-    poiShownAt = performance.now();
+      .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll) + dirBtn(ll, best.properties || {})).addTo(map);
+    poiShownAt = window.__navPoiAt = performance.now();
     window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || (best.properties || {}).cell_id || null };
     return true;
   }
 
+  /* 20261227b: every map popup offers Google-Maps-style Directions (navgo.js picks it up) */
+  function dirBtn(ll, p) {
+    var lbl = String(p.name || p.road || p.cell_id || 'Selected place').slice(0, 80);
+    return '<div class="nav-dir-wrap"><button type="button" class="nav-btn nav-dir-btn" data-nav-dir="1" data-lon="' + Number(ll.lng).toFixed(6) + '" data-lat="' + Number(ll.lat).toFixed(6) + '" data-label="' + R.esc(lbl) + '">🧭 Directions</button></div>';
+  }
   function bindPoiInspect() {
     var canvas = map.getCanvas();
     map.on('click', function (e) {
       if (state.tapStage) return;
       if (performance.now() - poiShownAt < 700) return; // already opened by press-and-hold
+      if (performance.now() < (window.__navEatClickUntil || 0)) return; // a long-press just dropped a destination pin
       inspectPoiAt(e.point);
     });
     var holdTimer = 0, sx = 0, sy = 0, active = false;
@@ -975,7 +1007,7 @@
   bindPoiInspect();
 
   map.on('click', function (e) {
-    if (!state.tapStage) return;
+    if (!state.tapStage || state.tapStage === 'gostart') return;
     var pt = [e.lngLat.lng, e.lngLat.lat];
     if (state.tapStage === 'start') {
       clearRouteMarkers();
@@ -986,8 +1018,8 @@
       updateRoute();
     } else if (state.tapStage === 'end') {
       state.routeEnd = pt;
-      addMarker(pt, '#1d5b79', 'Destination');
       state.tapStage = null;
+      setTimeout(function () { map.doubleClickZoom.enable(); }, 400);
       updateRoute();
     }
   });
@@ -1053,25 +1085,83 @@
     });
   });
 
-  document.querySelectorAll('.nav-mode-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      state.mode = btn.dataset.mode;
-      document.querySelectorAll('.nav-mode-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
-      if (state.mode === 'walk' || state.mode === '4wd' || state.mode === 'bike') {
-        setGrading(true, state.mode);
-      } else if (state.mode === 'climb') {
-        setCheckboxLayer('seq_climbing', true);
-      } else if (state.mode === 'water') {
-        setCheckboxLayer('seq_waterholes', true);
-        setCheckboxLayer('seq_undiscovered_waterholes', true);
-      } else if (state.mode === 'fish') {
-        setCheckboxLayer('seq_fish_sips', true);
-        setCheckboxLayer('seq_fish_closures', true);
-        setCheckboxLayer('seq_fish_access', true);
-      }
-      updateRoute();
+  /* 20261227b H7: true multi-select activity modes. Each mode owns the layers it switched on; turning a mode off hides only
+     the layers no other active mode needs, and a box the user ticks or unticks by hand is theirs (modes leave it alone). */
+  var MODE_LAYERS = { walk: [], '4wd': [], bike: [], camp: ['seq_camp_sites', 'seq_free_camps'], climb: ['seq_climbing'],
+    water: ['seq_waterholes', 'seq_undiscovered_waterholes'], fish: ['seq_fish_sips', 'seq_fish_closures', 'seq_fish_access'], fuel: ['seq_fuel'] };
+  var TRAIL_MODES = ['walk', '4wd', 'bike'];
+  var activeModes = state.activeModes = {}, modeOwned = window.__navModeOwned = {}, gradingByMode = false;
+  function modeNeeds(group, except) { return Object.keys(activeModes).some(function (m) { return m !== except && MODE_LAYERS[m] && MODE_LAYERS[m].indexOf(group) >= 0; }); }
+  function syncTrailGrading() {
+    var t = TRAIL_MODES.filter(function (m) { return activeModes[m]; });
+    if (t.length) { gradingByMode = true; setGrading(true, t); }
+    else if (gradingByMode) { gradingByMode = false; setGrading(false); }
+  }
+  function setMode(mode, on) {
+    if (!MODE_LAYERS[mode]) return;
+    if (on) activeModes[mode] = true; else delete activeModes[mode];
+    var b = document.querySelector('.nav-mode-btn[data-mode="' + mode + '"]');
+    if (b) { b.classList.toggle('active', !!on); b.setAttribute('aria-pressed', String(!!on)); }
+    if (on) state.mode = mode;
+    else if (state.mode === mode) { var left = Object.keys(activeModes); state.mode = left.filter(function (m) { return TRAIL_MODES.indexOf(m) >= 0; })[0] || left[0] || 'walk'; }
+    if (TRAIL_MODES.indexOf(mode) >= 0) syncTrailGrading();
+    MODE_LAYERS[mode].forEach(function (g) {
+      var chk = document.querySelector('#nav-drawer input[data-layer="' + g + '"]');
+      if (on) { if (chk && !chk.checked) { modeOwned[g] = true; setCheckboxLayer(g, true); guardSeqToggle(chk); } }
+      else if (modeOwned[g] && !modeNeeds(g, mode)) { delete modeOwned[g]; setCheckboxLayer(g, false); if (chk) clearRowError(chk); }
     });
+    window.__navModes = Object.keys(activeModes);
+    if (on && MODE_LAYERS[mode].length) modeFeedback(mode);
+  }
+  window.navSetMode = setMode;
+  /* 20261227b H6: a mode that finds nothing in the current view says so, names the nearest spot and offers to show it */
+  var MODE_NAME = { camp: 'camping spots', climb: 'climbing crags', water: 'waterholes or falls', fish: 'fishing spots', fuel: 'fuel stations' };
+  function featPt(f) { var g = f && f.geometry; if (!g) return null; var c = g.coordinates; while (c && Array.isArray(c[0])) c = c[0]; return c && typeof c[0] === 'number' ? c : null; }
+  function modeFeedback(mode) {
+    var groups = MODE_LAYERS[mode], t0 = Date.now();
+    window.__navModeFeedback = window.__navModeFeedback || {};
+    (function wait() {
+      if (!activeModes[mode]) return;
+      var pending = groups.some(function (g) { return seqLoaded[g] === 'loading'; });
+      if (pending && Date.now() - t0 < 20000) { setTimeout(wait, 300); return; }
+      map.once('idle', function () {
+        if (!activeModes[mode]) return;
+        var lyrs = [];
+        groups.forEach(function (g) { (LAYER_GROUPS[g] || []).forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none') lyrs.push(l); }); });
+        if (!lyrs.length) return;
+        var n = map.queryRenderedFeatures({ layers: lyrs }).length;
+        var res = { n: n, nearest: null };
+        if (!n) {
+          var c = map.getCenter(), best = null;
+          lyrs.forEach(function (l) {
+            var src = map.getLayer(l).source, doc = SRCDOC[src];
+            ((doc && doc.features) || []).forEach(function (f) {
+              var q = featPt(f); if (!q) return;
+              var d = E.haversineKm ? E.haversineKm([c.lng, c.lat], q) * 1000 : Math.hypot((q[0] - c.lng) * 99.6, (q[1] - c.lat) * 111.2) * 1000;
+              if (!best || d < best.d) best = { d: d, c: q, name: (f.properties && (f.properties.name || f.properties.title)) || '' };
+            });
+          });
+          res.nearest = best ? { km: Math.round(best.d / 100) / 10, name: best.name, c: best.c } : null;
+          var dir = '';
+          if (best) { var b = (Math.atan2((best.c[0] - c.lng) * Math.cos(c.lat * Math.PI / 180), best.c[1] - c.lat) * 180 / Math.PI + 360) % 360; dir = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(b / 45) % 8]; }
+          var msg = 'No ' + (MODE_NAME[mode] || 'spots') + ' in this view.' + (best ? ' Nearest: ' + (best.name ? best.name + ', ' : '') + res.nearest.km + ' km ' + dir + '.' : '');
+          var el = E && E.toast ? E.toast(msg, { kind: 'info', id: 'mode-empty', ms: 12000 }) : null;
+          if (el && best && !el.querySelector('.nav-toast-go')) {
+            var go = document.createElement('button'); go.type = 'button'; go.className = 'nav-toast-go'; go.textContent = 'Show it';
+            go.addEventListener('click', function () { map.easeTo({ center: best.c, zoom: Math.max(map.getZoom(), 13), duration: 700 }); if (el.parentNode) el.parentNode.removeChild(el); });
+            el.insertBefore(go, el.querySelector('.gf-toast-x'));
+          }
+        }
+        window.__navModeFeedback[mode] = res;
+      });
+      map.triggerRepaint();
+    })();
+  }
+  document.querySelectorAll('.nav-mode-btn').forEach(function (btn) {
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', function () { setMode(btn.dataset.mode, !activeModes[btn.dataset.mode]); });
   });
+  window.__navModes = [];
 
   var seqLoaded = window.__navSeqLoaded = {};
   var freeCampsPromise = null;
@@ -1091,6 +1181,18 @@
     if (group === 'seq_waterholes') {
       navSeqFetch('data/nav-seq/safety/waterholes_pois.geojson?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (gj) {
         if (!gj || !map.getStyle()) return;
+        /* 20261227b H6: OSM often maps the same fall / lookout twice; keep one pin per name within 150 m */
+        var kept = [], seen = {}, dropped = 0;
+        gj.features.forEach(function (f) {
+          var nm = String((f.properties && f.properties.name) || '').trim().toLowerCase(), q = featPt(f);
+          if (nm && q) {
+            var list = seen[nm] || (seen[nm] = []);
+            if (list.some(function (o) { return Math.hypot((o[0] - q[0]) * 99.6, (o[1] - q[1]) * 111.2) < 0.15; })) { dropped++; return; }
+            list.push(q);
+          }
+          kept.push(f);
+        });
+        gj = Object.assign({}, gj, { features: kept }); window.__navWhDeduped = dropped;
         seqLoaded[group] = gj.features.length;
         map.addSource('ov-seq-waterholes', { type: 'geojson', data: gj });
         map.addLayer({ id: 'lyr-seq-waterholes', type: 'circle', source: 'ov-seq-waterholes',
@@ -1119,6 +1221,7 @@
       navSeqFetch('data/nav-seq/access_points_seq.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !d.points || !map.getStyle()) return;
         seqLoaded[group] = d.points.length;
+        if (docAsOf(d)) ASOF['ov-seq-access'] = docAsOf(d);
         var gj = { type: 'FeatureCollection', features: d.points.map(function (pt) {
           return { type: 'Feature', geometry: { type: 'Point', coordinates: [pt.lon, pt.lat] }, properties: pt };
         }) };
@@ -1149,6 +1252,7 @@
       navSeqFetch('data/nav-seq/cameras/qld_speed_camera_zones.json?v=' + V).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
         if (!d || !Array.isArray(d.rows) || !map.getStyle()) return;
         CAM.meta = d.meta || null;
+        if (d.meta && d.meta.mobile && d.meta.mobile.data_as_of) ASOF['ov-seq-cameras'] = d.meta.mobile.data_as_of;
         if (d.meta && d.meta.site_type_codes) CAM.typeCodes = d.meta.site_type_codes;
         if (d.meta && d.meta.site_status_codes) CAM.statusCodes = d.meta.site_status_codes;
         var cols = d.cols;
@@ -1402,31 +1506,7 @@
   function setLayerGroup(group, on) {
     ensureSeqLayer(group, on);
     var v = on ? 'visible' : 'none';
-    var mapIds = {
-      parks: ['lyr-parks-qld'],
-      nsw_tenure: ['lyr-nsw-tenure-fill', 'lyr-nsw-tenure-line'],
-      avoid: ['lyr-avoid-fill', 'lyr-avoid-line'],
-      streams: ['lyr-streams-qld', 'lyr-streams-nsw'],
-      trails: ['lyr-trails-qld', 'lyr-poi-nsw'],
-      roads: ['lyr-roads', 'lyr-towns'],
-      seq_waterholes: ['lyr-seq-waterholes'],
-      seq_undiscovered_waterholes: ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot'],
-      seq_access: ['lyr-seq-access'],
-      seq_fuel: ['lyr-seq-fuel'],
-      seq_lgas: ['lyr-seq-lgas'],
-      seq_climbing: ['lyr-seq-climbing', 'lyr-seq-climbing-lbl'],
-      seq_cameras: ['lyr-seq-cameras'],
-      seq_park_camping: ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'],
-      seq_camp_sites: ['lyr-seq-camp-sites'],
-      seq_day_use: ['lyr-seq-day-use'],
-      seq_free_camps: ['lyr-seq-free-camps'],
-      seq_rest_areas: ['lyr-seq-rest-areas'],
-      seq_fish_sips: ['lyr-seq-fish-sips-fill', 'lyr-seq-fish-sips-line', 'lyr-seq-fish-sips-pt'],
-      seq_fish_closures: ['lyr-seq-fish-closures'],
-      seq_fish_species: ['lyr-seq-fish-species-fill', 'lyr-seq-fish-species-line'],
-      seq_fish_access: ['lyr-seq-fish-access'],
-      seq_fish_fha: ['lyr-seq-fish-fha-fill', 'lyr-seq-fish-fha-line']
-    };
+    var mapIds = LAYER_GROUPS;
     (mapIds[group] || []).forEach(function (lid) {
       if (map.getLayer(lid)) map.setLayoutProperty(lid, 'visibility', v);
     });
@@ -1492,7 +1572,8 @@
       chk.checked = false;
       setLayerGroup(g, false);
       var name = (rowFor(chk).textContent || g).replace(/\s+/g, ' ').trim();
-      var msg = off ? 'Offline — download SEQ pack first' : 'Could not load — try again with signal';
+      var ps = window.__navPackState, saved = ps && ps.files && ps.have >= ps.files;
+      var msg = off ? (saved ? 'Offline — not readable from the saved pack; update it next time you have signal' : 'Offline — download SEQ pack first') : 'Could not load — try again with signal';
       markRowError(chk, msg);
       if (off && E && E.setOffline) E.setOffline(true);
       if (E && E.toast) E.toast((off ? 'Offline — ' : 'Could not load ') + name.replace(/(Offline|Could not load) —.*$/, '').trim() + (off ? ': not saved on this device. Download the SEQ outdoor pack while online.' : '.'), { kind: 'error', id: 'seq-' + g });
@@ -1500,6 +1581,7 @@
   }
   document.querySelectorAll('#nav-drawer input[data-layer]').forEach(function (chk) {
     chk.addEventListener('change', function () {
+      delete modeOwned[chk.dataset.layer];
       setLayerGroup(chk.dataset.layer, chk.checked);
       if (chk.checked) guardSeqToggle(chk); else clearRowError(chk);
     });
@@ -1533,7 +1615,7 @@
       window.__navPackState = { files: s.m ? s.m.files.length : 0, have: s.have, bytes: s.bytes, total: s.m ? s.m.total_bytes : 0 };
       if (!s.m) { packStatusEl.textContent = navigator.onLine === false ? 'Offline — SEQ outdoor pack not downloaded on this device yet.' : 'SEQ outdoor pack list unavailable.'; packStatusEl.className = 'nav-small'; return; }
       var n = s.m.files.length;
-      if (s.have >= n) { packStatusEl.textContent = 'Saved on this device: ' + n + '/' + n + ' files · ' + mb(s.bytes) + '. Camping, fishing, climbing and trail layers work offline.'; packStatusEl.className = 'nav-small ok'; if (packBtn) packBtn.textContent = 'Update SEQ outdoor pack'; }
+      if (s.have >= n) { packStatusEl.textContent = 'Saved on this device: ' + n + '/' + n + ' files · ' + mb(s.bytes) + '. Camping, fishing, climbing, waterholes, council boundaries and every SEQ trail pack (Sunshine Coast, Gympie, Mary Valley, Brisbane, Gold Coast, Scenic Rim, Stanthorpe) work offline.'; packStatusEl.className = 'nav-small ok'; if (packBtn) packBtn.textContent = 'Update SEQ outdoor pack'; }
       else { packStatusEl.textContent = (s.have ? 'Partly saved: ' + s.have + '/' + n + ' files · ' : 'Not downloaded · ') + mb(s.m.total_bytes) + ' total.'; packStatusEl.className = 'nav-small'; if (packBtn) packBtn.textContent = 'Download SEQ outdoor pack (' + mb(s.m.total_bytes) + ')'; }
     });
   }
@@ -1571,40 +1653,27 @@
   if (packBtn) packBtn.addEventListener('click', downloadSeqPack);
   renderPackStatus();
 
-  function requestGps(asRouteStart) {
-    var statusEl = document.getElementById('nav-route-status');
-    statusEl.textContent = 'Getting single-shot GPS fix…';
-    R.getGpsOrigin().then(function (pos) {
-      map.flyTo({ center: [pos.lon, pos.lat], zoom: Math.max(map.getZoom(), 13), duration: 700 });
-      if (asRouteStart) {
-        clearRouteMarkers();
-        state.routeStart = [pos.lon, pos.lat];
-        state.routeEnd = null;
-        addMarker(state.routeStart, '#1b6b2d', 'GPS Origin (±' + pos.accuracy_m + ' m)');
-        state.tapStage = 'end';
-        updateRoute();
-      } else {
-        addMarker([pos.lon, pos.lat], '#1b6b2d', 'Current GPS (±' + pos.accuracy_m + ' m)');
-        statusEl.textContent = 'GPS centred (' + pos.lat.toFixed(4) + ', ' + pos.lon.toFixed(4) + ' ±' + pos.accuracy_m + ' m).';
-      }
-    }).catch(function (err) {
-      statusEl.textContent = 'GPS unavailable (' + err.message + '). Use "Tap Start / End" instead.';
-      // C4: the status line lives inside the (often closed) drawer, so also show the shared on-screen toast
-      if (E && E.toast) E.toast(E.gpsErrorMessage(err), { kind: 'error', id: 'gps' });
-    });
-  }
-
-  document.getElementById('nav-gps-btn').addEventListener('click', function () { requestGps(false); });
-  document.getElementById('nav-route-gps').addEventListener('click', function () { requestGps(true); });
+  /* 20261227b C1: My Location lives in navgo.js (floating button, live blue dot). "Start from GPS" routes from the live fix. */
+  document.getElementById('nav-route-gps').addEventListener('click', function () {
+    clearRouteMarkers();
+    state.routeStart = null; state.routeEnd = null; state.tapStage = null;
+    if (window.gfNavGo) window.gfNavGo.locate();
+    document.getElementById('nav-route-status').textContent = 'Routing starts from your live GPS position: long-press (about half a second) the destination on the map, or tap Directions in any popup.';
+    if (window.innerWidth <= 640) setDrawerOpen(false);
+  });
   document.getElementById('nav-route-tap').addEventListener('click', function () {
     clearRouteMarkers();
     state.routeStart = null;
     state.routeEnd = null;
     state.tapStage = 'start';
+    map.doubleClickZoom.disable();
     document.getElementById('nav-route-status').textContent = 'Tap the map for route start, then tap destination.';
+    if (window.innerWidth <= 640) setDrawerOpen(false); // the phone drawer covers the map; get it out of the way for the taps
+    if (E && E.toast) E.toast('Tap the map for the route start, then tap the destination.', { kind: 'info', id: 'routetap', ms: 6000 });
   });
   document.getElementById('nav-route-clear').addEventListener('click', function () {
     clearRouteMarkers();
+    if (window.gfNavGo) { window.gfNavGo.stop(); window.gfNavGo.close(); }
     state.routeStart = null;
     state.routeEnd = null;
     state.tapStage = null;

@@ -251,7 +251,7 @@
     153.65,
     -28.0066
    ],
-   "url": "data/trails/r31.json",
+   "url": "data/nav-seq/trails/r31.json",
    "bytes": 1844319,
    "counts": {
     "walk": {
@@ -280,7 +280,7 @@
     152.4475,
     -28.0066
    ],
-   "url": "data/trails/r30.json",
+   "url": "data/nav-seq/trails/r30.json",
    "bytes": 1387202,
    "counts": {
     "walk": {
@@ -309,7 +309,7 @@
     151.4424,
     -27.1022
    ],
-   "url": "data/trails/r20_w.json",
+   "url": "data/nav-seq/trails/r20_w.json",
    "bytes": 35663,
    "counts": {
     "4wd": {
@@ -349,5 +349,5 @@
    }
   }
  },
- "app_scope": "nav.html ONLY (Outdoor Adventure Oz \u2014 excluded from index.html and log.html)"
+ "app_scope": "nav.html ONLY (Outdoor Adventure Oz — excluded from index.html and log.html)"
 }

@@ -1,11 +1,11 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261227a).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261227b).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261227a';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261227b';
   // H1 warm-up reads this page's resource list: keep more than the default 250 entries
   try { if (G.performance && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(1500); } catch (_) {}
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
@@ -60,7 +60,7 @@
   }
 
   /* Standing invariant: QLD Protected Areas & Forests MUST be drawn amber (#d97b00), never green. */
-  var QPWS_AMBER_DYNAMIC = '&dynamicLayers=%5B%7B%22id%22%3A10%2C%22source%22%3A%7B%22type%22%3A%22mapLayer%22%2C%22mapLayerId%22%3A10%7D%2C%22drawingInfo%22%3A%7B%22renderer%22%3A%7B%22type%22%3A%22simple%22%2C%22symbol%22%3A%7B%22type%22%3A%22esriSFS%22%2C%22style%22%3A%22esriSFSSolid%22%2C%22color%22%3A%5B255%2C176%2C0%2C64%5D%2C%22outline%22%3A%7B%22type%22%3A%22esriSLS%22%2C%22style%22%3A%22esriSLSSolid%22%2C%22color%22%3A%5B217%2C123%2C0%2C255%5D%2C%22width%22%3A1.5%7D%7D%7D%2C%22showLabels%22%3Atrue%7D%7D%5D';
+  var QPWS_AMBER_DYNAMIC = '&dynamicLayers=%5B%7B%22id%22%3A10%2C%22source%22%3A%7B%22type%22%3A%22mapLayer%22%2C%22mapLayerId%22%3A10%7D%2C%22drawingInfo%22%3A%7B%22renderer%22%3A%7B%22type%22%3A%22simple%22%2C%22symbol%22%3A%7B%22type%22%3A%22esriSFS%22%2C%22style%22%3A%22esriSFSSolid%22%2C%22color%22%3A%5B255%2C176%2C0%2C64%5D%2C%22outline%22%3A%7B%22type%22%3A%22esriSLS%22%2C%22style%22%3A%22esriSLSSolid%22%2C%22color%22%3A%5B217%2C123%2C0%2C255%5D%2C%22width%22%3A1.5%7D%7D%7D%2C%22showLabels%22%3Afalse%7D%7D%5D';
 
   /* 20261227a high-zoom imagery fix: each aerial source stops at its highest REAL imagery zoom and MapLibre
      overzooms that real imagery up to z22. Esri World Imagery answers z19+ in rural SEQ (Gympie, Mary Valley,
@@ -68,11 +68,13 @@
      tested 24 Dec 2026, so it is clamped to z18 (real everywhere sampled). QLD/NSW state imagery is clipped to its
      own state with source bounds so no out-of-coverage tile is ever requested. */
   var SAT_REAL_MAXZOOM = 18, QAER_REAL_MAXZOOM = 19, NSWIMG_REAL_MAXZOOM = 20;
+  /* 20261227b M6: QldMap_Relief serves real tiles to z14 only (z15-z18 return HTTP 404, tested 27 Dec 2026), so MapLibre overzooms z14 */
+  var QREL_REAL_MAXZOOM = 14;
   var QLD_BOUNDS = [137.9, -29.2, 153.6, -9.0], NSW_BOUNDS = [140.9, -37.6, 153.7, -28.1];
   var BASES = {
     sat: { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: SAT_REAL_MAXZOOM, attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
     qaer: { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: QAER_REAL_MAXZOOM, bounds: QLD_BOUNDS, attr: ATTR_QLD }) },
-    qrel: { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: 18, attr: ATTR_QLD }) },
+    qrel: { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: QREL_REAL_MAXZOOM, attr: ATTR_QLD }) },
     otm: { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
     nsw_topo: { name: 'NSW Topographic map (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },
     nsw_img: { name: 'NSW imagery (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: NSWIMG_REAL_MAXZOOM, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },

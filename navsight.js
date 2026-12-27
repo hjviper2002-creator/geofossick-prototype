@@ -1,12 +1,12 @@
-/* Outdoor Adventure Oz — Private first-party speed camera sighting log (v=20261227a).
+/* Outdoor Adventure Oz — Private first-party speed camera sighting log (v=20261227b).
    STRICTLY ZERO-NETWORK: sightings live only in this phone's localStorage. This file makes no network request of any
    kind (no requests, beacons, sockets or remote URLs). Export / Import is a local JSON file the user saves
    or picks. Loaded by nav.html ONLY (never by index.html, log.html or weather.html). */
 (function () {
   'use strict';
 
-  var V = '20261227a';
-  var KEY = 'gf-nav-private-sightings-v1';
+  var V = '20261227b';
+  var KEY = 'gf-nav-private-sightings-v1', SHOW_KEY = 'gf-nav-private-sightings-show';
   var TYPES = ['Mobile Van', 'Camera Trailer', 'Handheld Radar', 'Other'];
   var PRIVATE_NOTE = 'Private on-device sightings — stored on this phone only, never uploaded.';
   var SRC = 'ov-private-sight', LYR = 'lyr-private-sight';
@@ -28,9 +28,22 @@
     try { localStorage.setItem(KEY, JSON.stringify(list)); return true; }
     catch (_) { toast('Could not save on this phone (storage full or blocked).', 'error'); return false; }
   }
-  function valid(s) {
-    return s && typeof s === 'object' && isFinite(+s.lat) && isFinite(+s.lng) && Math.abs(+s.lat) <= 90 && Math.abs(+s.lng) <= 180 && typeof s.t === 'string';
+  /* 20261227b M7: strict import validation. Coordinates must be real numbers (blank, missing or text never becomes 0,0),
+     the time must be a real date, and a 0,0 "null island" point is rejected. */
+  function num(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    if (typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v)) return +v;
+    return NaN;
   }
+  function valid(s) {
+    if (!s || typeof s !== 'object') return false;
+    var la = num(s.lat), lo = num(s.lng);
+    if (!isFinite(la) || !isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) return false;
+    if (Math.abs(la) < 1e-6 && Math.abs(lo) < 1e-6) return false;
+    return typeof s.t === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s.t) && isFinite(Date.parse(s.t));
+  }
+  /* same place (about 1 m), same minute and same type = same sighting, even when a file has no ids */
+  function sameKey(s) { return (+s.lat).toFixed(5) + ',' + (+s.lng).toFixed(5) + ',' + String(s.t).slice(0, 16) + ',' + (TYPES.indexOf(s.type) >= 0 ? s.type : 'Other'); }
   function uid() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function clean(s) {
     return {
@@ -57,8 +70,9 @@
     var d = new Date(Date.parse(iso) + 10 * 36e5);
     return d.toISOString().slice(0, 16);
   }
-  function fromLocalInput(v) { // AEST wall time -> ISO UTC
-    var t = Date.parse(v + ':00Z');
+  function fromLocalInput(v) { // AEST wall time -> ISO UTC (20261227b L5: blank or partial input = now, never 1 Jan 2000)
+    if (!v || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(v).slice(0, 16))) return new Date().toISOString();
+    var t = Date.parse(String(v).slice(0, 16) + ':00Z');
     return isFinite(t) ? new Date(t - 10 * 36e5).toISOString() : new Date().toISOString();
   }
 
@@ -229,15 +243,22 @@
     try { doc = JSON.parse(txt); } catch (_) { toast('That file is not valid JSON.', 'error'); return 0; }
     var arr = Array.isArray(doc) ? doc : (doc && Array.isArray(doc.sightings) ? doc.sightings : null);
     if (!arr) { toast('No sightings found in that file.', 'error'); return 0; }
-    var list = load(), ids = {}, added = 0;
-    list.forEach(function (s) { ids[s.id] = true; });
+    var list = load(), ids = {}, keys = {}, added = 0, bad = 0;
+    list.forEach(function (s) { ids[s.id] = true; keys[sameKey(s)] = true; });
     arr.forEach(function (s) {
-      if (!valid(s)) return;
-      var c = clean(s);
-      if (ids[c.id]) return;
-      ids[c.id] = true; list.push(c); added++;
+      if (!valid(s)) { bad++; return; }
+      var c = clean(s), k = sameKey(c);
+      if ((s.id && ids[c.id]) || keys[k]) return;
+      if (ids[c.id]) c.id = uid();
+      ids[c.id] = true; keys[k] = true; list.push(c); added++;
     });
-    if (save(list)) { renderList(); syncMap(); status('Imported ' + added + ' new sighting' + (added === 1 ? '' : 's') + ' (' + (arr.length - added) + ' skipped as duplicates or invalid).'); }
+    if (save(list)) {
+      renderList(); syncMap();
+      var msg = 'Imported ' + added + ' new sighting' + (added === 1 ? '' : 's') + ' (' + (arr.length - added - bad) + ' duplicate' + ((arr.length - added - bad) === 1 ? '' : 's') + ' skipped, ' + bad + ' invalid rejected).';
+      status(msg);
+      // the shared toast id replaces any earlier error toast (e.g. "No sightings found") so a stale error never lingers
+      toast(msg, added ? 'ok' : (bad ? 'warn' : 'info'));
+    }
     return added;
   }
   function importFile(f) {
@@ -280,7 +301,10 @@
     $('nav-sight-export').addEventListener('click', exportJson);
     $('nav-sight-import').addEventListener('click', function () { $('nav-sight-file').click(); });
     $('nav-sight-file').addEventListener('change', function (ev) { importFile(ev.target.files && ev.target.files[0]); ev.target.value = ''; });
-    $('nav-sight-chk').addEventListener('change', syncMap);
+    /* 20261227b L3: remember the "Show my private sightings" choice on this phone */
+    var chk = $('nav-sight-chk');
+    try { var pref = localStorage.getItem(SHOW_KEY); if (pref === '0') chk.checked = false; else if (pref === '1') chk.checked = true; } catch (_) {}
+    chk.addEventListener('change', function () { try { localStorage.setItem(SHOW_KEY, chk.checked ? '1' : '0'); } catch (_) {} syncMap(); });
     renderList();
     var map = getMap();
     if (map) {
@@ -291,7 +315,7 @@
 
   window.gfNavSight = {
     VERSION: V, KEY: KEY, TYPES: TYPES, PRIVATE_NOTE: PRIVATE_NOTE,
-    list: load, popupHtml: popupHtml, importText: importText, exportJson: exportJson,
+    list: load, valid: valid, fromLocalInput: fromLocalInput, popupHtml: popupHtml, importText: importText, exportJson: exportJson,
     startTap: startTap, endTap: endTap, logAtGps: logAtGps, syncMap: syncMap, fmtAEST: fmtAEST,
     add: function (s) { var l = load(); var c = clean(s); l.push(c); save(l); renderList(); syncMap(); return c; },
     remove: del

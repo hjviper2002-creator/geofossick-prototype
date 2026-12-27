@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Rules & Standing Invariants (v=20261227a).
+/* GeoFossick Suite — Shared Core Rules & Standing Invariants (v=20261227b).
    Enforced across GeoFossick (index.html), Outdoor Adventure Oz (nav.html), and Log (log.html).
    Standing invariants:
    - Protected land & tenure always visible, labelled verbatim, drawn amber (never green).
@@ -11,7 +11,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261227a';
+  var VERSION = '20261227b';
   var NO_POLLING = true;
   var PERF_TARGETS = Object.freeze({
     device: 'Red Magic 12 Pro (Snapdragon 8 Elite, 12GB RAM, 512GB)',
@@ -138,7 +138,9 @@
       return '<span class="gf-attr-hidden">Licence unverified — hidden from map.' + lnk + '</span>';
     }
     var asof = rec.asOf || 'live';
-    return '<details class="gf-src"><summary>Source ▸</summary><div class="gf-src-body">' +
+    if (asof === 'live') asof = 'live service (read when the layer is shown)';
+    // 20261227b M2: each row names its dataset so a list of sources is not a column of identical "Source ▸" rows
+    return '<details class="gf-src"><summary><span class="gf-src-name">' + esc(rec.name || rec.source) + '</span> · Source ▸</summary><div class="gf-src-body">' +
       '<b>' + esc(rec.name || rec.source) + '</b><br>' +
       'Credit: ' + esc(rec.source) + '<br>' +
       'Licence: ' + (rec.licenceUrl ? '<a href="' + esc(rec.licenceUrl) + '" target="_blank" rel="noopener">' + esc(rec.licence) + '</a>' : esc(rec.licence)) + '<br>' +

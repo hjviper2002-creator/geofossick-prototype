@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261227a; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261227b; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261227a', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261227b', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -127,6 +127,6 @@ function open(types,opts){opts=opts||{};ensureLayers();if(opts.replace){for(var 
   panel.hidden=false;document.body.classList.add('trails-legend');}
   return (IDX?Promise.resolve():fetch(IDX_URL+'?v='+V).then(function(r){return r.json();}).then(function(j){IDX=j;})).then(loadPacksInView).then(function(){setRaw();flush();schedule();updatePanel();});}
 function close(){for(var k in active)active[k]=false;setRaw();flush();if(panel){panel.hidden=true;document.body.classList.remove('trails-legend');}}
-window.gfTrails={open:open,close:close,stats:stats,graded:graded,raw:function(){return raw;},index:function(){return IDX;},TYPES:TYPES,COLORS:COLORS,active:active,surfaceClass:surfaceClass,slopeClass:slopeClass,loadArea:loadArea,demReady:demReady,elev:elevSync,staleHtml:staleHtml,restricted:restricted};
+window.gfTrails={open:open,close:close,stats:stats,graded:graded,raw:function(){return raw;},index:function(){return IDX;},TYPES:TYPES,COLORS:COLORS,active:active,surfaceClass:surfaceClass,slopeClass:slopeClass,loadArea:loadArea,demReady:demReady,setIndex:function(u){if(u&&IDX_URL!==u){IDX=null;IDX_URL=u;}},elev:elevSync,staleHtml:staleHtml,restricted:restricted};
 window.__trailsReady=true;
 })();

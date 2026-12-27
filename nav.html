@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261227a">
+  <link rel="stylesheet" href="core/theme.css?v=20261227b">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -46,7 +46,7 @@
     .nav-small { font-size: 12px; color: var(--gf-muted); }
     #nav-route-status { font-size: 12px; }
     #nav-footer { position: fixed; left: 0; right: 0; bottom: 0; height: 44px; z-index: 9; background: rgba(255,253,248,0.96); border-top: 1px solid var(--gf-border); display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font-size: 11px; color: var(--gf-muted); gap: 8px; }
-    #nav-src-pop { position: fixed; right: 10px; bottom: 52px; width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow-y: auto; z-index: 12; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 12px; }
+    #nav-src-pop { position: fixed; right: 10px; bottom: 52px; width: min(360px, calc(100vw - 20px)); max-height: 60vh; overflow-y: auto; z-index: 32; background: var(--gf-surface); border: 1px solid var(--gf-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.22); font-size: 12px; }
     .nav-select { width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--gf-border); background: #fff; font-size: 12.5px; }
     .nav-sub { margin: 6px 0 2px; padding: 7px 8px; background: #f7f4ec; border: 1px solid #e2dccd; border-radius: 8px; font-size: 11.5px; }
     .nav-leg-row { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0; align-items: center; }
@@ -66,7 +66,8 @@
     .nav-pop-src summary::-webkit-details-marker { display: none; }
     .nav-pop-src-body { margin-top: 4px; line-height: 1.35; }
     .nav-pop-list { margin: 4px 0 4px 16px; padding: 0; font-size: 11.5px; }
-    .maplibregl-popup-content { max-height: 52vh; overflow-y: auto; }
+    /* 20261227b H5: popups never run off the bottom of the screen or under the footer (phone and desktop) */
+    .maplibregl-popup-content { max-height: min(58vh, 420px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
     .maplibregl-popup { z-index: 7; } /* 20261227a: map popups sit above the LOD badge / base rail */
     /* 20261227a: on phones a 300 px popup anchored near the right edge spilled off the left of the screen; at <= 260 px MapLibre's
        anchor choice always keeps it inside a 412 px viewport */
@@ -126,6 +127,83 @@
     .nav-sight-item .nav-row { margin-top: 4px; }
     .nav-sight-tapnote { position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%); z-index: 40; max-width: calc(100vw - 24px); box-sizing: border-box; padding: 10px 12px; border-radius: 10px; background: #701a75; color: #fff; font-size: 13px; font-weight: 700; display: flex; gap: 8px; align-items: center; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
     .nav-sight-tapnote button { min-height: 44px; min-width: 44px; border: 0; border-radius: 8px; background: #fff; color: #701a75; font-weight: 700; }
+    /* ===== 20261227b: Google-Maps-style navigation, My Location, multi-select modes ===== */
+    #nav-topbar .nav-modes { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 2px 4px; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
+    #nav-topbar .nav-modes::-webkit-scrollbar { display: none; }
+    #nav-topbar .nav-mode-btn { flex: 0 0 auto; min-height: 44px; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.96); border: 1px solid var(--gf-border); box-shadow: 0 1px 6px rgba(0,0,0,0.16); font-size: 12.5px; font-weight: 700; white-space: nowrap; text-align: center; color: var(--gf-ink); }
+    #nav-topbar .nav-mode-btn[aria-pressed="true"] { background: #1d5b79; border-color: #1d5b79; color: #fff; }
+    #nav-topbar .nav-mode-btn[aria-pressed="true"]::after { content: " ✓"; }
+    .nav-brand { white-space: nowrap; }
+    #nav-topbar > .nav-btn { flex: 0 0 auto; white-space: nowrap; }
+    .nav-locate-btn { position: absolute; right: 10px; top: 118px; z-index: 9; width: 52px; height: 52px; border-radius: 50%; border: 1px solid #c9d3df; background: #fff; color: #5f6b7a; box-shadow: 0 2px 10px rgba(0,0,0,0.28); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+    .nav-locate-btn[data-state="located"] { color: #1a73e8; }
+    .nav-locate-btn[data-state="follow"] { color: #fff; background: #1a73e8; border-color: #1a73e8; }
+    .nav-locate-btn[data-state="locating"] svg { animation: navspin 1.2s linear infinite; color: #1a73e8; }
+    @keyframes navspin { to { transform: rotate(360deg); } }
+    body.nav-navigating .nav-locate-btn, body.nav-navigating #nav-topbar { display: none; }
+    .nav-cov-chip { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100px; z-index: 9; max-width: calc(100vw - 32px); min-height: 44px; box-sizing: border-box; padding: 8px 12px; border-radius: 10px; border: 1px solid #d97b00; background: #fff7e6; color: #7c2d12; font-size: 12.5px; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,0.2); cursor: pointer; }
+    .nav-me { width: 0; height: 0; position: relative; }
+    .nav-me-dot { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-sizing: border-box; box-shadow: 0 0 0 1px rgba(0,0,0,0.15), 0 1px 6px rgba(0,0,0,0.35); z-index: 2; }
+    .nav-me-cone { display: none; position: absolute; left: -26px; top: -44px; width: 52px; height: 44px; background: radial-gradient(ellipse at 50% 100%, rgba(26,115,232,0.55) 0%, rgba(26,115,232,0.18) 55%, rgba(26,115,232,0) 75%); clip-path: polygon(50% 100%, 0 0, 100% 0); z-index: 1; }
+    .nav-me.has-heading .nav-me-cone { display: block; }
+    .nav-dest-pin { width: 30px; height: 40px; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 40'%3E%3Cpath d='M15 1C7.3 1 1 7.1 1 14.7 1 25 15 39 15 39s14-14 14-24.3C29 7.1 22.7 1 15 1z' fill='%23d93025' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='15' cy='14.5' r='5' fill='%23fff'/%3E%3C/svg%3E"); filter: drop-shadow(0 2px 3px rgba(0,0,0,0.35)); }
+    .nav-start-pin { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 4px solid #1b6b2d; box-sizing: border-box; box-shadow: 0 1px 5px rgba(0,0,0,0.35); }
+    #nav-go-sheet { position: fixed; left: 8px; right: 8px; bottom: 52px; z-index: 26; max-height: 44vh; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; background: rgba(255,255,255,.985); /* not fully opaque: stops a Chrome occlusion bug blanking a map tile behind a scrolling sheet */ border: 1px solid var(--gf-border); border-radius: 14px; padding: 10px 12px 12px; box-shadow: 0 -2px 18px rgba(0,0,0,0.25); font-size: 13px; }
+    @media (min-width: 700px) { #nav-go-sheet { left: auto; right: 12px; width: 400px; } }
+    .ngs-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .ngs-ttl b { font-size: 15px; overflow-wrap: anywhere; }
+    .ngs-x { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--gf-border); background: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+    .ngs-from { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 6px; }
+    .ngs-link { min-height: 44px; border: 0; background: none; color: #1a73e8; font-weight: 700; padding: 0 4px; cursor: pointer; font-size: 12.5px; }
+    .ngs-modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+    .ngs-mode { min-height: 44px; border-radius: 999px; border: 1px solid var(--gf-border); background: #f1f3f4; font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 2px; white-space: nowrap; }
+    .ngs-mode[aria-pressed="true"] { background: #e8f0fe; border-color: #1a73e8; color: #174ea6; }
+    .ngs-acts { display: flex; gap: 8px; }
+    .ngs-btn { flex: 1 1 50%; min-height: 48px; border-radius: 999px; font-size: 14px; font-weight: 800; cursor: pointer; border: 1px solid #1a73e8; }
+    .ngs-primary { background: #fff; color: #1a73e8; }
+    .ngs-start { background: #1a73e8; color: #fff; }
+    .ngs-start:disabled { background: #c6d3e6; border-color: #c6d3e6; color: #fff; cursor: default; }
+    .ngs-status { margin: 6px 0 2px; min-height: 0; }
+    .ngs-cards { display: grid; gap: 6px; margin-top: 4px; }
+    .ngs-card { display: grid; gap: 2px; text-align: left; min-height: 48px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--gf-border); background: #fff; cursor: pointer; font-size: 12.5px; color: var(--gf-ink); }
+    .ngs-card.on { border: 2px solid #1a73e8; background: #f3f8ff; }
+    .ngs-card.blocked { opacity: 0.7; border-color: #c92a2a; }
+    .ngs-card-top b { font-size: 15px; color: #137333; }
+    .ngs-card.blocked .ngs-card-top b { color: #9f1239; }
+    .ngs-card-lbl { color: var(--gf-muted); overflow-wrap: anywhere; }
+    .ngs-card-note { font-size: 11.5px; color: #7c2d12; }
+    .ngs-card-cam { font-size: 11.5px; font-weight: 700; color: #b45309; }
+    .ngs-card-block { font-size: 11.5px; font-weight: 700; color: #9f1239; }
+    .ngs-note { margin-top: 8px; font-size: 11.5px; color: #7c2d12; background: #fff7e6; border: 1px solid #f0c27a; border-radius: 8px; padding: 6px 8px; }
+    body.nav-sheet-open #gf-lod-badge, body.nav-sheet-open #gf-lod-pop, body.nav-sheet-open .gf-quick-rail, body.nav-sheet-open .gf-base-pill, body.nav-navigating #gf-lod-badge, body.nav-navigating .gf-quick-rail, body.nav-navigating .gf-base-pill { visibility: hidden !important; }
+    #nav-go-hud { position: fixed; top: 8px; left: 8px; right: 8px; z-index: 30; display: grid; gap: 6px; }
+    @media (min-width: 700px) { #nav-go-hud { right: auto; width: 440px; } }
+    #nav-go-hud[hidden] { display: none; }
+    .ngh-step { display: flex; align-items: center; gap: 12px; background: #0b5e3c; color: #fff; border-radius: 14px; padding: 10px 14px; box-shadow: 0 3px 14px rgba(0,0,0,0.3); }
+    .ngh-arrow { font-size: 34px; line-height: 1; min-width: 38px; text-align: center; }
+    .ngh-dist { font-size: 22px; font-weight: 800; }
+    .ngh-road { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+    .ngh-bar { display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 14px; padding: 6px 8px 6px 12px; box-shadow: 0 2px 10px rgba(0,0,0,0.22); }
+    .ngh-rem { flex: 1 1 auto; font-size: 13px; }
+    .ngh-rem b { color: #137333; font-size: 15px; }
+    .ngh-btn { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #1a73e8; background: #fff; color: #1a73e8; font-weight: 800; font-size: 13px; cursor: pointer; }
+    .ngh-stop { border-color: #c92a2a; color: #c92a2a; }
+    .ngh-cam { background: #7f1d1d; color: #fff; border: 3px solid #ffa94d; border-radius: 12px; padding: 8px 12px; font-size: 12.5px; line-height: 1.35; box-shadow: 0 0 0 3px rgba(255,169,77,0.35), 0 3px 14px rgba(0,0,0,0.3); }
+    .ngh-cam[data-src="private"] { background: #701a75; border-color: #f0abfc; }
+    .ngh-cam b { font-size: 14px; }
+    .ngh-cam-attr { font-size: 11px; opacity: 0.85; }
+    #nav-go-freecam { position: fixed; top: 124px; left: 8px; right: 70px; z-index: 12; }
+    #nav-go-freecam[hidden] { display: none; }
+    .nav-dir-wrap { margin-top: 6px; }
+    #nav-go-sheet .ngs-hd { position: sticky; top: -10px; z-index: 2; background: #fff; margin: -10px -12px 0; padding: 10px 12px 4px; border-radius: 14px 14px 0 0; }
+    .nav-toast-go { flex: none; min-height: 44px; padding: 0 12px; margin-left: 8px; border: 1.5px solid #fff; border-radius: 8px; background: transparent; color: #fff; font-weight: 700; cursor: pointer; }
+    .nav-dir-btn { width: 100%; min-height: 44px; background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 800; box-shadow: none; }
+    /* 20261227b M8: drawer and legend links are full 44 px touch targets */
+    #nav-drawer .nav-sub a, #nav-drawer .nav-small a, #nav-drawer .gf-src-body a { display: inline-flex; align-items: center; min-height: 44px; }
+    /* 20261227b L8: the LOD badge wraps instead of cutting its text off */
+    #gf-lod-badge { max-width: calc(100vw - 140px) !important; }
+    #gf-lod-badge .gf-lod-txt { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+    @media (max-width: 640px) { #nav-topbar .nav-brand { max-width: 52vw; overflow: hidden; text-overflow: ellipsis; } }
   </style>
 </head>
 <body>
@@ -134,9 +212,23 @@
   <header id="nav-topbar">
     <span class="nav-brand">🧭 Outdoor Adventure Oz</span>
     <button type="button" class="nav-btn active" id="nav-toggle-drawer" aria-expanded="true">Menu</button>
-    <button type="button" class="nav-btn nav-btn-gps" id="nav-gps-btn" title="Single-shot GPS fix">📍 My GPS</button>
     <button type="button" class="nav-btn" id="nav-3d-btn" title="Toggle 3D terrain">3D</button>
+    <div class="nav-modes" id="nav-modes" role="group" aria-label="Activity modes (tap several)">
+      <button type="button" class="nav-mode-btn" data-mode="4wd" aria-pressed="false">🚙 4WD</button>
+      <button type="button" class="nav-mode-btn" data-mode="walk" aria-pressed="false">🥾 Hike</button>
+      <button type="button" class="nav-mode-btn" data-mode="bike" aria-pressed="false">🏍️ Bike</button>
+      <button type="button" class="nav-mode-btn" data-mode="camp" aria-pressed="false">⛺ Camp</button>
+      <button type="button" class="nav-mode-btn" data-mode="climb" aria-pressed="false">🪨 Climb</button>
+      <button type="button" class="nav-mode-btn" data-mode="water" aria-pressed="false">💧 Waterholes</button>
+      <button type="button" class="nav-mode-btn" data-mode="fish" aria-pressed="false">🎣 Fishing</button>
+      <button type="button" class="nav-mode-btn" data-mode="fuel" aria-pressed="false">⛽ Fuel</button>
+    </div>
   </header>
+
+  <button type="button" id="nav-gps-btn" class="nav-locate-btn" aria-label="My location" title="Show my location" aria-pressed="false" data-state="off">
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3.2M12 19.3v3.2M1.5 12h3.2M19.3 12h3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  </button>
+  <button type="button" id="nav-cov-chip" class="nav-cov-chip" hidden>⚠ Outside SEQ coverage: SEQ layers do not cover this spot (tap to hide)</button>
 
   <aside id="nav-drawer" aria-label="Navigation controls">
     <div class="nav-drawer-hd"><b>Menu &amp; Options</b><button type="button" id="nav-drawer-close" aria-label="Close menu" title="Close menu">×</button></div>
@@ -152,15 +244,8 @@
     </div>
 
     <div class="nav-sec">
-      <h2>Activity Mode &amp; Difficulty Grading</h2>
-      <div class="nav-modes" id="nav-modes">
-        <button type="button" class="nav-mode-btn active" data-mode="walk">🥾 Bushwalk</button>
-        <button type="button" class="nav-mode-btn" data-mode="4wd">🚙 4WD Tracks</button>
-        <button type="button" class="nav-mode-btn" data-mode="bike">🏍️ Trail Bike</button>
-        <button type="button" class="nav-mode-btn" data-mode="climb">🪨 Rock Climbing</button>
-        <button type="button" class="nav-mode-btn" data-mode="water">💧 Waterholes</button>
-        <button type="button" class="nav-mode-btn" data-mode="fish">🎣 Fishing</button>
-      </div>
+      <h2>Activity Modes &amp; Difficulty Grading</h2>
+      <p class="nav-small" style="margin:0">Activity modes are the chips under the top bar: tap as many as you like (4WD, Hike, Bike, Camp, Climb, Waterholes, Fishing, Fuel); tap again to switch one off. Long-press the map for directions.</p>
       <label class="nav-chk" style="margin-top:6px"><input type="checkbox" id="nav-grading-chk"> On-device track difficulty grading (4WD / Hike / Bike)</label>
       <div id="nav-grade-legend" class="nav-sub" hidden></div>
       <div id="nav-climb-legend" class="nav-sub" hidden></div>
@@ -219,7 +304,7 @@
 
     <div class="nav-sec">
       <h2>GPS-Origin Route Planner</h2>
-      <p class="nav-small" style="margin:0 0 6px">Starts from your current GPS position (single-shot fix, no background polling) or tap a start &amp; destination on the map. Routes crossing official Avoid zones are refused.</p>
+      <p class="nav-small" style="margin:0 0 6px">Long-press the map (about half a second) or tap Directions in any popup to get real routes from your live GPS position: road routes with alternatives when online, graded 4WD / bike / walking tracks on this phone (also offline). GPS is used only after you ask. Routes crossing official Avoid zones are refused.</p>
       <div class="nav-row" style="margin-bottom:6px">
         <button type="button" class="nav-btn" id="nav-route-gps">Start from GPS</button>
         <button type="button" class="nav-btn" id="nav-route-tap">Tap Start / End</button>
@@ -272,7 +357,7 @@
       <h2>Weather &amp; Hazards</h2>
       <div class="nav-row">
         <a class="gf-suite-pill" href="https://parks.qld.gov.au/park-alerts" target="_blank" rel="noopener">QPWS Park Alerts ↗</a>
-        <a class="gf-suite-pill" href="http://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
+        <a class="gf-suite-pill" href="https://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
         <a class="gf-suite-pill" href="https://www.rfs.nsw.gov.au/fire-information/fires-near-me" target="_blank" rel="noopener">NSW RFS Fires Near Me ↗</a>
       </div>
     </div>
@@ -323,15 +408,17 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261227a"></script>
-  <script src="core/storage.js?v=20261227a"></script>
-  <script src="core/engine.js?v=20261227a"></script>
-  <script src="core/search.js?v=20261227a"></script>
-  <script src="core/quickrail.js?v=20261227a"></script>
-  <script src="core/lidar_lod.js?v=20261227a"></script>
-  <script src="attr.js?v=20261227a"></script>
-  <script src="trails.js?v=20261227a"></script>
-  <script src="nav.js?v=20261227a"></script>
-  <script src="navsight.js?v=20261227a"></script>
+  <script src="core/rules.js?v=20261227b"></script>
+  <script src="core/storage.js?v=20261227b"></script>
+  <script src="core/engine.js?v=20261227b"></script>
+  <script src="core/search.js?v=20261227b"></script>
+  <script src="core/quickrail.js?v=20261227b"></script>
+  <script src="core/lidar_lod.js?v=20261227b"></script>
+  <script src="attr.js?v=20261227b"></script>
+  <script src="trails.js?v=20261227b"></script>
+  <script src="nav.js?v=20261227b"></script>
+  <script src="navsight.js?v=20261227b"></script>
+  <script src="core/trail_router.js?v=20261227b"></script>
+  <script src="navgo.js?v=20261227b"></script>
 </body>
 </html>

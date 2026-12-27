@@ -516,7 +516,7 @@ details.gf-attr .gf-attr-r{border-top-color:#cbbd9a}
 
 /* Search this area (v=20261216c): map button + Survey Sheet results panel + draw bar */
 .gf-area-fab{position:fixed;left:16px;bottom:calc(var(--gf-mg) + 72px);z-index:4;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 14px;border-radius:0;background:var(--pp);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);font:700 16px var(--serif);cursor:pointer}
-.gf-area-fab span[aria-hidden]{font-size:20px;line-height:1}
+.gf-area-fab span[aria-hidden]{font-size:20px;line-height:1;display:inline-flex}
 .gf-area-fab:active{background:var(--pp2)}
 body.earth-open .gf-area-fab,body.home-open .gf-area-fab,body.area-open .gf-area-fab,body.area-drawing .gf-area-fab,body.area-open .gf-ci-fab,body.area-drawing .gf-ci-fab{display:none}
 @media (max-width:700px){body:not(.panel-collapsed) .gf-area-fab{display:none}}

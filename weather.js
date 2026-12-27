@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261227a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261227b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261227a';
+  var V = '20261227b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -146,6 +146,8 @@
   });
 
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
+  /* 20261227b C1: 3D Weather gets a real "My location" control (blue dot, accuracy ring, heading, tracking on request) */
+  if (maplibregl.GeolocateControl) map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true, showAccuracyCircle: true, showUserHeading: true, fitBoundsOptions: { maxZoom: 11 } }), 'top-right');
   map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
 
   // Populate base selector

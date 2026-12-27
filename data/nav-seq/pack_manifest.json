@@ -2,7 +2,7 @@
  "schema": "geofossick.nav_seq_pack/1",
  "built": "2026-12-27",
  "app_scope": "nav.html ONLY",
- "total_bytes": 9486943,
+ "total_bytes": 39439472,
  "files": [
   {
    "f": "access_points_seq.json",
@@ -14,7 +14,7 @@
   },
   {
    "f": "camping/designated_camping_areas_seq.geojson",
-   "bytes": 164923
+   "bytes": 168001
   },
   {
    "f": "camping/free_gov_camps_seq.geojson",
@@ -50,7 +50,7 @@
   },
   {
    "f": "fishing/fishing_closures_seq.geojson",
-   "bytes": 912664
+   "bytes": 912364
   },
   {
    "f": "fishing/sips_stocked_dams_seq.geojson",
@@ -66,7 +66,7 @@
   },
   {
    "f": "safety/fuel.geojson",
-   "bytes": 221436
+   "bytes": 221549
   },
   {
    "f": "safety/waterholes_pois.geojson",
@@ -74,7 +74,7 @@
   },
   {
    "f": "trails/index.json",
-   "bytes": 5950
+   "bytes": 5971
   },
   {
    "f": "trails/r20_w.json",
@@ -91,6 +91,43 @@
   {
    "f": "waterholes/undiscovered_waterholes_seq.geojson",
    "bytes": 374792
+  },
+  {
+   "f": "../trails/r00.json",
+   "bytes": 1285017
+  },
+  {
+   "f": "../trails/r01.json",
+   "bytes": 6991879
+  },
+  {
+   "f": "../trails/r10.json",
+   "bytes": 3774607
+  },
+  {
+   "f": "../trails/r11.json",
+   "bytes": 10107798
+  },
+  {
+   "f": "../trails/r20.json",
+   "bytes": 1458450
+  },
+  {
+   "f": "../trails/r21.json",
+   "bytes": 4535239
+  },
+  {
+   "f": "../trails/stanthorpe.json",
+   "bytes": 952835
+  },
+  {
+   "f": "../trails/nsw_tenterfield.json",
+   "bytes": 639455
+  },
+  {
+   "f": "../seq_lgas.geojson",
+   "bytes": 204337
   }
- ]
+ ],
+ "note": "Home-area SEQ trail packs (data/trails/r00-r21, Stanthorpe, Tenterfield) and SEQ council boundaries (data/seq_lgas.geojson) are included so every Outdoor Adventure Oz trail and boundary layer works offline (20261227b)."
 }

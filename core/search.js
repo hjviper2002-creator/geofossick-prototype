@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261227a).
+/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261227b).
    Used by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Coordinate parsing (Decimal Degrees, DMS, DDM): 100% offline, instant.
    - Address / place search: user-triggered on Submit/Enter ONLY (zero background polling or keystroke spam),
@@ -132,6 +132,41 @@
   }
 
   /* User-triggered address search via OpenStreetMap Nominatim (AU-scoped, no polling). */
+  /* 20261227b L2: small built-in town list for typo-tolerant suggestions ("Gympei" -> Gympie), online or offline */
+  var GAZ = [['Brisbane',-27.4698,153.0251],['Gold Coast',-28.0167,153.4000],['Maroochydore',-26.6556,153.0919],['Caloundra',-26.8000,153.1333],['Noosa Heads',-26.3943,153.0901],
+    ['Nambour',-26.6269,152.9594],['Palmwoods',-26.6883,152.9600],['Maleny',-26.7594,152.8486],['Montville',-26.6911,152.8939],['Mapleton',-26.6247,152.8656],['Kenilworth',-26.5975,152.7303],
+    ['Eumundi',-26.4772,152.9514],['Cooroy',-26.4167,152.9106],['Pomona',-26.3667,152.8556],['Gympie',-26.1900,152.6655],['Imbil',-26.4597,152.6789],['Kandanga',-26.3897,152.6739],
+    ['Amamoor',-26.3489,152.6739],['Brooloo',-26.4986,152.6997],['Kilkivan',-26.0858,152.2364],['Goomeri',-26.1817,152.0703],['Tin Can Bay',-25.9167,153.0000],['Rainbow Beach',-25.9036,153.0919],
+    ['Maryborough',-25.5375,152.7019],['Hervey Bay',-25.2882,152.8531],['Bundaberg',-24.8661,152.3489],['Kingaroy',-26.5408,151.8386],['Nanango',-26.6717,152.0000],['Murgon',-26.2417,151.9408],
+    ['Kilcoy',-26.9431,152.5658],['Woodford',-26.9531,152.7772],['Beerwah',-26.8583,152.9603],['Landsborough',-26.8094,152.9661],['Glass House Mountains',-26.9000,152.9500],['Caboolture',-27.0833,152.9500],
+    ['Toowoomba',-27.5598,151.9507],['Warwick',-28.2152,152.0352],['Stanthorpe',-28.6547,151.9336],['Ballandean',-28.8000,151.8500],['Wallangarra',-28.9200,151.9300],['Texas',-28.8536,151.1694],
+    ['Inglewood',-28.4167,151.0833],['Killarney',-28.3333,152.3000],['Boonah',-27.9972,152.6833],['Beaudesert',-27.9881,152.9958],['Canungra',-28.0167,153.1667],['Tamborine Mountain',-27.9333,153.1833],
+    ['Ipswich',-27.6144,152.7608],['Gatton',-27.5583,152.2758],['Esk',-27.2397,152.4214],['Rockhampton',-23.3781,150.5100],['Yeppoon',-23.1288,150.7444],['Gladstone',-23.8427,151.2555],
+    ['Mackay',-21.1411,149.1861],['Townsville',-19.2590,146.8169],['Cairns',-16.9186,145.7781],['Emerald',-23.5275,148.1592],['Anakie',-23.5500,147.7500],['Rubyvale',-23.4167,147.7000],
+    ['Sapphire',-23.4667,147.7167],['Longreach',-23.4422,144.2497],['Mount Isa',-20.7256,139.4927],['Charters Towers',-20.0769,146.2614],['Biggenden',-25.5106,152.0478],['Mundubbera',-25.5925,151.3000],
+    ['Eidsvold',-25.3717,151.1236],['Tenterfield',-29.0491,152.0195],['Glen Innes',-29.7347,151.7369],['Inverell',-29.7764,151.1122],['Mount Hay',-23.3500,150.3900],['Mary Valley',-26.4000,152.6800]];
+  function editDist(a, b) {
+    var m = a.length, n = b.length, d = [], i, j;
+    for (i = 0; i <= m; i++) { d[i] = [i]; }
+    for (j = 0; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) {
+      var c = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[m][n];
+  }
+  function fuzzyPlaces(q) {
+    q = String(q || '').toLowerCase().replace(/,?\s*(qld|queensland|australia)$/, '').trim();
+    if (q.length < 3) return [];
+    return GAZ.map(function (g) {
+      var n = g[0].toLowerCase(), pre = n.indexOf(q) === 0, d = editDist(q, n.slice(0, Math.max(q.length, Math.min(n.length, q.length + 1))));
+      return { g: g, pre: pre, d: Math.min(d, editDist(q, n)) };
+    }).filter(function (x) { return x.pre || x.d <= (x.g[0].length > 6 ? 2 : 1); })
+      .sort(function (a, b) { return (a.pre === b.pre ? 0 : a.pre ? -1 : 1) || a.d - b.d; }).slice(0, 5)
+      .map(function (x) { return { lat: x.g[1], lon: x.g[2], format: 'PLACE', formatted: formatCoords(x.g[1], x.g[2]), dms: formatDmsPair(x.g[1], x.g[2]), label: x.g[0] + ', QLD' + (x.g[0] === 'Tenterfield' || x.g[0] === 'Glen Innes' || x.g[0] === 'Inverell' ? ' (NSW)' : ''), source: 'gazetteer' }; });
+  }
+
   function searchAddress(query) {
     var q = String(query || '').trim();
     if (!q) return Promise.resolve({ offline: false, results: [], message: 'Enter an address, town, or coordinates.' });
@@ -145,8 +180,8 @@
       return Promise.resolve({
         offline: true,
         results: [],
-        message: 'Offline — address lookup needs an internet connection. Coordinate search (-26.688, 152.960 or DMS/DDM) still works offline.'
-      });
+        message: 'Offline — address lookup needs an internet connection. Coordinate search (-26.688, 152.960 or DMS/DDM) still works offline.' + (fuzzyPlaces(q).length ? ' Town names below come from the built-in list.' : '')
+      , results: fuzzyPlaces(q) });
     }
 
     var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=au&limit=5&q=' + encodeURIComponent(q);
@@ -168,6 +203,10 @@
             source: 'nominatim'
           };
         }).filter(function (x) { return validBounds(x.lat, x.lon); });
+        if (!results.length) {
+          var fz = fuzzyPlaces(q);
+          if (fz.length) return { offline: false, fuzzy: true, results: fz, message: 'No exact match for "' + q + '". Did you mean ' + fz.map(function (x) { return x.label.replace(/, QLD.*$/, ''); }).slice(0, 3).join(', ') + '?' };
+        }
         return {
           offline: false,
           results: results,
@@ -177,7 +216,7 @@
       .catch(function () {
         return {
           offline: true,
-          results: [],
+          results: fuzzyPlaces(q),
           message: 'Address lookup unavailable (offline or service busy). Coordinate search still works offline.'
         };
       });
@@ -254,6 +293,11 @@
       statusEl.textContent = 'Centred on ' + res.formatted + ' (' + res.format + ').';
     }
 
+    /* 20261227b L2: clearing the box clears the old result list and status */
+    function clearIfEmpty() { if (!input.value.trim()) { listEl.innerHTML = ''; listEl.hidden = true; statusEl.textContent = ''; } }
+    input.addEventListener('input', clearIfEmpty);
+    input.addEventListener('search', clearIfEmpty);
+
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var q = input.value.trim();
@@ -267,7 +311,7 @@
           listEl.hidden = true;
           return;
         }
-        if (out.isCoord || out.results.length === 1) {
+        if (out.isCoord || (out.results.length === 1 && !out.fuzzy)) {
           selectResult(out.results[0]);
           return;
         }
@@ -295,12 +339,13 @@
   }
 
   var locApi = {
-    VERSION: (R && R.VERSION) || '20261227a',
+    VERSION: (R && R.VERSION) || '20261227b',
     NOMINATIM_ATTR: NOMINATIM_ATTR,
     parseCoords: parseCoords,
     formatCoords: formatCoords,
     formatDmsPair: formatDmsPair,
     searchAddress: searchAddress,
+    fuzzyPlaces: fuzzyPlaces,
     mount: mount
   };
   G.gfLocSearch = locApi;

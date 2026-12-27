@@ -1,6 +1,6 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261227a';
+const V = '20261227b';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
@@ -15,7 +15,7 @@ const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
   'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
   'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,
-  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
+  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'navgo.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
   'data/legend.json?v=' + V, 'data/hubs.json?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/hotspots.geojson?v=' + V,
   'data/commodity_codes.json', 'data/lithology_minerals.json', 'data/qld_minerals.json?v=' + V,
   'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];
@@ -75,7 +75,12 @@ async function cacheFirst(req, name) {
   const c = await caches.open(name), hit = await c.match(req);
   if (hit) return hit;
   try { const r = await fetch(req); if (r.ok) c.put(req, r.clone()).catch(() => {}); return r; }
-  catch (err) { const h2 = await c.match(req, { ignoreSearch: true }); if (h2) return h2; throw err; }
+  catch (err) {
+    const h2 = await c.match(req, { ignoreSearch: true }); if (h2) return h2;
+    // 20261227b H2: files saved by the SEQ outdoor pack (e.g. data/seq_lgas.geojson) live in the persistent pack cache
+    const h3 = await caches.open(PACKS).then(p => p.match(stripKey(req.url))).catch(() => null); if (h3) return h3;
+    throw err;
+  }
 }
 async function swr(e, name, max) {
   const req = e.request, c = await caches.open(name), hit = await c.match(req);
@@ -104,7 +109,8 @@ async function skyFirst(e, name, max, every, age) {
 }
 const isTile = u => /\/tile\/\d+\/\d+\/\d+/.test(u.pathname) || /\/export$/.test(u.pathname) || /\/\d+\/\d+\/\d+\.(png|jpe?g|webp|pbf|mvt)$/.test(u.pathname) || u.pathname.endsWith('.pbf');
 async function packFirst(req, fallback) {
-  const hit = await caches.open(PACKS).then(c => c.match(req.url)).catch(() => null);
+  // 20261227b H1: the SEQ outdoor pack stores trail packs under the query-less URL, so look up both forms
+  const hit = await caches.open(PACKS).then(c => c.match(req.url).then(h => h || c.match(stripKey(req.url)))).catch(() => null);
   return hit || fallback();
 }
 // heritage.json: network-first for freshness; offline falls back to the shell cache (page shows the stale warning)

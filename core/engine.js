@@ -143,16 +143,21 @@
     };
     if (!bounds) return { region: 'qld', text: GOV.qld };
     var w = bounds.getWest(), e = bounds.getEast(), s = bounds.getSouth(), n = bounds.getNorth();
-    var q = 0, nw = 0;
+    /* 20261227b: outside QLD/NSW (e.g. a GPS fix in Perth) the state credits do not apply; the worldwide base imagery is Esri's */
+    var OTHER = 'Base imagery © Esri, Maxar, Earthstar Geographics · QLD/NSW government layers do not cover this area';
+    var q = 0, nw = 0, ot = 0;
     for (var i = 0; i <= 4; i++) {
       for (var j = 0; j <= 4; j++) {
         var p = [w + (e - w) * i / 4, s + (n - s) * j / 4];
-        if ((G.gfNSW && G.gfNSW.inCorridor(p)) || p[1] < -28.88) nw++;
+        if (p[0] < 137.9 || p[0] > 159.5 || p[1] > -9 || p[1] < -37.6 || (p[1] < -28.2 && p[0] < 140.95)) ot++;
+        else if ((G.gfNSW && G.gfNSW.inCorridor(p)) || p[1] < -28.88) nw++;
         else q++;
       }
     }
-    var r = nw && q ? 'both' : nw ? 'nsw' : 'qld';
-    return { region: r, text: r === 'both' ? GOV.qld + ' · ' + GOV.nsw : GOV[r] };
+    var parts = [];
+    if (q) parts.push(GOV.qld); if (nw) parts.push(GOV.nsw); if (ot) parts.push(OTHER);
+    var r = ot && !q && !nw ? 'other' : nw && q ? 'both' : nw ? 'nsw' : 'qld';
+    return { region: r, text: parts.join(' · ') || GOV.qld };
   }
 
   /* Subtle suite switcher HTML shared across all three apps. */

@@ -107,6 +107,8 @@ html, body {
 .maplibregl-ctrl-top-right { top: calc(var(--wx-topbar-h, 50px) + 4px) !important; }
 .maplibregl-ctrl-bottom-right { bottom: 232px !important; }
 body .gf-lod-badge { top: calc(var(--wx-topbar-h, 50px) + 6px); left: 10px; z-index: 7; max-width: calc(100vw - 80px); }
+/* 20261227b L8: badge text wraps instead of being cut off ("Sunshine Coast 202…") */
+body .gf-lod-badge .gf-lod-txt { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 body .gf-lod-pop { top: calc(var(--wx-topbar-h, 50px) + 56px); left: 10px; z-index: 14; }
 /* 20261227a: rail sits between the (possibly wrapped) top bar + map controls and the bottom dock; it scrolls if short */
 body .gf-quick-rail { right: 8px; top: var(--wx-rail-top, 152px); bottom: auto; z-index: 7; max-height: var(--wx-rail-maxh, calc(100vh - 420px)); overflow-y: auto; overscroll-behavior: contain; }

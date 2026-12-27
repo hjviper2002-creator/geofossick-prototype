@@ -380,12 +380,14 @@ map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault
 map.on('click', () => { if ((window.gfTrr && gfTrr.eatClick()) || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
 function activeMineHtml(p) {
   const m = window.__activeMinesMeta || {}, KN = { quarry: 'Active quarry', coal: 'Active coal mine', mine: 'Active mine' };
-  const st = p.st === 'care_maintenance' ? 'Care and maintenance (not producing, still a controlled mine site)' : 'Operating';
-  const rows = [['Status', st], ['Main commodity', p.c], ['All commodities', p.all], ['Workings', p.exp], ['Deposit size', p.size], ['Locality', p.loc], ['Location accuracy', p.acc_m != null ? p.acc_m + ' m' : null], ['GSQ site no.', p.site_no], ['Record updated', p.rec]].filter(r => r[1] != null && r[1] !== '');
+  const st = p.st === 'care_maintenance' ? 'Care and maintenance (controlled site)' : 'Operating';
+  const loc = String(p.loc || '').replace(/^["'\s]+|["'\s]+$/g, '').toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+  const more = [['All commodities', p.all], ['Workings', p.exp], ['Deposit size', p.size], ['Location accuracy', p.acc_m != null ? p.acc_m + ' m' : null], ['GSQ site no.', p.site_no], ['Record updated', p.rec]].filter(r => r[1] != null && r[1] !== '');
   return '<div class="gf-item gf-active-mine" data-active-mine="1"><b>' + hesc(p.n) + '</b> (' + (KN[p.k] || 'Active mine') + ')'
-    + '<div class="gf-protect gf-private" role="note" data-nodismiss="1">⛔ <b>Active work site: no entry, no fossicking, no trespass.</b> Blasting, haul trucks, deep pits and unstable faces. This is NOT a historic or abandoned mine; ask the operator, never enter.</div>'
-    + '<table class="small">' + rows.map(r => '<tr><td>' + hesc(r[0]) + '</td><td>' + hesc(String(r[1])) + '</td></tr>').join('') + '</table>'
-    + '<div class="gf-loc-attr small">Source: Geological Survey of Queensland MinOcc (operating mines, coal mines, care and maintenance), © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '.</div></div>';
+    + '<div class="gf-protect gf-private" role="note" data-nodismiss="1">⛔ <b>Active work site: no entry, no fossicking, no trespass.</b> Blasting, haul trucks, pits and unstable faces. NOT a historic or abandoned mine: ask the operator, never enter.</div>'
+    + '<div class="small"><b>' + hesc(st) + '</b>' + (p.c ? ' · ' + hesc(p.c) : '') + (loc ? '<br>' + hesc(loc) : '') + '</div>'
+    + (more.length ? '<details class="small"><summary>More details</summary><table class="small">' + more.map(r => '<tr><td>' + hesc(r[0]) + '</td><td>' + hesc(String(r[1])) + '</td></tr>').join('') + '</table></details>' : '')
+    + '<div class="gf-loc-attr small">Source: GSQ MinOcc, © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '.</div></div>';
 }
 async function showInfo(e) {
   const hits = [];

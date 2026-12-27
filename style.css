@@ -747,3 +747,7 @@ button.trr-here{min-height:44px;min-width:44px;padding:4px 12px;border:1px solid
 details.gf-attr>summary,#earth-panel details.hz-attr>summary{min-height:44px}
 /* 20261228b: map info popups never run off the screen: they scroll inside a capped height */
 .gf-info-pop .maplibregl-popup-content{max-height:min(60vh,520px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
+/* 20261228c: map popups sit above the floating Lists / Search this area / Check in / 3D buttons and the base rail (they covered the popup body on phones) */
+#map .maplibregl-popup{z-index:6}
+/* 20261228c: on phones the trail-routing bottom sheet (up to 56vh) covered the round menu / key / list / route / home buttons; hide them while the sheet is expanded (minimise or close the sheet to get them back) */
+@media (max-width:700px){body:has(#trr-panel:not([hidden]) .trr-body:not([hidden])) .maplibregl-ctrl-top-right .gf-dot-ctrl{display:none}}

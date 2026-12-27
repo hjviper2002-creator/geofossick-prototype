@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228b). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228c). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -13,7 +13,7 @@
    attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start). */
 (function () {
   'use strict';
-  var V = '20261228b';
+  var V = '20261228c';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';

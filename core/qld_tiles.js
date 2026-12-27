@@ -1,4 +1,4 @@
-/* GeoFossick core/qld_tiles.js (v=20261228b) — statewide Queensland viewport tile manager for Outdoor Adventure Oz.
+/* GeoFossick core/qld_tiles.js (v=20261228c) — statewide Queensland viewport tile manager for Outdoor Adventure Oz.
    Loaded ONLY by nav.html. GeoFossick (index.html), Log (log.html) and 3D Weather (weather.html) never load it or data/nav-qld/.
    - Queensland is cut into 1 x 1 degree tiles (data/nav-qld/index.json lists the non-empty ones per layer, with bytes and counts).
    - On moveend (debounced, no timers left running, no background polling) only the tiles that intersect the current view
@@ -7,7 +7,7 @@
    - Real official data only (QSpatial / QPWS / QLD Place Names / DPI / DETSI CC BY 4.0; OpenStreetMap ODbL 1.0). */
 (function () {
   'use strict';
-  var V = '20261228b';
+  var V = '20261228c';
   var BASE = 'data/nav-qld/';
   var PACK_CACHE = 'gf-packs-v1';
   var QBB = [137.9, -29.2, 153.6, -10.0];

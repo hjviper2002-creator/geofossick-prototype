@@ -1,4 +1,4 @@
-/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261227b).
+/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261228a).
    Shares core/rules.js and core/storage.js ('geofossick_suite_v1') without loading heavy map tiles. */
 (function () {
   'use strict';
@@ -165,12 +165,34 @@
         (x.notes ? '<div class="log-meta">' + esc(x.notes) + '</div>' : '') +
         '<div class="log-actions" style="margin-top:4px">' +
           '<button type="button" class="log-btn" data-act="edit" data-id="' + esc(x.id) + '">Edit</button>' +
+          '<button type="button" class="log-btn log-btn-qr" data-act="qr" data-id="' + esc(x.id) + '" aria-label="Print QR label for ' + esc(x.mineral) + '">&#9638; Print QR label</button>' +
           (hasCoords ? '<a class="log-btn" href="index.html#map">GeoFossick</a><a class="log-btn" href="' + esc(navLink) + '">Adventure Oz</a>' : '') +
           '<button type="button" class="log-btn log-btn-danger" data-act="del" data-id="' + esc(x.id) + '">Delete</button>' +
         '</div>' +
       '</article>';
     }).join('');
   }
+
+  /* 20261228a: printable specimen QR label. core/qr.js builds the SVG on-device (zero network). */
+  function labelDate(r) { var t = r.collected_at || r.updated_at; if (!t) return 'n/a'; var d = new Date(t); if (isNaN(d)) return String(t).slice(0, 10);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function printQrLabel(r) {
+    if (!window.gfQR) { flash('QR generator not loaded.'); return null; }
+    var date = labelDate(r), loc = r.locality || (r.lat != null && r.lon != null ? r.lat.toFixed(5) + ', ' + r.lon.toFixed(5) : 'Locality not recorded');
+    var text = 'GeoFossick specimen\nID: ' + r.id + '\nMineral: ' + r.mineral + '\nDate: ' + date + '\nLocality: ' + loc + (r.lat != null && r.lon != null ? '\nGPS: ' + r.lat.toFixed(5) + ',' + r.lon.toFixed(5) : '');
+    var svg = window.gfQR.toSvg(text, { label: 'Specimen ' + r.id });
+    var box = document.getElementById('log-qr-label');
+    if (!box) { box = document.createElement('div'); box.id = 'log-qr-label'; document.body.appendChild(box); }
+    box.innerHTML = '<div class="gf-qr-card" data-id="' + esc(r.id) + '">' + svg + '<div><b>' + esc(r.mineral) + '</b>ID: ' + esc(r.id) + '<br>Date: ' + esc(date) + '<br>' + esc(loc) + '<small>GeoFossick · scan for full record text</small></div></div>';
+    window.__lastQrLabel = { id: r.id, mineral: r.mineral, date: date, locality: loc, text: text, svgLength: svg.length, version: +((svg.match(/data-qr-version="(\d+)"/) || [])[1] || 0) };
+    document.body.classList.add('gf-printing-label');
+    var done = function () { document.body.classList.remove('gf-printing-label'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    try { window.print(); } catch (_) {}
+    setTimeout(done, 1500);
+    return window.__lastQrLabel;
+  }
+  window.gfPrintQrLabel = function (id) { var r = S.listSpecimens().find(function (x) { return x.id === id; }); return r ? printQrLabel(r) : null; };
 
   // Event bindings
   document.getElementById('f-tenure').addEventListener('input', updateTenurePreview);
@@ -261,6 +283,9 @@
         fillFormFromRecord(rec);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
+    } else if (btn.dataset.act === 'qr') {
+      var qrec = S.listSpecimens().find(function (x) { return x.id === id; });
+      if (qrec) printQrLabel(qrec);
     } else if (btn.dataset.act === 'del') {
       S.deleteSpecimen(id);
       renderCollection();
@@ -392,7 +417,7 @@
     box.hidden = false;
   }
   function initQldCatalog() {
-    fetch('data/qld_minerals.json?v=20261227b').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch('data/qld_minerals.json?v=20261228a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.entries) return;
       QLD_CAT = j;
       window.__logQldCatalog = j;

@@ -9,8 +9,8 @@
   <link rel="manifest" href="manifest-weather.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261227b">
-  <link rel="stylesheet" href="weather.css?v=20261227b">
+  <link rel="stylesheet" href="core/theme.css?v=20261228a">
+  <link rel="stylesheet" href="weather.css?v=20261228a">
 </head>
 <body>
   <div id="wx-map" aria-label="3D volumetric weather map"></div>
@@ -35,6 +35,12 @@
       <h2>Location &amp; Coordinates</h2>
       <div id="wx-search-slot"></div>
       <p class="wx-small">Supports offline DD, DMS &amp; DDM coordinates or place names across Australia. Zero background polling.</p>
+    </div>
+
+    <div class="wx-sec" id="wx-snap-sec">
+      <h2>Snapshot</h2>
+      <button type="button" id="wx-snap-btn" class="wx-btn wx-snap-trigger" style="width:100%">&#128247; Save PNG snapshot</button>
+      <p class="wx-small" id="wx-snap-status" role="status" aria-live="polite">Saves the current view (map, clouds, wind, hazards) as a PNG with a source caption. Made on this device, no upload.</p>
     </div>
 
     <div class="wx-sec">
@@ -131,12 +137,12 @@
   </section>
 
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261227b"></script>
-  <script src="core/storage.js?v=20261227b"></script>
-  <script src="core/engine.js?v=20261227b"></script>
-  <script src="core/search.js?v=20261227b"></script>
-  <script src="core/quickrail.js?v=20261227b"></script>
-  <script src="core/lidar_lod.js?v=20261227b"></script>
-  <script src="weather.js?v=20261227b"></script>
+  <script src="core/rules.js?v=20261228a"></script>
+  <script src="core/storage.js?v=20261228a"></script>
+  <script src="core/engine.js?v=20261228a"></script>
+  <script src="core/search.js?v=20261228a"></script>
+  <script src="core/quickrail.js?v=20261228a"></script>
+  <script src="core/lidar_lod.js?v=20261228a"></script>
+  <script src="weather.js?v=20261228a"></script>
 </body>
 </html>

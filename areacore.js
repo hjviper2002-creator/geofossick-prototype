@@ -1,11 +1,11 @@
-/* GeoFossick Search this area core (v=20261227b, map-first additions v=20261227b). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20261228a, map-first additions v=20261228a). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261227b',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20261228a',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json();});}
 function load(){if(D)return Promise.resolve(D);if(DP)return DP;
   DP=Promise.all([jget('data/hotspots.geojson?v='+V),jget('data/hotspot_list.json?v='+V),jget('data/minocc_local.geojson?v='+V),jget('data/commodity_codes.json'),
@@ -176,7 +176,7 @@ function terrain(A,dem1m){var b=A.bb;
   var z=pickZ(b,dem1m.maxzoom||16,Math.max(dem1m.minzoom||10,10));
   return sample(A,dem1m,z,true).then(function(r){if(r.e&&r.miss<=r.n*0.1){r.res='1m';r.label=dem1m.label||'on-device 1 m LiDAR DEM';return r;}return fallback('1 m LiDAR tiles for this area are not cached on the phone');});}
 
-/* ===================== v=20261227b: map-first predictions (all on-device, in this worker) =====================
+/* ===================== v=20261228a: map-first predictions (all on-device, in this worker) =====================
    extras(A): recorded fossil localities, quartz-vein records and vegetation-stress anomalies inside the area (bundled, licence-checked data).
    predict(P): one DEM grid over the area -> slope, hillshade, curvature, priority-flood + D8 flow and accumulation, creeks snapped to GSQ watercourses,
      GSQ geology raster, vein raster; then predicted erosion points for the top hotspot cells, predicted fossil outcrop points from fossil-bearing units,

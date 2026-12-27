@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261227b">
+  <link rel="stylesheet" href="core/theme.css?v=20261228a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -38,6 +38,10 @@
     .nav-chk.nav-chk-err { flex-wrap: wrap; }
     .nav-pack-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
     .nav-pack-btn { min-height: 44px; }
+    .nav-qld-pack { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e9ecef; }
+    .nav-qld-pack-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .nav-qld-pack-st.ok { color: #1b6b2d; font-weight: 600; }
+    .nav-qld-pack-btn { min-width: 96px; min-height: 44px; }
     #nav-pack-status.ok { color: #1b6b2d; font-weight: 600; }
     .nav-regions { display: flex; flex-wrap: wrap; gap: 5px; }
     .nav-regions button { flex: 1 1 46%; min-height: 44px; padding: 5px 6px; border: 1px solid var(--gf-border); border-radius: 6px; background: #f5f1e7; font-size: 11.5px; cursor: pointer; }
@@ -228,7 +232,7 @@
   <button type="button" id="nav-gps-btn" class="nav-locate-btn" aria-label="My location" title="Show my location" aria-pressed="false" data-state="off">
     <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1.5v3.2M12 19.3v3.2M1.5 12h3.2M19.3 12h3.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
   </button>
-  <button type="button" id="nav-cov-chip" class="nav-cov-chip" hidden>⚠ Outside SEQ coverage: SEQ layers do not cover this spot (tap to hide)</button>
+  <button type="button" id="nav-cov-chip" class="nav-cov-chip" hidden>⚠ Outside Queensland / NSW coverage: Outdoor Adventure Oz layers do not cover this spot (tap to hide)</button>
 
   <aside id="nav-drawer" aria-label="Navigation controls">
     <div class="nav-drawer-hd"><b>Menu &amp; Options</b><button type="button" id="nav-drawer-close" aria-label="Close menu" title="Close menu">×</button></div>
@@ -262,7 +266,7 @@
         <option value="check_qpws">Check QPWS (308)</option>
       </select>
       <div id="nav-camp-legend" class="nav-sub" hidden></div>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_camp_sites"> <span class="nav-sw nav-sw-dot" style="background:#7c3aed;border:1.5px solid #d97b00"></span> Designated camping areas (142 QPWS/OSM)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_camp_sites"> <span class="nav-sw nav-sw-dot" style="background:#7c3aed;border:1.5px solid #d97b00"></span> Designated camping areas (142 QPWS/OSM SEQ + statewide QLD 1,019)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_day_use"> <span class="nav-sw nav-sw-dot" style="background:#0f766e"></span> Public day-use &amp; picnic areas (561)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_free_camps"> <span class="nav-sw nav-sw-dot" style="background:#4338ca"></span> Free gov / council camps (22)</label>
       <label class="nav-chk nav-chk-sub"><input type="checkbox" data-layer="seq_rest_areas"> <span class="nav-sw nav-sw-dot" style="background:#64748b"></span> Roadside rest areas (84 — overnight not stated)</label>
@@ -270,11 +274,11 @@
 
     <div class="nav-sec">
       <h2>Fishing Waters (SEQ)</h2>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_sips"> <span class="nav-sw" style="background:#0284c7"></span> SIPS stocked dams &amp; weirs (17 SEQ + 4 MD)</label>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_closures"> <span class="nav-sw" style="background:#be123c"></span> DAF QLD closures &amp; regulated waters (29)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_sips"> <span class="nav-sw" style="background:#0284c7"></span> SIPS stocked dams &amp; weirs (17 SEQ + 4 MD + 22 statewide QLD)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_closures"> <span class="nav-sw" style="background:#be123c"></span> DAF QLD closures &amp; regulated waters (29 SEQ + statewide barramundi &amp; Murray cod closed seasons)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_species"> <span class="nav-sw" style="background:#7e22ce"></span> Fishable creeks &amp; species grid (734 cells)</label>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_access"> <span class="nav-sw nav-sw-dot" style="background:#0d9488"></span> Boat ramps &amp; fishing access (523 points)</label>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_fha"> <span class="nav-sw" style="background:#0e7490"></span> Fish Habitat Areas — coastal/estuarine (28)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_access"> <span class="nav-sw nav-sw-dot" style="background:#0d9488"></span> Boat ramps &amp; fishing access (523 points SEQ + 312 statewide QLD)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fish_fha"> <span class="nav-sw" style="background:#0e7490"></span> Fish Habitat Areas — coastal/estuarine (28 SEQ + 68 statewide QLD)</label>
       <div id="nav-fish-legend" class="nav-sub" hidden></div>
     </div>
 
@@ -321,22 +325,23 @@
     </div>
 
     <div class="nav-sec" id="nav-water-sec">
-      <h2>💧 Waterholes &amp; Falls (SEQ)</h2>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_waterholes"> <span class="nav-sw nav-sw-dot" style="background:#1971c2"></span> Mapped waterholes, falls &amp; camps (SEQ, 2,040)</label>
+      <h2>💧 Waterholes &amp; Falls (Queensland)</h2>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_waterholes"> <span class="nav-sw nav-sw-dot" style="background:#1971c2"></span> Mapped waterholes, falls, camps, lookouts &amp; caves (SEQ, 2,040 + statewide QLD 4,640)</label>
       <div class="nav-wh-key" id="nav-wh-key-mapped" aria-label="Mapped waterholes colour key">
         <span><i class="nav-wh-dot" style="background:#1971c2"></i>Waterfalls &amp; rapids</span>
         <span><i class="nav-wh-dot" style="background:#22b8cf"></i>Waterholes &amp; swimming spots</span>
         <span><i class="nav-wh-dot" style="background:#7048e8"></i>Camps</span>
         <span><i class="nav-wh-dot" style="background:#495057"></i>Lookouts, viewpoints &amp; gorges</span>
       </div>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_undiscovered_waterholes"> <span class="nav-wh-ring" style="border-color:#f03e3e"></span> Undiscovered waterholes &amp; falls (SEQ, 420 unmapped candidates)</label>
+      <div class="nav-small" id="nav-cave-note"><b style="color:#7a4f2a">●</b> Brown dots: caves (statewide). Many are protected or on private land; never enter without cave experience, lights and permission.</div>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_undiscovered_waterholes"> <span class="nav-wh-ring" style="border-color:#f03e3e"></span> Undiscovered waterholes &amp; falls (SEQ, 420 + statewide QLD upland corridors 1,004 unmapped candidates)</label>
       <div class="nav-wh-key" id="nav-wh-key-undisc" aria-label="Undiscovered candidates colour key">
         <span><i class="nav-wh-ring" style="border-color:#f03e3e"></i>High-confidence waterfall / plunge pool</span>
         <span><i class="nav-wh-ring" style="border-color:#f783ac"></i>Medium waterfall / plunge-pool candidate</span>
         <span><i class="nav-wh-ring" style="border-color:#fcc419"></i>High / Medium creek waterhole / rockpool</span>
         <span><i class="nav-wh-ring" style="border-color:#adb5bd"></i>Exploratory gorge / drop</span>
       </div>
-      <div class="nav-small nav-wh-note">Hollow rings are <b>unmapped candidates</b> from a terrain + creek model (30 m DEM knickpoints and steep-drop-into-bench spots on QSpatial creeks, ≥300 m from every mapped waterhole or fall). Unverified on the ground — no depth or flow is measured. Solid dots are already mapped.</div>
+      <div class="nav-small nav-wh-note">Hollow rings are <b>unmapped candidates</b> from a terrain + creek model (30 m DEM knickpoints and steep-drop-into-bench spots on QSpatial creeks, ≥300 m from every mapped waterhole or fall). Unverified on the ground — no depth or flow is measured. Solid dots are already mapped. Statewide candidates cover the upland and escarpment corridors of Wide Bay–Burnett, Central QLD (Carnarvon, Expedition, Blackdown), Eungella and the Wet Tropics. Many sit in national parks (amber notice) or on private land: permission first. Creeks in gorges flash-flood after rain anywhere upstream.</div>
     </div>
 
     <div class="nav-sec">
@@ -346,10 +351,21 @@
       <label class="nav-chk"><input type="checkbox" data-layer="avoid" checked> <span class="gf-sw-avoid"></span> Avoid: routing hard no-go (official)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="streams" checked> Hydrology: QLD &amp; NSW watercourses / waterfalls</label>
       <label class="nav-chk"><input type="checkbox" data-layer="trails" checked> Bushwalking tracks, access points &amp; POIs</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="qld_walks"> <span class="nav-sw" style="background:#2b8a3e"></span> Bushwalks, Great Walks, MTB, trail-bike &amp; horse trails (statewide QLD outside SEQ, 2,430; SEQ uses the QPWS tracks layer above)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="qld_fire"> <span class="nav-sw" style="background:#e8590c"></span> Fire trails &amp; management tracks (statewide QLD, 91,500, access-labelled)</label>
+      <div class="nav-wh-key" id="nav-fire-key" aria-label="Fire trails and management tracks colour key">
+        <span><i class="nav-wh-dot" style="background:#e8590c"></i>Fire trail / firebreak (often gated)</span>
+        <span><i class="nav-wh-dot" style="background:#9c36b5"></i>Management / restricted (dashed: no public vehicles)</span>
+        <span><i class="nav-wh-dot" style="background:#8d5524"></i>4WD / track (public or access not stated)</span>
+        <span><i class="nav-wh-dot" style="background:#1971c2"></i>Permit required</span>
+        <span><i class="nav-wh-dot" style="background:#a61e4d"></i>Private (landholder permission)</span>
+        <span><i class="nav-wh-dot" style="background:#495057"></i>Closed</span>
+      </div>
+      <div class="nav-small">Statewide track layers load only the 1° tiles on screen (zoom 9+) and drop tiles you pan away from. Tap a track for its official access label.</div>
       <label class="nav-chk"><input type="checkbox" data-layer="roads" checked> Roads &amp; townships reference</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_climbing"> <span class="nav-sw nav-sw-dot" style="background:#64748b;border:1.5px solid #d97b00"></span> Rock climbing crags (SEQ, 13 sites)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_access"> SEQ trailheads &amp; access points (155)</label>
-      <label class="nav-chk"><input type="checkbox" data-layer="seq_fuel"> Fuel stations (SEQ, 1,168)</label>
+      <label class="nav-chk"><input type="checkbox" data-layer="seq_fuel"> Fuel stations (SEQ, 1,168 + statewide QLD 650)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_lgas"> SEQ council boundaries (14 LGAs)</label>
     </div>
 
@@ -380,6 +396,13 @@
       <div class="nav-small" style="margin-top:4px">Saves camping, fishing, climbing, speed camera zones, waterholes, trailheads, fuel and SEQ trail packs to this device (kept across app updates) so those layers work with no signal. Map tiles you have not viewed online still need a connection.</div>
     </div>
 
+    <div class="nav-sec" id="nav-qld-pack-sec">
+      <h2>Offline: Queensland Regional Packs</h2>
+      <div class="nav-small" style="margin-bottom:4px">Download only the regions you need. Each pack saves that region's statewide tiles (tracks, fire trails, waterholes, undiscovered candidates, fuel, camping, fishing) to this device; the SEQ pack above keeps working alongside.</div>
+      <div id="nav-qld-packs" role="status" aria-live="polite">Loading Queensland regions…</div>
+      <div id="nav-qld-tilestat" class="nav-small" style="margin-top:4px"></div>
+    </div>
+
     <div class="nav-sec">
       <h2>Shared Offline Cache</h2>
       <div id="nav-cache-info" class="nav-small">Reading shared 5 GB suite cache…</div>
@@ -408,17 +431,18 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261227b"></script>
-  <script src="core/storage.js?v=20261227b"></script>
-  <script src="core/engine.js?v=20261227b"></script>
-  <script src="core/search.js?v=20261227b"></script>
-  <script src="core/quickrail.js?v=20261227b"></script>
-  <script src="core/lidar_lod.js?v=20261227b"></script>
-  <script src="attr.js?v=20261227b"></script>
-  <script src="trails.js?v=20261227b"></script>
-  <script src="nav.js?v=20261227b"></script>
-  <script src="navsight.js?v=20261227b"></script>
-  <script src="core/trail_router.js?v=20261227b"></script>
-  <script src="navgo.js?v=20261227b"></script>
+  <script src="core/rules.js?v=20261228a"></script>
+  <script src="core/storage.js?v=20261228a"></script>
+  <script src="core/engine.js?v=20261228a"></script>
+  <script src="core/search.js?v=20261228a"></script>
+  <script src="core/quickrail.js?v=20261228a"></script>
+  <script src="core/lidar_lod.js?v=20261228a"></script>
+  <script src="attr.js?v=20261228a"></script>
+  <script src="trails.js?v=20261228a"></script>
+  <script src="core/qld_tiles.js?v=20261228a"></script>
+  <script src="nav.js?v=20261228a"></script>
+  <script src="navsight.js?v=20261228a"></script>
+  <script src="core/trail_router.js?v=20261228a"></script>
+  <script src="navgo.js?v=20261228a"></script>
 </body>
 </html>

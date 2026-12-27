@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261227b).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261228a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261227b';
+  var V = '20261228a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -342,6 +342,39 @@
       stopOrbit();
     }
   }
+
+  /* ==== 20261228a: Save PNG snapshot. Captures the WebGL canvas inside a render callback (no preserveDrawingBuffer cost
+     on every frame), composites the wind-streamline canvas and a caption, and downloads it on-device. ==== */
+  function savePngSnapshot() {
+    var st = document.getElementById('wx-snap-status');
+    return new Promise(function (resolve) {
+      var finish = function (res) { window.__wxLastSnapshot = res; if (st) st.textContent = res.ok ? 'Saved ' + res.name + ' (' + res.width + '×' + res.height + ', ' + Math.round(res.bytes / 1024) + ' KB).' : 'Snapshot failed: ' + res.error; resolve(res); };
+      var grab = function () {
+        try {
+          var gl = map.getCanvas(), W = gl.width, H = gl.height, line = Math.max(28, Math.round(Math.min(W, H) * 0.06));
+          var c = map.getCenter(), d = new Date(), stamp = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+          var parts = ['GeoFossick 3D Weather', stamp + ' AEST', c.lat.toFixed(4) + ', ' + c.lng.toFixed(4), '+' + (state.hourOffset || 0) + ' h forecast', 'Open-Meteo (CC BY 4.0)', 'BoM', 'basemap credits in app'];
+          var mc = document.createElement('canvas').getContext('2d'), font = '600 ' + Math.round(line * 0.42) + 'px system-ui, sans-serif'; mc.font = font;
+          var lines = [], cur = '';
+          parts.forEach(function (t) { var nx = cur ? cur + ' · ' + t : t; if (cur && mc.measureText(nx).width > W - 16) { lines.push(cur); cur = t; } else cur = nx; }); if (cur) lines.push(cur);
+          var cap = line * lines.length;
+          var out = document.createElement('canvas'); out.width = W; out.height = H + cap;
+          var cx = out.getContext('2d'); cx.fillStyle = '#e9e4d8'; cx.fillRect(0, 0, W, H + cap);
+          cx.drawImage(gl, 0, 0, W, H);
+          if (windCanvas && !windCanvas.hidden && windCanvas.width) cx.drawImage(windCanvas, 0, 0, W, H);
+          cx.fillStyle = '#2B2015'; cx.fillRect(0, H, W, cap); cx.fillStyle = '#fbf6e8'; cx.font = font; cx.textBaseline = 'middle';
+          lines.forEach(function (t, i) { cx.fillText(t, 8, H + line * i + line / 2); });
+          var url = out.toDataURL('image/png'), name = 'geofossick-weather-' + stamp.replace(/[: ]/g, '-') + '.png';
+          var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+          finish({ ok: true, name: name, width: out.width, height: out.height, bytes: Math.round((url.length - 22) * 3 / 4), dataUrlPrefix: url.slice(0, 22), at: Date.now() });
+        } catch (err) { finish({ ok: false, error: (err && err.name === 'SecurityError') ? 'a map layer does not allow image export (CORS). Switch base layer and try again.' : String(err && err.message || err) }); }
+      };
+      map.once('render', grab); map.triggerRepaint();
+      setTimeout(function () { if (!window.__wxLastSnapshot || Date.now() - (window.__wxLastSnapshot.at || 0) > 3000) { map.off('render', grab); grab(); } }, 2500);
+    });
+  }
+  window.wxSavePng = savePngSnapshot;
+  [].forEach.call(document.querySelectorAll('.wx-snap-trigger'), function (b) { b.addEventListener('click', function () { b.disabled = true; savePngSnapshot().then(function () { b.disabled = false; }); }); });
 
   /* ==== Extract hourly snapshot (0..48 h) from the single Open-Meteo payload ==== */
   var PRESET_HOURS = [0, 3, 6, 12, 24, 48];

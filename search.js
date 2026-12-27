@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261227b';
+  const V = '20261228a';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -341,7 +341,10 @@
     const inp = $('srchInput');
     inp.addEventListener('input', () => renderAuto(inp.value));
     inp.addEventListener('focus', () => renderAuto(inp.value === (S && S.label) ? '' : inp.value));
-    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { const b = $('srchAuto').querySelector('.ac'); if (b) select(b.dataset.id); } if (ev.key === 'Escape') hideAuto(); });
+    /* 20261228a: coordinates typed into the main search fly straight there (offline parser, red pin + popup) */
+    const coordGo = v => { const L = window.gfLocSearch, P = window.__gfLocSearch; const c = L && L.parseCoords ? L.parseCoords(v) : null; if (!c || !P) return false; hideAuto(); P.selectResult(c); window.__srchCoordHit = c; return true; };
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') { if (coordGo(inp.value)) { ev.preventDefault(); return; } const b = $('srchAuto').querySelector('.ac'); if (b) select(b.dataset.id); } if (ev.key === 'Escape') hideAuto(); });
+    const sf = inp.form; if (sf) sf.addEventListener('submit', ev => { if (coordGo(inp.value)) ev.preventDefault(); });
     $('srchBrowse').onclick = () => { if ($('srchAuto').style.display === 'block') hideAuto(); else renderAuto(''); };
     $('srchClear').onclick = clear;
     $('srchOnly').onchange = () => { if (S) { applyMap(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh(); } };

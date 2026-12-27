@@ -76,6 +76,7 @@ const OVERLAYS = [
   { id: 'nsw_drill', name: 'NSW mineral drillholes (GSNSW)', kind: 'wfs', minzoom: 10, url: PGW, typeName: 'drilling:drilling_drillholes_minerals',
     paint: { 'circle-radius': 4, 'circle-color': '#1971c2', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#2b2b2b' }, attr: ATTR_NSW },
   { id: 'nsw_titles', name: 'NSW exploration & mining titles (GSNSW)', kind: 'tile', tileSize: 512, opacity: .6, minzoom: 8, url: wmsT(PGW, 'mining-and-exploration:titles_title_granted,mining-and-exploration:titles_title_applications'), attr: ATTR_NSW },
+  { id: 'active_mines', name: 'Active mines & quarries (operating + care and maintenance, QLD) — no entry', kind: 'gj', style: 'mines', url: 'data/active_mines_quarries.geojson', attr: 'Active mines & quarries: © State of Queensland (GSQ MinOcc), CC BY 4.0' },
   { id: 'nsw_tenure', name: 'NSW protected land: NPWS estate & State forests (amber)', kind: 'gj', style: 'tenure', url: 'data/nsw/tenure_nsw.geojson', attr: ATTR_NSW },
   { id: 'nsw_landten', name: 'NSW Land Tenure (DPIRD, Dec 2024): parks, State forest, Crown, leasehold, private (amber)', kind: 'gj', style: 'landten', url: 'data/nsw/landtenure_nsw.geojson', attr: ATTR_DPIRD },
   { id: 'nsw_lga', name: 'Tenterfield Shire (NSW download region)', kind: 'gj', style: 'outline', url: 'data/nsw/tenterfield_lga.geojson', attr: ATTR_SIX },
@@ -86,7 +87,7 @@ const OVERLAYS = [
 // layer-menu categories: [id, title, open by default, overlay ids in menu order]
 const CATS = [
   ['hot', 'Hotspots', true, ['hotspot', 'unworked']],
-  ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp', 'nsw_geol', 'nsw_minocc', 'nsw_drill']],
+  ['geo', 'Geology & minerals', false, ['geology', 'minocc', 'bh', 'gamin', 'amp', 'active_mines', 'nsw_geol', 'nsw_minocc', 'nsw_drill']],
   ['land', 'Land & access', false, ['fossick', 'tenure', 'parks', 'avoid', 'nsw_tenure', 'nsw_landten', 'nsw_titles', 'nsw_lga']],
   ['water', 'Water & tracks', false, ['streams', 'trails', 'nsw_hydro', 'nsw_poi']],
   ['ref', 'Reference', true, ['roads', 'towns']],
@@ -202,14 +203,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261227b'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261228a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261227b'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261228a'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -289,7 +290,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261227b');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261228a');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(gj); o.count = gj.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells'; setStat(o.id, o.visible ? 'ok' : 'off'); });
   } catch (e) { console.error('hotspots', e); OVERLAYS.filter(o => o.kind === 'hot').forEach(o => setStat(o.id, 'err')); }
@@ -326,6 +327,11 @@ function addOverlays() {
         map.addLayer({ id: 'ov-' + o.id + '-line', type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#d97b00', 'line-width': ['case', ['==', ['get', 'p'], 1], 1.5, .8] } });
         map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 11, layout: { visibility: v, 'text-field': ['concat', ['get', 't'], '\n', ['get', 'lab']], 'text-size': 10, 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#7a4300', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
         o.layers = ['ov-' + o.id, 'ov-' + o.id + '-line', 'ov-' + o.id + '-lbl'];
+      } else if (o.style === 'mines') { /* 20261228a: ACTIVE work sites. Squared-off dark-ringed dots (crimson mine, violet quarry, black coal; grey = care and maintenance), unlike the historic AMP openings */
+        const kc = ['match', ['get', 'st'], 'care_maintenance', '#868e96', ['match', ['get', 'k'], 'quarry', '#6741d9', 'coal', '#212529', '#c2255c']];
+        map.addLayer({ id: 'ov-' + o.id, type: 'circle', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3, 10, 6, 15, 10], 'circle-color': kc, 'circle-stroke-width': 2.5, 'circle-stroke-color': '#ffd43b', 'circle-pitch-alignment': 'map' } });
+        map.addLayer({ id: 'ov-' + o.id + '-lbl', type: 'symbol', source: 'ov-' + o.id, minzoom: 10, layout: { visibility: v, 'text-field': ['concat', '⚒ ', ['get', 'n']], 'text-size': 11, 'text-offset': [0, 1.2], 'text-anchor': 'top', 'text-font': ['Open Sans Regular,Arial Unicode MS Regular'] }, paint: { 'text-color': '#5c0a2a', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
+        o.layers = ['ov-' + o.id, 'ov-' + o.id + '-lbl'];
       } else if (o.style === 'outline') {
         map.addLayer({ id: 'ov-' + o.id, type: 'line', source: 'ov-' + o.id, layout: { visibility: v }, paint: { 'line-color': '#5c4b8a', 'line-width': 2, 'line-dasharray': [3, 2] } });
       } else {
@@ -372,6 +378,15 @@ map.on('dragstart', lpCancel); map.on('zoomstart', lpCancel); map.on('rotatestar
 map.getCanvasContainer().addEventListener('contextmenu', ev => ev.preventDefault());
 // a normal tap closes an open info popup (but not the release of the long-press that opened it)
 map.on('click', () => { if ((window.gfTrr && gfTrr.eatClick()) || (window.gfRB && gfRB.eatClick()) || (window.gfArea && gfArea.eatClick()) || (window.gfPins && gfPins.eatClick())) return; if (lpFired) { lpFired = false; return; } if (infoPopup) { infoPopup.remove(); infoPopup = null; } });
+function activeMineHtml(p) {
+  const m = window.__activeMinesMeta || {}, KN = { quarry: 'Active quarry', coal: 'Active coal mine', mine: 'Active mine' };
+  const st = p.st === 'care_maintenance' ? 'Care and maintenance (not producing, still a controlled mine site)' : 'Operating';
+  const rows = [['Status', st], ['Main commodity', p.c], ['All commodities', p.all], ['Workings', p.exp], ['Deposit size', p.size], ['Locality', p.loc], ['Location accuracy', p.acc_m != null ? p.acc_m + ' m' : null], ['GSQ site no.', p.site_no], ['Record updated', p.rec]].filter(r => r[1] != null && r[1] !== '');
+  return '<div class="gf-item gf-active-mine" data-active-mine="1"><b>' + hesc(p.n) + '</b> (' + (KN[p.k] || 'Active mine') + ')'
+    + '<div class="gf-protect gf-private" role="note" data-nodismiss="1">⛔ <b>Active work site: no entry, no fossicking, no trespass.</b> Blasting, haul trucks, deep pits and unstable faces. This is NOT a historic or abandoned mine; ask the operator, never enter.</div>'
+    + '<table class="small">' + rows.map(r => '<tr><td>' + hesc(r[0]) + '</td><td>' + hesc(String(r[1])) + '</td></tr>').join('') + '</table>'
+    + '<div class="gf-loc-attr small">Source: Geological Survey of Queensland MinOcc (operating mines, coal mines, care and maintenance), © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '.</div></div>';
+}
 async function showInfo(e) {
   const hits = [];
   const circ = OVERLAYS.filter(o => (o.kind === 'query' || o.kind === 'wfs' || o.kind === 'gj') && o.visible).map(o => 'ov-' + o.id).concat(['ov-fossick', 'ov-qfes', 'srch-occ'].filter(l => map.getLayer(l) && map.getLayoutProperty(l, 'visibility') === 'visible'));
@@ -380,6 +395,7 @@ async function showInfo(e) {
   const tRank = l => l === 'ov-nsw_tenure' ? 2 : l === 'ov-nsw_landten' ? 1 : 0;
   fs.sort((a, b) => tRank(b.layer.id) - tRank(a.layer.id)); /* protected label always shown first, then the NSW tenure class */
   fs.slice(0, 5).forEach(f => hits.push(f.layer.id === 'ov-nsw_landten' ? '<div class="gf-item" data-landten="1"><b>' + hesc(f.properties.t) + '</b> (NSW Land Tenure, DPIRD)' + (f.properties.p === 1 ? '<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' : '<div class="gf-protect gf-private" role="note" data-nodismiss="1">🔒 <b>' + hesc(f.properties.lab.replace(/^./, c => c.toUpperCase())) + '</b>. Landholder\'s, leaseholder\'s or the Crown land manager\'s permission is needed before entering or collecting. Observe only until you have it.</div>') + (window.gfSrc ? gfSrc('nsw_landten') : '') + '</div>'
+    : f.layer.id === 'ov-active_mines' ? activeMineHtml(f.properties)
     : f.layer.id === 'ov-nsw_tenure' ? '<div class="gf-item"><b>' + hesc(f.properties.n) + '</b> (' + hesc(f.properties.t) + ', NSW)<div class="gf-protect" role="note" data-nodismiss="1">🛡 <b>Protected land</b>. Observe and identify only, specimen removal prohibited. Visible and passable for routing; never green.</div>' + (window.gfSrc ? gfSrc(f.properties.src || 'nsw_tenure', { date: f.properties.asof }) : '') + '</div>'
     : `<div class="gf-item"><b>${f.layer.id.replace('ov-', '')}${f.properties.kind ? ' – ' + f.properties.kind : ''}</b>${fmt(f.properties)}${window.gfSrc ? gfSrc(gfSrcLayer(f.layer.id)) : ''}</div>`));
   const c = map.getCanvas(), b = map.getBounds();
@@ -399,7 +415,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261227b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261228a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -415,6 +431,7 @@ const OV_TXT = {
   avoid: 'Hard no-go for routing only (red and black hatch). Hotspots and predictions inside are still shown. Official sources only.',
   streams: 'Watercourses and waterbodies (Queensland hydrography).',
   trails: 'QPWS walking tracks.',
+  active_mines: 'ACTIVE mines and quarries (GSQ MinOcc, CC BY 4.0). Crimson = operating mine, violet = quarry, black = coal, grey = care and maintenance; all ringed yellow. Private work sites: no entry, no fossicking, no trespass. Historic workings are the separate AMP layer.',
 };
 function legRows(id) {
   if (id === 'parks') return [[KS.sw ? KS.sw() : '<i class="ks ks-prot"></i>', 'National parks, conservation parks, State forests and reserves (amber: observe and identify only)']];
@@ -441,6 +458,7 @@ function keyEntries() {
     nsw_tenure: () => ['NSW protected land (NPWS estate, State forests)', [[KS.fill('#ffb000', '#d97b00', .25), 'Amber: national parks, nature reserves, State conservation areas and State forests. Observe and identify only, specimen removal prohibited. Passable for routing; never green.']]],
     nsw_landten: () => ['NSW Land Tenure (DPIRD, Dec 2024)', [[KS.fill('#ffb000', '#d97b00', .3), 'Darker amber: National Park and State Forest. Observe and identify only, specimen removal prohibited.'], [KS.fill('#f59f00', '#d97b00', .14), 'Light amber: Private, Crownland-Leasehold, Crownland-Other, Unresolved Tenure. Permission needed (landholder, leaseholder or Crown land manager). Never green.']], 'Official tenure class shown verbatim. Data version Dec 2024.'],
     nsw_lga: () => ['Tenterfield Shire (NSW)', [[KS.sym('┄'), 'Dashed purple: the Tenterfield Shire LGA boundary used for the NSW download region.']]],
+    active_mines: () => ['Active mines & quarries (no entry)', [[KS.dot('#c2255c'), 'Operating mine'], [KS.dot('#6741d9'), 'Operating quarry (rock, gravel, sand, stone, lime, clay)'], [KS.dot('#212529'), 'Operating coal mine'], [KS.dot('#868e96'), 'Care and maintenance']], OV_TXT.active_mines + ' Data as of ' + ((window.__activeMinesMeta || {}).data_as_of || '2026-12-28') + '.'],
     nsw_poi: () => ['NSW points of interest', [[KS.dot('#0b7285'), 'Lookouts, camping and picnic areas, rest areas, waterfalls, historic sites, quarries, peaks (NSW Spatial Services).']]],
     nsw_minocc: () => ['NSW mineral occurrences (GSNSW)', [[KS.dot('#e8590c'), 'Recorded NSW mineral occurrence (dark ring). Press and hold for details.']]],
     nsw_drill: () => ['NSW mineral drillholes (GSNSW)', [[KS.dot('#1971c2'), 'NSW mineral drillhole (dark ring).']]],
@@ -491,7 +509,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261227b'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261228a'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

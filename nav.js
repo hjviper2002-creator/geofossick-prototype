@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261227b).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261227b';
+  var V = '20261228a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -37,6 +37,11 @@
     { name: 'QLD Watercourses & Bodies (Hydrography)', source: E.ATTR_QLD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: 'live' },
     { name: 'NSW NPWS Estate, DPIRD Land Tenure & POIs', source: E.ATTR_NSW + ' / ' + E.ATTR_DPIRD, licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2024-12 / 2026-12-16' },
     { name: 'Official Avoid Zones (Defence, Prohibited, Open Shafts)', source: 'Geoscience Australia; State of Queensland', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
+    { name: 'QLD statewide walking, Great Walk, MTB, trail-bike & horse trails (QPWS)', source: E.ATTR_QLD + ' (QPWS recreation layers)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
+    { name: 'QLD statewide fire trails & management tracks (QPWS park roads + QSpatial tracks)', source: E.ATTR_QLD + ' (QPWS park roads; Queensland roads and tracks)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
+    { name: 'QLD statewide waterholes, falls, camps, lookouts & caves', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-28' },
+    { name: 'QLD statewide undiscovered waterhole candidates (rel27a DEM knickpoint model)', source: 'Derived from Geoscience Australia SRTM 1" DEM-H & QLD hydrography (CC BY 4.0)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
+    { name: 'QLD statewide fuel, QPWS camping, SIPS, boat ramps, FHAs & closed seasons', source: 'OpenStreetMap contributors (ODbL 1.0); ' + E.ATTR_QLD + ' (QPWS, DAF Fisheries)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
     { name: 'SEQ Waterholes, Falls, Camps & Trailheads (Outdoor Adventure Oz)', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
     { name: 'Undiscovered Waterholes & Falls (SEQ terrain/hydrology model, unverified)', source: 'GeoFossick model from QSpatial Watercourse lines & Water bodies (State of Queensland), AWS Terrain Tiles DEM (SRTM / Geoscience Australia), DEA WOfS (Geoscience Australia), RDMW gauging stations & QPWS estate (State of Queensland)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-27' },
     { name: 'SEQ Fuel Stations & Trail Packs (r31, r30, r20_w)', source: 'QPWS / QLD Roads & Tracks (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-20' },
@@ -91,10 +96,15 @@
   }
 
   // Parse optional ?lat=&lon=&zoom= deep links (e.g. from Log app "Open in Adventure Oz")
+  /* 20261228a: coordinate deep links ?lat=&lng=&z=&label= (also ?lat=&lon=&zoom=) fly to the spot and drop a labelled red pin */
   var params = new URLSearchParams(location.search || '');
-  var startLat = params.get('lat') ? Number(params.get('lat')) : -26.69;
-  var startLon = params.get('lon') ? Number(params.get('lon')) : 152.96;
-  var startZoom = params.get('zoom') ? Number(params.get('zoom')) : (params.get('lat') ? 13 : 10);
+  var dlLat = parseFloat(params.get('lat')), dlLon = parseFloat(params.get('lng') || params.get('lon') || params.get('long'));
+  var dlZoom = parseFloat(params.get('z') || params.get('zoom'));
+  var deepLink = (isFinite(dlLat) && isFinite(dlLon) && dlLat >= -45 && dlLat <= -9 && dlLon >= 112 && dlLon <= 155) ? { lat: dlLat, lon: dlLon, zoom: isFinite(dlZoom) ? Math.max(3, Math.min(19, dlZoom)) : 14, label: (params.get('label') || '').slice(0, 80) } : null;
+  window.__navDeepLink = deepLink;
+  var startLat = deepLink ? deepLink.lat : -26.69;
+  var startLon = deepLink ? deepLink.lon : 152.96;
+  var startZoom = deepLink ? deepLink.zoom : 10;
 
   var map = window.navMap = new maplibregl.Map({
     container: 'nav-map',
@@ -117,23 +127,25 @@
     streams: ['lyr-streams-qld', 'lyr-streams-nsw'],
     trails: ['lyr-trails-qld', 'lyr-poi-nsw'],
     roads: ['lyr-roads', 'lyr-towns'],
-    seq_waterholes: ['lyr-seq-waterholes'],
-    seq_undiscovered_waterholes: ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot'],
+    seq_waterholes: ['lyr-seq-waterholes', 'lyr-qld-water'],
+    seq_undiscovered_waterholes: ['lyr-seq-undisc-halo', 'lyr-seq-undisc', 'lyr-seq-undisc-dot', 'lyr-qld-undisc-halo', 'lyr-qld-undisc', 'lyr-qld-undisc-dot'],
+    qld_walks: ['lyr-qld-walks', 'lyr-qld-walks-lbl'],
+    qld_fire: ['lyr-qld-fire', 'lyr-qld-fire-lbl'],
     seq_access: ['lyr-seq-access'],
-    seq_fuel: ['lyr-seq-fuel'],
+    seq_fuel: ['lyr-seq-fuel', 'lyr-qld-fuel'],
     seq_lgas: ['lyr-seq-lgas'],
     seq_climbing: ['lyr-seq-climbing', 'lyr-seq-climbing-lbl'],
     seq_cameras: ['lyr-seq-cameras'],
     seq_park_camping: ['lyr-seq-park-camping-fill', 'lyr-seq-park-camping-line'],
-    seq_camp_sites: ['lyr-seq-camp-sites'],
+    seq_camp_sites: ['lyr-seq-camp-sites', 'lyr-qld-camp'],
     seq_day_use: ['lyr-seq-day-use'],
     seq_free_camps: ['lyr-seq-free-camps'],
     seq_rest_areas: ['lyr-seq-rest-areas'],
-    seq_fish_sips: ['lyr-seq-fish-sips-fill', 'lyr-seq-fish-sips-line', 'lyr-seq-fish-sips-pt'],
-    seq_fish_closures: ['lyr-seq-fish-closures'],
+    seq_fish_sips: ['lyr-seq-fish-sips-fill', 'lyr-seq-fish-sips-line', 'lyr-seq-fish-sips-pt', 'lyr-qld-fish-sips'],
+    seq_fish_closures: ['lyr-seq-fish-closures', 'lyr-qld-fish-closure'],
     seq_fish_species: ['lyr-seq-fish-species-fill', 'lyr-seq-fish-species-line'],
-    seq_fish_access: ['lyr-seq-fish-access'],
-    seq_fish_fha: ['lyr-seq-fish-fha-fill', 'lyr-seq-fish-fha-line']
+    seq_fish_access: ['lyr-seq-fish-access', 'lyr-qld-fish-ramp'],
+    seq_fish_fha: ['lyr-seq-fish-fha-fill', 'lyr-seq-fish-fha-line', 'lyr-qld-fish-fha-fill', 'lyr-qld-fish-fha-line']
   };
   var LAYER_TO_GROUP = {};
   Object.keys(LAYER_GROUPS).forEach(function (g) { LAYER_GROUPS[g].forEach(function (l) { LAYER_TO_GROUP[l] = g; }); });
@@ -508,10 +520,6 @@
       paint: { 'line-color': '#1d5b79', 'line-width': 4, 'line-dasharray': [2, 1.2] }
     });
 
-    // Pin target if launched with ?lat=&lon=
-    if (params.get('lat') && params.get('lon')) {
-      addMarker([startLon, startLat], '#6b4423', params.get('label') || 'Opened location');
-    }
 
     updateCredits();
     if (window.gfLocSearch) {
@@ -520,6 +528,9 @@
         map: map,
         showRouteHere: true,
         onSelect: function () {
+          /* 20261228a: a selected place is never hidden under the Source popover */
+          var sp = document.getElementById('nav-src-pop'), sb = document.getElementById('nav-src-btn');
+          if (sp && !sp.hidden) { sp.hidden = true; if (sb) { sb.setAttribute('aria-expanded', 'false'); sb.textContent = 'Source ▸'; } }
           if (window.innerWidth < 700) {
             var dr = document.getElementById('nav-drawer');
             var tb = document.getElementById('nav-toggle-drawer');
@@ -535,6 +546,22 @@
           if (window.gfNavGo) window.gfNavGo.routeTo([res.lon, res.lat], res.label || null);
         }
       });
+    }
+    if (deepLink) {
+      var dl = window.gfLocSearch ? window.gfLocSearch.deepLinkResult(deepLink) : null;
+      if (dl && window.__navLocSearch) window.__navLocSearch.selectResult(dl);
+      else addMarker([deepLink.lon, deepLink.lat], '#c92a2a', deepLink.label || 'Opened location');
+      window.__navDeepLinkPinned = { lat: deepLink.lat, lon: deepLink.lon, zoom: deepLink.zoom, label: deepLink.label };
+    }
+    /* 20261228a: statewide Queensland viewport tiles (core/qld_tiles.js, nav.html only) */
+    if (window.gfQldTiles) {
+      var qOn = [].slice.call(document.querySelectorAll('#nav-drawer input[data-layer]')).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.layer; });
+      window.gfQldTiles.init(map, { esc: R.esc, popSrc: popSrc, groupsOn: qOn,
+        waterColorExpr: ['match', ['get', 'k'], 'cave', '#7a4f2a'].concat(WH_MAPPED_COLOR_EXPR.slice(2)),
+        uwhColorExpr: UWH_COLOR_EXPR,
+        onData: function (id, fc) { SRCDOC[id] = fc; },
+        toast: function (m, k) { if (E && E.toast) E.toast(m, { kind: k || 'warn', id: 'qld-tiles' }); } }).then(function () { renderQldPacks(); });
+      qOn.forEach(function (g) { (LAYER_GROUPS[g] || []).forEach(function (l) { if (/^lyr-qld-/.test(l) && map.getLayer(l)) map.setLayoutProperty(l, 'visibility', 'visible'); }); });
     }
     window.__navReady = true;
   });
@@ -617,18 +644,28 @@
     'lyr-seq-waterholes',
     'lyr-seq-access',
     'lyr-seq-fuel',
+    'lyr-qld-undisc',
+    'lyr-qld-water',
+    'lyr-qld-fuel',
+    'lyr-qld-camp',
+    'lyr-qld-fish-sips',
+    'lyr-qld-fish-ramp',
     'lyr-poi-nsw'
   ];
   var LINE_LAYERS = [
     'lyr-seq-fish-closures',
     'gf-trails-graded',
-    'gf-trails-base'
+    'gf-trails-base',
+    'lyr-qld-walks',
+    'lyr-qld-fire'
   ];
   var POLY_LAYERS = [
     'lyr-seq-fish-sips-fill',
     'lyr-seq-fish-fha-fill',
     'lyr-seq-fish-species-fill',
-    'lyr-seq-park-camping-fill'
+    'lyr-seq-park-camping-fill',
+    'lyr-qld-fish-fha-fill',
+    'lyr-qld-fish-closure'
   ];
   var poiPopup = null;
   var poiShownAt = 0;
@@ -862,6 +899,26 @@
         coords + popSrc(p.attribution || SRCX.fish.source, p.licence || 'CC BY 4.0', asOfFor(layerId), p.plan_url);
     }
 
+    // 20261228a: statewide Queensland tiles (same colour keys and popups as the SEQ layers, statewide sources)
+    if (layerId && layerId.indexOf('lyr-qld-') === 0 && window.gfQldTiles) {
+      if (layerId === 'lyr-qld-undisc') return uwhPopupHtml(p, coords);
+      if (layerId === 'lyr-qld-water') {
+        var qg = p.k === 'cave' ? null : (WH_MAPPED_KIND[p.k] || '');
+        return '<b>' + esc(p.name || 'Outdoor POI') + '</b>' +
+          (qg ? '<div style="margin:3px 0"><span class="nav-badge" style="background:' + WH_MAPPED_COLOURS[qg] + '">' + esc(WH_MAPPED_LABEL[qg]) + '</span></div>' : (p.k === 'cave' ? '<div style="margin:3px 0"><span class="nav-badge" style="background:#7a4f2a">Cave (mapped name or entrance)</span></div><div class="nav-small">Caves can be unstable, flood fast and shelter bats: do not enter without the right gear and the land manager’s OK.</div>' : '')) +
+          (p.k ? '<div>' + esc(String(p.k).replace(/_/g, ' ')) + (p.toilets ? ' · toilets: ' + esc(p.toilets) : '') + (p.drinking_water ? ' · water: ' + esc(p.drinking_water) : '') + '</div>' : '') +
+          (p.lga ? '<div class="nav-small">' + esc(p.lga) + '</div>' : '') + '<div class="nav-small">Source: ' + esc(p.src || '') + ' (' + esc(p.licence || '') + ')</div>' +
+          coords + window.gfQldTiles.popSrcFor('water', p.osm ? 'https://www.openstreetmap.org/' + p.osm : 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Location/QldPlaceNames/MapServer/0');
+      }
+      if (layerId === 'lyr-qld-fuel') {
+        return '<b>' + esc(p.name || p.brand || 'Fuel Station') + '</b>' +
+          (p.diesel || p.hours ? '<div>' + (p.diesel ? 'Diesel: ' + esc(p.diesel) : '') + (p.hours ? ' · ' + esc(p.hours) : '') + '</div>' : '') +
+          '<div class="nav-small">Live bowser prices are not shown: the QLD Fuel Price Reporting feed needs a registered publisher token.</div>' +
+          coords + window.gfQldTiles.popSrcFor('fuel', 'https://www.openstreetmap.org/copyright');
+      }
+      var qh = window.gfQldTiles.popupHtml(layerId, p, ll);
+      if (qh) return qh;
+    }
     // Existing SEQ & NSW POIs
     if (layerId === 'lyr-seq-undisc') {
       return uwhPopupHtml(p, coords);
@@ -949,7 +1006,7 @@
     if (poiPopup) { try { poiPopup.remove(); } catch (_) {} }
     // 20261227a: undiscovered candidate popups open scrolled to the top (no auto-focus jump to a link further down) and scroll
     // inside their own body (an inner scroller avoids a grey compositing band below an overflowing popup on phones)
-    var isUwh = !!(best.layer && best.layer.id === 'lyr-seq-undisc');
+    var isUwh = !!(best.layer && (best.layer.id === 'lyr-seq-undisc' || best.layer.id === 'lyr-qld-undisc'));
     poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, focusAfterOpen: !isUwh, className: isUwh ? 'nav-uwh-popup' : '' })
       .setLngLat([ll.lng, ll.lat])
       .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll) + dirBtn(ll, best.properties || {})).addTo(map);
@@ -1087,7 +1144,7 @@
 
   /* 20261227b H7: true multi-select activity modes. Each mode owns the layers it switched on; turning a mode off hides only
      the layers no other active mode needs, and a box the user ticks or unticks by hand is theirs (modes leave it alone). */
-  var MODE_LAYERS = { walk: [], '4wd': [], bike: [], camp: ['seq_camp_sites', 'seq_free_camps'], climb: ['seq_climbing'],
+  var MODE_LAYERS = { walk: ['qld_walks'], '4wd': ['qld_fire'], bike: ['qld_walks'], camp: ['seq_camp_sites', 'seq_free_camps'], climb: ['seq_climbing'],
     water: ['seq_waterholes', 'seq_undiscovered_waterholes'], fish: ['seq_fish_sips', 'seq_fish_closures', 'seq_fish_access'], fuel: ['seq_fuel'] };
   var TRAIL_MODES = ['walk', '4wd', 'bike'];
   var activeModes = state.activeModes = {}, modeOwned = window.__navModeOwned = {}, gradingByMode = false;
@@ -1115,7 +1172,7 @@
   }
   window.navSetMode = setMode;
   /* 20261227b H6: a mode that finds nothing in the current view says so, names the nearest spot and offers to show it */
-  var MODE_NAME = { camp: 'camping spots', climb: 'climbing crags', water: 'waterholes or falls', fish: 'fishing spots', fuel: 'fuel stations' };
+  var MODE_NAME = { walk: 'walking tracks', '4wd': '4WD or fire trails', bike: 'bike trails', camp: 'camping spots', climb: 'climbing crags', water: 'waterholes or falls', fish: 'fishing spots', fuel: 'fuel stations' };
   function featPt(f) { var g = f && f.geometry; if (!g) return null; var c = g.coordinates; while (c && Array.isArray(c[0])) c = c[0]; return c && typeof c[0] === 'number' ? c : null; }
   function modeFeedback(mode) {
     var groups = MODE_LAYERS[mode], t0 = Date.now();
@@ -1505,6 +1562,7 @@
 
   function setLayerGroup(group, on) {
     ensureSeqLayer(group, on);
+    if (window.gfQldTiles) window.gfQldTiles.setGroup(group, on);
     var v = on ? 'visible' : 'none';
     var mapIds = LAYER_GROUPS;
     (mapIds[group] || []).forEach(function (lid) {
@@ -1650,6 +1708,36 @@
     }).then(function () { if (packBtn) packBtn.disabled = false; return renderPackStatus(); });
   }
   window.navSeqPack = { download: downloadSeqPack, status: renderPackStatus };
+  /* 20261228a: Queensland regional offline packs (statewide viewport tiles, gf-packs-v1, survive app updates) */
+  function renderQldPacks() {
+    var box = document.getElementById('nav-qld-packs'); if (!box || !window.gfQldTiles) return Promise.resolve();
+    return window.gfQldTiles.loadIndex().then(function (ix) {
+      return Promise.all(ix.regions.map(function (r) { return window.gfQldTiles.regionState(r.id); })).then(function (st) {
+        var by = {}; st.forEach(function (x) { by[x.id] = x; });
+        window.__navQldPackState = by;
+        box.innerHTML = ix.regions.map(function (r) {
+          var s = by[r.id] || { have: 0, files: r.files + 1 }, full = s.have >= s.files, part = s.have > 0 && !full;
+          return '<div class="nav-qld-pack" data-region="' + r.id + '"><div class="nav-qld-pack-txt"><b>' + R.esc(r.name) + '</b><span class="nav-small">' + mb(r.bytes) + ' · ' + r.features.toLocaleString('en-AU') + ' features · ' + r.tiles.length + ' tiles</span>' +
+            '<span class="nav-small nav-qld-pack-st' + (full ? ' ok' : '') + '">' + (full ? '✓ Saved for offline (' + s.have + '/' + s.files + ' files)' : part ? 'Partly saved (' + s.have + '/' + s.files + ' files) — tiles you viewed online' : 'Not downloaded') + '</span></div>' +
+            '<button type="button" class="nav-btn nav-pack-btn nav-qld-pack-btn" data-region="' + r.id + '">' + (full ? 'Update' : 'Download') + '</button></div>';
+        }).join('') + '<div class="nav-small">Statewide data as of ' + R.esc(ix.data_as_of) + ' · ' + ix.totals.features.toLocaleString('en-AU') + ' features in ' + ix.totals.files + ' tile files (' + mb(ix.totals.bytes) + ' for all of Queensland, well inside the 5 GB offline budget).</div>';
+      });
+    }).catch(function () { box.innerHTML = '<div class="nav-small">Queensland region list unavailable offline until it has been opened once online.</div>'; });
+  }
+  window.addEventListener('gf-qld-tiles', function () {
+    var el = document.getElementById('nav-qld-tilestat'), t = window.__navTileStats; if (!el || !t) return;
+    el.textContent = 'On screen: ' + (t.regionName || 'outside Queensland') + ' · ' + t.activeTiles + ' statewide tile(s) in memory · ' + (t.loadedFeatures || 0).toLocaleString('en-AU') + ' features' + (t.evicted ? ' · ' + t.evicted + ' dropped after panning away' : '') + (t.offlineMissing ? ' · ' + t.offlineMissing + ' not saved offline' : '');
+  });
+  window.navQldPacks = { render: renderQldPacks, download: function (rid) { return downloadQldRegion(rid); } };
+  function downloadQldRegion(rid) {
+    var btn = document.querySelector('.nav-qld-pack-btn[data-region="' + rid + '"]'); if (btn) btn.disabled = true;
+    var st = btn && btn.parentNode.querySelector('.nav-qld-pack-st');
+    return window.gfQldTiles.downloadRegion(rid, function (n, t) { if (st) st.textContent = 'Downloading… ' + n + '/' + t + ' files'; }).then(function (res) {
+      if (E && E.toast) E.toast(res.errors ? 'Region saved with ' + res.errors + ' missing file(s). Try again with better signal.' : 'Region saved — its statewide layers now work offline.', { kind: res.errors ? 'warn' : 'ok', id: 'qldpack' });
+      return renderQldPacks().then(function () { return res; });
+    });
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.nav-qld-pack-btn'); if (b) downloadQldRegion(b.dataset.region); });
   if (packBtn) packBtn.addEventListener('click', downloadSeqPack);
   renderPackStatus();
 

@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261227b).
+/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261228a).
    Used by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Coordinate parsing (Decimal Degrees, DMS, DDM): 100% offline, instant.
    - Address / place search: user-triggered on Submit/Enter ONLY (zero background polling or keystroke spam),
@@ -62,7 +62,15 @@
   */
   function parseCoords(raw) {
     if (!raw || typeof raw !== 'string') return null;
-    var s = raw.trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"').replace(/º/g, '°');
+    /* 20261228a: pasted coordinates parse reliably offline: Unicode minus / dashes become '-', surrounding brackets,
+       parentheses, backticks and quotes are stripped, "lat:"/"lng:" labels and non-breaking or zero-width spaces are ignored */
+    var s = raw.replace(/[​-‍﻿]/g, '').replace(/[   ]/g, ' ')
+      .replace(/[−‐‑‒–—―﹘﹣－]/g, '-')
+      .replace(/[′’‘‛]/g, "'").replace(/[″”“‟]/g, '"').replace(/º/g, '°')
+      .replace(/[()[\]{}<>`]/g, ' ')
+      .replace(/\b(lat(itude)?|lng|lon(g(itude)?)?)\s*[:=]\s*/gi, ' ')
+      .trim();
+    s = s.replace(/'/g, ' ').replace(/^["\s]+/, '').replace(/["\s.;]+$/, '').replace(/\s+/g, ' ').trim(); // ' -> space (minute marks are optional); outer " stripped, inner " kept for DMS seconds
     if (!s) return null;
 
     // 1. DMS: 26°41'16.8"S 152°57'36"E  (or with d/m/s or spaces)
@@ -252,10 +260,11 @@
       var m = getMap();
       if (!m || !validBounds(res.lat, res.lon)) return;
       dismissMarker();
-      m.flyTo({ center: [res.lon, res.lat], zoom: Math.max(m.getZoom(), 14), duration: 700 });
+      m.flyTo({ center: [res.lon, res.lat], zoom: (typeof res.zoom === 'number' && isFinite(res.zoom)) ? res.zoom : Math.max(m.getZoom(), 14), duration: 700 });
 
       var attrHtml = res.source === 'nominatim' && R
         ? R.formatAttribution(NOMINATIM_ATTR)
+        : res.source === 'deeplink' ? '<div class="gf-loc-attr">Opened from a coordinate link (no network lookup)</div>'
         : '<div class="gf-loc-attr">Parsed offline (' + esc(res.format) + ')</div>';
 
       var popDiv = document.createElement('div');
@@ -338,8 +347,23 @@
     };
   }
 
+  /* 20261228a: ?lat=&lng=&z=&label= deep links (index.html and nav.html) -> a selectResult() result */
+  function deepLinkResult(d) {
+    if (!d || !validBounds(d.lat, d.lon)) return null;
+    return { lat: d.lat, lon: d.lon, zoom: d.zoom, format: 'LINK', formatted: formatCoords(d.lat, d.lon), dms: formatDmsPair(d.lat, d.lon),
+      label: d.label ? String(d.label) : 'Linked location (' + formatCoords(d.lat, d.lon) + ')', source: 'deeplink' };
+  }
+  function readDeepLink(search) {
+    var q = new URLSearchParams(search == null ? location.search : search);
+    var lat = parseFloat(q.get('lat')), lon = parseFloat(q.get('lng') || q.get('lon') || q.get('long')), z = parseFloat(q.get('z') || q.get('zoom'));
+    if (!isFinite(lat) || !isFinite(lon) || !validBounds(lat, lon)) return null;
+    return { lat: lat, lon: lon, zoom: isFinite(z) ? Math.max(3, Math.min(19, z)) : 14, label: (q.get('label') || '').slice(0, 80) };
+  }
+
   var locApi = {
-    VERSION: (R && R.VERSION) || '20261227b',
+    VERSION: (R && R.VERSION) || '20261228a',
+    deepLinkResult: deepLinkResult,
+    readDeepLink: readDeepLink,
     NOMINATIM_ATTR: NOMINATIM_ATTR,
     parseCoords: parseCoords,
     formatCoords: formatCoords,

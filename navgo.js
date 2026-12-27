@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261227b). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228a). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -13,7 +13,7 @@
    attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start). */
 (function () {
   'use strict';
-  var V = '20261227b';
+  var V = '20261228a';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -37,6 +37,9 @@
   function angDiff(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
   function bbox(cs) { var b = [999, 999, -999, -999]; cs.forEach(function (c) { if (c[0] < b[0]) b[0] = c[0]; if (c[1] < b[1]) b[1] = c[1]; if (c[0] > b[2]) b[2] = c[0]; if (c[1] > b[3]) b[3] = c[1]; }); return b; }
   function bbHit(a, b) { return !(a[2] < b[0] || a[0] > b[2] || a[3] < b[1] || a[1] > b[3]); }
+  var QLD_BB = [137.9, -29.2, 153.6, -10.0], NSW_BB = [140.99, -37.6, 153.7, -28.1];
+  function inBB(c, b) { return c[0] >= b[0] && c[0] <= b[2] && c[1] >= b[1] && c[1] <= b[3]; }
+  function inCov(c) { return inBB(c, QLD_BB) || inBB(c, NSW_BB); }
   function inSeq(c) { return c[0] >= SEQ_BB[0] && c[0] <= SEQ_BB[2] && c[1] >= SEQ_BB[1] && c[1] <= SEQ_BB[3]; }
   function prep(r) { if (r.cum) return r; var cum = [0], L = 0; for (var i = 1; i < r.coords.length; i++) { L += dist(r.coords[i - 1], r.coords[i]); cum.push(L); } r.cum = cum; r.len = L || 1; r.bb = bbox(r.coords); return r; }
   /* nearest point on the polyline: perpendicular distance (m) and distance along the route (m) */
@@ -128,8 +131,8 @@
     src.setData({ type: 'FeatureCollection', features: show ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circle(f.c, Math.min(f.acc, 5000))] } }] : [] });
   }
   function coverage(c) {
-    var out = !inSeq(c);
-    if (out && !st.loc.outside) toast('You are outside South East Queensland. Outdoor Adventure Oz SEQ layers (camping, fishing, waterholes, trail packs) do not cover this spot yet; base maps, parks, roads and statewide speed camera zones still work.', 'warn', 'gps-cov');
+    var out = !inCov(c);
+    if (out && !st.loc.outside) toast('You are outside Queensland and NSW. Outdoor Adventure Oz layers (tracks, fire trails, camping, fishing, waterholes) do not cover this spot; base maps, parks and roads still work.', 'warn', 'gps-cov');
     st.loc.outside = out;
     if (covChip) covChip.hidden = !out || covChip.dataset.dismissed === '1';
     if (!out && covChip) covChip.dataset.dismissed = '';

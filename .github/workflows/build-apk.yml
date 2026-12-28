@@ -38,11 +38,15 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK 35
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" > /dev/null
+      - name: Install Android SDK 35 packages (runner image ships the Android SDK + sdkmanager)
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          SM="$(command -v sdkmanager || ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager | head -1)"
+          yes | "$SM" --sdk_root="$SDK" --licenses > /dev/null || true
+          "$SM" --sdk_root="$SDK" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          ls "$SDK/platforms" "$SDK/build-tools"
 
       - name: Install Capacitor dependencies
         run: npm ci

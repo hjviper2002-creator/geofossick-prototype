@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261228c';
+  const V = '20261228d';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -333,6 +333,7 @@
     CODES = codes.codes || {};
     OCC = occ.features; OCC.forEach(f => f.properties._area = areaOf(...f.geometry.coordinates));
     CELLS = hot.features.map(f => { const r = f.geometry.coordinates[0], n = r.length - 1; let x = 0, y = 0; r.slice(0, n).forEach(p => { x += p[0]; y += p[1]; }); const c = [x / n, y / n]; return { p: f.properties, c, area: areaOf(...c) }; });
+    if (window.gfGrid) { try { await gfGrid.index(); gfGrid.rows().forEach(x => CELLS.push({ p: x.p, c: x.c, area: areaOf(...x.c) })); } catch (e) { console.warn('grid search', e.message); } } /* 20261228d expansion grid */
     build(); if (qld) addQldCatalog(qld);
     fetch('data/boreholes.geojson?v=' + V).then(r => r.json()).then(g => { BORES = g.features; addBores(); }).catch(e => console.warn('boreholes', e.message));
     map.addSource('srch-occ', { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, attribution: 'Search: local GSQ MinOcc copy (© State of Queensland, CC BY 4.0)' });

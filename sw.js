@@ -1,6 +1,6 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261228c';
+const V = '20261228d';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
@@ -11,7 +11,7 @@ const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 2097152
 // Adventure Oz SEQ bundle go to the persistent pack cache (gf-packs-v1) that survives version bumps.
 const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'core/theme.css?v=' + V, 'core/rules.js?v=' + V, 'core/storage.js?v=' + V, 'core/engine.js?v=' + V,
-  'core/search.js?v=' + V, 'core/quickrail.js?v=' + V, 'core/lidar_lod.js?v=' + V,
+  'core/search.js?v=' + V, 'core/quickrail.js?v=' + V, 'core/lidar_lod.js?v=' + V, 'core/grid_tiles.js?v=' + V, 'core/vegetation.js?v=' + V, 'core/lidar1m.js?v=' + V, 'core/lidar_worker.js?v=' + V, 'vendor/LercDecode.min.js?v=' + V,
   'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
   'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
   'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,

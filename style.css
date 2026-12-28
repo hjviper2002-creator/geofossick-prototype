@@ -751,3 +751,19 @@ details.gf-attr>summary,#earth-panel details.hz-attr>summary{min-height:44px}
 #map .maplibregl-popup{z-index:6}
 /* 20261228c: on phones the trail-routing bottom sheet (up to 56vh) covered the round menu / key / list / route / home buttons; hide them while the sheet is expanded (minimise or close the sheet to get them back) */
 @media (max-width:700px){body:has(#trr-panel:not([hidden]) .trr-body:not([hidden])) .maplibregl-ctrl-top-right .gf-dot-ctrl{display:none}}
+
+/* 20261228d: Tree Canopy Height 3D surface switch, Trees-here popup block, 1 m LiDAR (on this phone) panel */
+.gf-veg3d-wrap{margin:0 0 6px 26px}
+.gf-veg3d{display:flex;flex-wrap:wrap;align-items:center;gap:0}
+.gf-veg3d-lbl{font-size:12px;margin-right:6px}
+.gf-veg3d button{min-height:44px;padding:0 10px;border:2px solid var(--ink,#2B2015);border-radius:0;background:var(--pp,#f5ecd7);color:var(--ink,#2B2015);font:700 12px var(--serif,Georgia,serif);cursor:pointer}
+.gf-veg3d button+button{border-left:0}
+.gf-veg3d button.on{background:var(--ink,#2B2015);color:var(--pp,#f5ecd7)}
+.gf-veg3d-note{margin:3px 0 0;max-width:100%}
+.gf-veg-pop>div{margin-top:3px}.gf-veg-pop .gf-veg-src{opacity:.85;overflow-wrap:anywhere}
+.gf-l1m .gf-l1m-modes .row{display:flex;align-items:center;gap:6px;min-height:34px}
+.gf-l1m .ar-acts{display:flex;flex-wrap:wrap;gap:0;margin:4px 0}
+.gf-l1m .ar-act{min-height:44px;padding:0 10px;border:2px solid var(--ink,#2B2015);border-radius:0;background:var(--pp,#f5ecd7);color:var(--ink,#2B2015);font:700 13px var(--serif,Georgia,serif);cursor:pointer}
+.gf-l1m .ar-act+.ar-act{border-left:0}.gf-l1m .ar-act[disabled]{opacity:.45}
+.gf-l1m-c{border-top:1px solid rgba(0,0,0,.15);padding:6px 0}
+.gf-l1m-caps{margin:2px 0 2px 16px;padding:0}.gf-l1m-c .small,.gf-l1m p.small{overflow-wrap:anywhere}

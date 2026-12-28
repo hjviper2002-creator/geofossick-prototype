@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261228c). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20261228d). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261228c', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261228d', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -57,7 +57,7 @@ function list(id,arr,fn,tagN){var n=shown[id]||ROWS,h='<'+(tagN||'ul')+' class="
   if(arr.length>n)h+='<li class="ar-more-w"><button type="button" class="ar-more" data-more="'+id+'">Show '+Math.min(ROWS*2,arr.length-n)+' more ('+(arr.length-n)+' not shown)</button></li>';return h+'</'+(tagN||'ul')+'>';}
 /* ---------- section 1 ---------- */
 function hsRow(r){var R=last,adj=R.adjBy&&R.adjBy[r.id];return '<li class="ar-rec ar-hs ar-pinrow" data-pin="h:'+esc(r.id)+'"><button type="button" class="ar-fly" data-fly="'+esc(r.id)+'" aria-label="Fly to '+esc(r.name||r.id)+'"><span class="ar-rk">'+(adj&&R.useAdj?adj.rank:r.rank)+'</span><span class="ar-hn"><b>'+esc(r.name||r.id)+'</b> <small>'+esc(r.id)+'</small><br>'+esc(r.material)+' · '+(r.kind==='hotspot'?'score '+esc(r.score):'similarity '+esc(r.similarity))+' '+bandHtml(r.band)+
-  (adj&&R.useAdj?'<br><small class="ar-adj">With your finds (this panel only): '+adj.score+(adj.n?' from '+adj.n+' same-material find'+(adj.n===1?'':'s')+' within 2 km':' (no matching finds)')+'</small>':'')+'</span></button>'+
+  (adj&&R.useAdj?'<br><small class="ar-adj">With your finds (this panel only): '+adj.score+(adj.n?' from '+adj.n+' same-material find'+(adj.n===1?'':'s')+' within 2 km':' (no matching finds)')+'</small>':'')+(adj&&R.useAdj&&adj.lava?'<br><small class="ar-adj ar-lavalift" data-lavalift="'+esc(adj.lava.via||'guard')+'">Lava connectivity: '+esc(adj.lava.text)+'</small>':'')+'</span></button>'+
   '<div class="ar-acts"><button type="button" class="rt-here ar-act" data-cell="'+esc(r.id)+'">Route to</button><button type="button" class="ar-act" data-why="'+esc(r.id)+'">Why this rank</button>'+(r.gold?'<button type="button" class="ar-act" data-grid="'+r.c.join(',')+'">Lay detector grid here</button>':'')+'</div>'+
   legalHtml(r.legal)+src([r.kind])+'</li>';}
 function hotMatchesMin(r,m){if(!m)return true;
@@ -304,7 +304,7 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
         return Promise.all([tp,op,mp]).then(flushed).then(function(){pinsFlush();if(R===last)window.__areaDone=R.at;return R;});});});
   }).catch(function(e){panel.querySelector('.ar-body').innerHTML='<div class="hb-warn">Could not rate this area ('+esc(e&&e.message||e)+').</div>';});}
 
-/* ===================== v=20261228c: map-first display ===================== */
+/* ===================== v=20261228d: map-first display ===================== */
 var PIN_N=30,FOS_N=20,VEG_N=15,MAX_GEOM_KM2=400,VEG_LIVE_KM2=150,SEL=null;
 var QLD_RULES='https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/rules/responsibilities';
 function areamap(){return window.gfPins?Promise.resolve():script('areamap.js?v='+V);}
@@ -518,9 +518,10 @@ function vegBores(a){if(!a.bores||!a.bores.length)return '';var B=boreAll();retu
     return '<li class="ar-rec"><button type="button" class="ar-act" data-sel="'+esc(g.id)+'">'+g.num+'</button> '+boreFacts(p)+' · '+(x.d===0?'collar inside the zone':x.d+' m away')+'<br>'+boreLinks(p)+'</li>';}).join('')+'</ul></div>';}
 function secLava(){var R=last;if(!R.ex)return '<p class="ar-load">Loading lava flows…</p>';var a=lavaAll(),h='';
   h+='<p>'+(a.length?'<b>'+a.length+'</b> lava flow group'+(a.length===1?'':'s')+' in this area.':'<b>No mapped lava flow groups in this area</b> (GSQ 1:100k Tertiary basalt units Tv-SEQ and Tb-QLD, and NSW Seamless Geology Cenozoic basalts in the NSW corridor, checked).')+'</p>';
-  if(a.length)h+=list('lava',a,function(g){var p=g.l.p;return rowSel(g.id,'<span class="ar-rk ar-rk-l">'+g.num+'</span><span class="ar-hn"><b>'+esc(p.lava_field)+'</b> · group '+esc(p.group_id)+' ('+esc(p.name)+') · unit '+esc(p.unit)+' · '+p.area_km2+' km² · MinOcc profile: '+lavaProfile(p)+'</span>');},'ol');
-  h+='<p class="ar-note">Field grouping inferred (groups of the same unit within 2 km, likely remnants of one flow sheet). Gems in basalt are textbook potential, not recorded here. lava_proximity feeds gem classes only (never gold) at weight 0.05, and only where a GSQ MinOcc gem record lies within 5 km (in the NSW corridor the NSW Mineral Occurrences gem records are applied the same way), capped at moderate; inside-group only, downstream creek decay not computed.</p>';
+  if(a.length)h+=list('lava',a,function(g){var p=g.l.p;return rowSel(g.id,'<span class="ar-rk ar-rk-l">'+g.num+'</span><span class="ar-hn"><b>'+esc(p.lava_field)+'</b> · group '+esc(p.group_id)+' ('+esc(p.name)+') · unit '+esc(p.unit)+' · '+p.area_km2+' km² · MinOcc profile: '+lavaProfile(p)+lavaConnTxt(g.l)+'</span>');},'ol');
+  h+='<p class="ar-note">Field grouping inferred (groups of the same unit within 2 km, likely remnants of one flow sheet). Gems in basalt are textbook potential, not recorded here. Lava connectivity (20261228d) feeds gem classes only (never gold): 0.05 × signal, where the signal is 1.0 on a flow with a GSQ MinOcc gem record within 5 km, 0.6·e^(−gap/2 km) for a sibling flow in the same field, 0.35·e^(−gap/2.5 km) for the same unit within 5 km, and 0.7·e^(−along/5 km) for alluvial classes on creeks downstream (QLD watercourses, walked downhill on the GA SRTM DEM). Capped at moderate and never applied on protected tenure (observe and identify only, specimen removal prohibited). If you tick "Let my finds adjust these scores", your own gem finds on a flow lift its connected flows and downstream cells in this panel only (on the phone; nothing is uploaded).</p>'+(R.ex.lava.conn?asofLine('Connectivity graph built '+R.ex.lava.conn.asof+' · '+R.ex.lava.conn.groups+' groups · '+R.ex.lava.conn.counts.field+' field, '+R.ex.lava.conn.counts.unit+' unit, '+R.ex.lava.conn.counts.down+' downstream links')+'<p class="ar-src ar-lavasrc">'+R.ex.lava.conn.sources.map(function(x){return esc(x.name)+' · '+esc(x.licence)+' · data as of '+esc(x.data_as_of);}).join('<br>')+'</p>':'');
   return h+src(a.some(function(g){return g.l.p.state==='NSW';})?['lava_groups','minocc','nsw_geol','nsw_minocc']:['lava_groups','minocc']);}
+function lavaConnTxt(l){var c=l.conn;if(!c)return '';return ' · connectivity: '+c.nsib+' sibling flow'+(c.nsib===1?'':'s')+(c.sib.length?' (closest '+esc(c.sib[0].g)+', '+c.sib[0].km+' km)':'')+', '+c.down.length+' downstream flow'+(c.down.length===1?'':'s')+', '+c.dcells+' downstream model cell'+(c.dcells===1?'':'s')+', gem records within 5 km: '+c.gem5;}
 function lavaProfile(p){var k=p.minocc_within_2km_by_commodity||{},i=p.minocc_inside_by_commodity||{},f=function(o){return Object.keys(o).map(function(x){return x.toLowerCase()+' '+o[x];}).join(', ');};return (Object.keys(i).length?'inside: '+esc(f(i)):'none inside')+'; within 2 km: '+(Object.keys(k).length?esc(f(k)):'none')+'; gem records: '+((p.minocc_gem_records||[]).length||'none');}
 function sheetLava(g){var p=g.l.p;return '<div class="ar-sheet-b" data-sheet="'+esc(g.id)+'"><h4>'+g.num+' '+esc(p.lava_field)+' · '+esc(p.name)+'</h4><p>Group '+esc(p.group_id)+' · unit '+esc(p.unit)+' ('+esc((p.lith_summ||[]).join('; '))+', '+esc(String(p.age||'').toLowerCase())+') · '+p.area_km2+' km² · '+p.polygons+' polygon'+(p.polygons===1?'':'s')+' · near '+esc(p.nearest_town||'')+'</p>'+
   '<p><b>MinOcc profile:</b> '+lavaProfile(p)+'.'+(p.state==='NSW'?' Gem weight here: '+esc(p.gem_weight)+' ('+esc(p.gem_rule||'')+').':'')+'</p><p class="ar-pred"><b>Field grouping inferred.</b> Textbook potential, not recorded here: '+esc(p.inferred_minerals_lithology||'')+'.</p><p class="ar-note">No vents or plugs mapped and no ages, so no source ordering. MinOcc data to July 2020 (stale).</p>'+

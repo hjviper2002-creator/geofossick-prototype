@@ -26,6 +26,9 @@ VEG_TEXT = 'weak biogeochemical indicator, never used on its own; stress can hav
 OK_LIC = {'CC0-1.0', 'CC-BY-4.0', 'CC0', 'CC BY 4.0'}
 GEM_RX = ('SAPPHIRE', 'ZIRCON', 'SPINEL', 'MEGACRYST', 'AGATE', 'CHALCEDONY')
 GEM_MIN = ('SAPPHIRE', 'ZIRCON', 'SPINEL', 'CORUNDUM', 'AGATE', 'CHALCEDONY', 'GEM')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lavaconn import LavaConn, gem_class as LC_gem, is_protected as LC_prot
+LC = LavaConn(os.getcwd())
 hs = json.load(open(H)); an = json.load(open('data/vegstress/anomalies.geojson'))['features']; man = json.load(open('data/vegstress/manifest.json'))
 lava = json.load(open('data/lavaflow_groups.geojson'))['features']; mo = json.load(open('data/region_minocc.geojson'))['features']
 LG = [(shape(f['geometry']), f['properties']) for f in lava]
@@ -64,9 +67,8 @@ for f in ff.get('features', []):
 changed = {'veg': [], 'lava': [], 'forum': []}
 for f in hs['features']:
     p = f['properties']; g = shape(f['geometry']); c = g.centroid
-    grp = next(((gg, pp) for gg, pp in LG if gg.contains(c)), None)
-    p['lava_group_id'] = grp[1]['group_id'] if grp else None; p['lava_field'] = grp[1]['lava_field'] if grp else None
-    if 'score' not in p: continue
+    if 'score' not in p:
+        s0 = LC.signal(c.x, c.y, p.get('material'), p.get('legal'), cell_id=p['id']); p['lava_group_id'] = s0['group_id']; p['lava_field'] = s0['field']; continue
     base = p.get('score_base', p['score']); p['score_base'] = base
     # 1 veg
     k = area_of(c.x, c.y); buf = g.buffer(0.3 * km_deg(c.y))
@@ -84,20 +86,24 @@ for f in hs['features']:
     p['veg_signal'] = {'covered': bool(k), 'area': k, 'n': len(hits), 'chronic': nch, 'transient': ntr, 'fallback': len(hn) if not hb else 0, 'st': st, 'ha': ha, 'delta': dv,
                        'zones': [q['id'] for q in hits][:8], 'scene': areas[k]['scene'] if k else None,
                        'text': txt if st else ('no canopy stress anomaly on or near this cell' if k else 'not covered by the precomputed vegetation-stress tiles')}
-    # 2 lava
-    gem_cell = any(w in p['material'].upper() for w in GEM_RX) and 'GOLD' not in p['material'].upper()
-    dl = 0.0; nearg = gem_near.get(p['lava_group_id'], 0) if grp else 0
-    if grp and gem_cell and nearg > 0:
-        dl = 0.05 * 1.0
+    # 2 lava (20261228d: connectivity graph, data/lavaflow_connectivity.json; spec specs/LAVA_FLOW_CONNECTIVITY.md)
+    gem_cell = LC_gem(p['material'])
+    s = LC.signal(c.x, c.y, p['material'], p.get('legal'), cell_id=p['id'])
+    p['lava_group_id'] = s['group_id']; p['lava_field'] = s['field']
+    guard = LC_prot(p.get('legal'))
+    dl = 0.0
+    if gem_cell and s['signal'] > 0 and not guard:
+        dl = 0.05 * s['signal']
         lim = max(0.0, MOD_CAP - (base + dv)) if base + dv < MOD_CAP else 0.0
         dl = round(min(dl, lim), 3)
-    if grp:
-        gp = grp[1]
-        txt = ('Lies on %s (%s, %s; %s, field %s; field grouping inferred). Basalt can carry sapphire, zircon or agate: textbook potential, not recorded here. GSQ MinOcc gem records within 5 km of this group: %d (data to July 2020, stale).'
-               % (gp['name'], gp['group_id'], gp['unit'], gp.get('lith_summ', [''])[0], gp['lava_field'], nearg))
-    else: txt = 'No mapped lava flow group on this cell (inside-group test only; downstream creek decay not computed).'
-    p['lava_signal'] = {'group_id': p['lava_group_id'], 'field': p['lava_field'], 'gem_class': gem_cell, 'gem_records_5km': nearg, 'weight': 0.05 if (grp and gem_cell and nearg > 0) else 0.0, 'delta': dl, 'text': txt,
-                        'cap': 'capped so lava alone cannot lift a cell above moderate (max score %s)' % MOD_CAP}
+    why = LC.describe(s)
+    if not gem_cell: txt = 'Lava connectivity is used for gem classes only (sapphire, zircon, spinel/megacrysts, agate/chalcedony); not for %s.' % p['material']
+    elif why is None: txt = ('On %s (%s, field %s) but no connected flow has a GSQ MinOcc gem record within 5 km.' % (s['group_id'], (LC.graph['nodes'].get(s['group_id']) or {}).get('name'), s['field'])) if s['group_id'] else 'Not on or downstream of a lava flow with gem evidence.'
+    else: txt = why + (' No lift here: protected tenure (observe and identify only, specimen removal prohibited).' if guard else '')
+    p['lava_signal'] = {'group_id': s['group_id'], 'field': s['field'], 'gem_class': gem_cell, 'gem_records_5km': (LC.graph['nodes'].get(s['from_gid']) or {}).get('gem5', 0) if s['from_gid'] else 0,
+                        'via': s['via'], 'from_gid': s['from_gid'], 'weight': s['signal'], 'gap_km': s['gap_km'], 'along_km': s['along_km'], 'tenure_guard': guard,
+                        'delta': dl, 'text': txt, 'cap': 'capped so lava alone cannot lift a cell above moderate (max score %s); never on protected tenure' % MOD_CAP,
+                        'src': LC.src(), 'licence': 'CC BY 4.0 (State of Queensland; Geoscience Australia)', 'data_as_of': LC.graph['meta']['built']}
     # 3 forum
     fh = [u for u in used if g.contains(u['pt'])]
     dfz = 0.03 if fh else 0.0
@@ -109,8 +115,9 @@ for f in hs['features']:
     if dv: changed['veg'].append((p['id'], base, round(base + dv, 3)))
     if dl: changed['lava'].append((p['id'], dl))
     if dfz: changed['forum'].append((p['id'], dfz))
-hs.setdefault('meta', {})['composite_signals'] = {'built': '2026-12-16', 'veg': 'max +0.02', 'lava': 'gem classes only, weight 0.05, 0 without a MinOcc gem record within 5 km; moderate cap %s; inside-group only' % MOD_CAP,
+hs.setdefault('meta', {})['composite_signals'] = {'built': '2026-12-28', 'veg': 'max +0.02', 'lava': 'gem classes only, 0.05 x connectivity signal (inside 1.0 / field / unit / downstream, data/lavaflow_connectivity.json), 0 without a connected MinOcc gem record within 5 km; moderate cap %s; no lift on protected tenure' % MOD_CAP,
                                                  'forum': 'licensed records only, +0.03 cap; inputs used %d, hidden (licence/coords) %d, masked or outside zones %d' % (len(used), hidden, len(masked))}
 json.dump(hs, open(OUT, 'w'), separators=(',', ':'))
+LC.save_down_cells()
 print(json.dumps({'cells': len(hv), 'veg_changed': len(changed['veg']), 'lava_changed': changed['lava'], 'forum_changed': changed['forum'], 'forum_used': len(used), 'forum_hidden': hidden, 'forum_masked': masked,
                   'lava_cells': sum(1 for f in hs['features'] if f['properties'].get('lava_group_id')), 'gem_records_5km_by_group': {k: v for k, v in gem_near.items() if v}, 'moderate_cap': MOD_CAP}))

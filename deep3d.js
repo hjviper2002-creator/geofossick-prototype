@@ -1,5 +1,5 @@
 /* GeoFossick — DrillResults-inspired 3D Deep-Dive Mode, Interactive Cross-Section Slice
-   & 3D Weather Aesthetic (v=20261228c).
+   & 3D Weather Aesthetic (v=20261228d).
    - Preserves the 2D Survey Sheet map as default; 3D Deep-Dive opens on demand.
    - 60 fps hardware-accelerated MapLibre GL terrain + lightweight canvas cross-section & wind streamlines.
    - Zero background polling: weather fetches only when user toggles 3D Weather or clicks Refresh.
@@ -7,7 +7,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261228c';
+  var VERSION = '20261228d';
   var state = {
     active: false,
     orbiting: false,
@@ -66,7 +66,7 @@
       state.datasets = {
         boreholes: (res[0] && res[0].features) || [],
         minocc: (res[1] && res[1].features) || [],
-        hotspots: (res[2] && res[2].features) || [],
+        hotspots: ((res[2] && res[2].features) || []).concat(window.gfGrid ? window.gfGrid.features() : []),
         veins: (res[3] && res[3].features) || [],
         bhAsOf: (res[0] && res[0].meta && res[0].meta.data_as_of) || '2026-12-15',
         veinAsOf: (res[3] && res[3].meta && res[3].meta.built) || '2026-12-16'
@@ -913,7 +913,7 @@
     // Enable 3D terrain & sync #t3d checkbox
     try {
       if (m.getSource('dem')) {
-        m.setTerrain({ source: 'dem', exaggeration: 1.75 });
+        m.setTerrain({ source: (window.gfVeg && window.gfVeg.terrainSource()) || 'dem', exaggeration: 1.75 });
       }
     } catch (_) {}
     var t3d = document.getElementById('t3d');

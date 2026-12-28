@@ -1,8 +1,8 @@
-/* GeoFossick route planner v1 (v=20261228c). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
+/* GeoFossick route planner v1 (v=20261228d). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
    No account, no network except fetching the bundled access_points.json. Start fix stays on the phone. */
 (function(){
 'use strict';
-var V='20261228c';
+var V='20261228d';
 var MAX_WAYPOINTS_PER_LINK=3;            // mobile Google Maps: 3 waypoints + destination per link
 var ROAD_FACTOR=1.4, SPEED_KMH=60;       // estimate only; road routing is left to Google
 var GPS_TIMEOUT_MS=15000;
@@ -148,7 +148,7 @@ window.gfRouteButton=function(p){if(!p||!p.id||(p.kind!=='hotspot'&&p.kind!=='un
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.rt-here');if(!b)return;e.preventDefault();var H=(typeof HOT_BY_ID!=='undefined'?HOT_BY_ID:window.HOT_BY_ID)||{};var p=H[b.dataset.cell];if(!p)return;
   var added=addCellStop(p);if(typeof closeHot==='function')closeHot();setOpen(true);setStatus(added?'Added '+(p.label||p.id)+' to Day '+(trip().dayIdx+1)+'.':'Already in this day.');});
 /* ---- init ---- */
-function centroids(){try{fetch('data/hotspots.geojson?v='+V).then(function(r){return r.json();}).then(function(g){var C={};g.features.forEach(function(f){var r=f.geometry.type==='Polygon'?f.geometry.coordinates[0]:f.geometry.coordinates[0][0];var x=0,y=0,n=r.length-1;for(var i=0;i<n;i++){x+=r[i][0];y+=r[i][1];}C[f.properties.id]=[x/n,y/n];});window.gfRouteCentroids=C;}).catch(function(){});}catch(e){}}
+function centroids(){try{fetch('data/hotspots.geojson?v='+V).then(function(r){return r.json();}).then(function(g){var C={};g.features.forEach(function(f){var r=f.geometry.type==='Polygon'?f.geometry.coordinates[0]:f.geometry.coordinates[0][0];var x=0,y=0,n=r.length-1;for(var i=0;i<n;i++){x+=r[i][0];y+=r[i][1];}C[f.properties.id]=[x/n,y/n];});window.gfRouteCentroids=C;if(window.gfGrid)gfGrid.index().then(function(){gfGrid.rows().forEach(function(x){if(!C[x.p.id])C[x.p.id]=x.c;});}).catch(function(){});}).catch(function(){});}catch(e){}}
 function init(){load();
   btn=document.createElement('button');btn.id='routeToggle';btn.type='button';btn.setAttribute('aria-label','Route planner');btn.setAttribute('aria-expanded','false');btn.title='Route planner';
   btn.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2.5a3.5 3.5 0 0 0-3.5 3.5c0 2.6 3.5 6.5 3.5 6.5s3.5-3.9 3.5-6.5A3.5 3.5 0 0 0 6 2.5zm0 4.8a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zM18 10.5a3.5 3.5 0 0 0-3.5 3.5c0 2.6 3.5 6.5 3.5 6.5s3.5-3.9 3.5-6.5a3.5 3.5 0 0 0-3.5-3.5zm0 4.8a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z" fill="currentColor"/><path d="M6 13.5c0 4 4 4.5 6 4.5M7.5 6.5c4 0 9 .5 9.5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg><span class="rt-dot" aria-hidden="true"></span>';

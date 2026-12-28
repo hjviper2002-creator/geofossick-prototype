@@ -1,9 +1,9 @@
-/* GeoFossick hotspot LIST side panel (v=20261228c).
+/* GeoFossick hotspot LIST side panel (v=20261228d).
    Lists all ranked hotspot + unworked cells grouped by area (areaOf reused from search.js via window.gfAreaOf).
    Labels come from data/hotspot_list.json (built by scripts/build_list_labels.py from names in the data). Offline: bundled data only.
    Uses app.js globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hesc) and search.js globals (gfSearch, gfAreaOf, gfAreas). */
 (function () {
-  const V = '20261228c';
+  const V = '20261228d';
   const esc = s => (typeof hesc === 'function' ? hesc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -66,6 +66,7 @@
   async function loadCentres() {
     const gj = await fetch('data/hotspots.geojson?v=' + V).then(r => r.json());
     gj.features.forEach(f => { const r = f.geometry.coordinates[0], n = r.length - 1; let x = 0, y = 0; r.slice(0, n).forEach(q => { x += q[0]; y += q[1]; }); centres[f.properties.id] = [x / n, y / n]; HOT_BY_ID[f.properties.id] = HOT_BY_ID[f.properties.id] || f.properties; });
+    if (window.gfGrid) { try { await gfGrid.index(); gfGrid.rows().forEach(x => { centres[x.p.id] = x.c; HOT_BY_ID[x.p.id] = HOT_BY_ID[x.p.id] || x.p; }); } catch (e) { console.warn('grid list', e.message); } }
   }
   function rank() {
     const all = Object.keys(centres).map(id => ({ id, p: HOT_BY_ID[id], c: centres[id] })).filter(x => x.p);
@@ -82,7 +83,7 @@
   function searchLabel() { try { const s = window.gfSearch && window.gfSearch.state; return s ? s.label : ''; } catch (e) { return ''; } }
 
   function entry(x, mats) {
-    const p = x.p, lab = LABELS[x.id] ? LABELS[x.id].name : x.id;
+    const p = x.p, lab = LABELS[x.id] ? LABELS[x.id].name : (p.name || x.id);
     const m = mats ? (mats.has(p.material) ? ' lp-match' : ' lp-nomatch') : '';
     const val = x.hot ? 'Score ' + (p.score != null ? Number(p.score).toFixed(3) : '?') : 'Similarity ' + (p.similarity != null ? Number(p.similarity).toFixed(2) : '?');
     const conf = x.hot ? ({ HIGH: 'High', MEDIUM: 'Medium' }[p.confidence] || 'Low') + ' confidence' : 'Unworked ground';

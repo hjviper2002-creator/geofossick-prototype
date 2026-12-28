@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261228c';
+var V='20261228d';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -65,7 +65,7 @@ function drawPacks(){var el=document.getElementById('pk-list');if(!el)return;var
      '<div class="ep-row"><button type="button" class="pk-dl" data-pk="'+p.id+'"'+(d?' disabled':'')+'>'+(s?'Re-download':'Download')+'</button>'+(s?'<button type="button" class="pk-del" data-pk="'+p.id+'">Delete</button>':'')+'</div><div class="pk-msg hb-warn" hidden></div>'+(window.gfSrc?gfSrc(['dem','amp_b','lidar','region_minocc','hotspot'].concat(p.trails?['qpws_tr','qroads','osm_tr']:[])):'')+'</div>';}).join('');}
 function skyBytes(){function one(n){return window.caches?caches.open(n).then(function(c){return c.keys().then(function(ks){return Promise.all(ks.map(function(k){return c.match(k).then(function(r){return r?r.clone().blob().then(function(b){return b.size;}):0;});}));});}).then(function(a){return a.reduce(function(x,y){return x+y;},0);}).catch(function(){return 0;}):Promise.resolve(0);}return Promise.all([one('gf-sky-v1'),one('gf-sat-v1')]);}
 function usage(){return (navigator.storage&&navigator.storage.estimate?navigator.storage.estimate().then(function(e){return e.usage||0;}):measureCache()).catch(function(){return 0;});}
-function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);if(p.trails)u.push(new URL(p.trails.url+'?v='+V,location.href).href);return u.concat(herUrls(p));}
+function packUrls(p){var u=p.dem.tiles.map(function(t){return p.dem.url.replace('{z}',t[0]).replace('{x}',t[1]).replace('{y}',t[2]);});u.push(new URL(p.vector.url,location.href).href);if(window.gfGrid)u=u.concat(gfGrid.urlsFor(p.bbox));if(p.trails)u.push(new URL(p.trails.url+'?v='+V,location.href).href);return u.concat(herUrls(p));}
 function herUrls(p){if(!p.heritage)return [];return [p.heritage.url].concat(p.heritage.images).map(function(x){return new URL(x,location.href).href;});}
 function downloadPack(id){var p=P.packs.find(function(x){return x.id===id;});var box=document.querySelector('[data-pack="'+id+'"] .pk-msg');
   var earthAlloc=M.budget.split.find(function(s){return s.id==='earth';}),earthNow=earthAlloc.measured_bytes+earthPackBytes()-((packState()[id]||{}).bytes||0);
@@ -109,10 +109,10 @@ function runTool(t){toMap();setTimeout(function(){
 var flP=null,rbP=null;function loadPersonal(){return loadScript('personal.js?v='+V);}
 function loadFind(v){flP=flP||loadPersonal().then(function(){return loadScript('findlog.js?v='+V);});return flP.then(function(){return gfFind.open(v);}).catch(function(e){flP=null;openPanel('Find log','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
 function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScript('routebuilder.js?v='+V);});return rbP.then(function(){return gfRB.open();}).catch(function(e){rbP=null;openPanel('Route builder','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');});}
-window.gfGroundCells=function(){return G&&G.cells||null;};window.gfLoadSafety=function(v){return loadSafety(v);};
+window.gfGroundCells=function(){var c=G&&G.cells||null;if(c&&window.gfGrid){var g=gfGrid.cells();if(Object.keys(g).length)c=Object.assign({},c,g);}return c;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261228c): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20261228d): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true" class="gf-area-ico"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);

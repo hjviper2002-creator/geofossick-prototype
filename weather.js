@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261228c).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261228d).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js,
    core/search.js, core/quickrail.js, core/lidar_lod.js).
    - Hero 3D Volumetric Weather mode active by default, with clean 2D Survey Sheet toggle.
@@ -10,7 +10,7 @@
 (function () {
   'use strict';
 
-  var V = '20261228c';
+  var V = '20261228d';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;

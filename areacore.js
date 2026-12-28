@@ -1,11 +1,11 @@
-/* GeoFossick Search this area core (v=20261228c, map-first additions v=20261228c). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20261228d, map-first additions v=20261228d). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261228c',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20261228d',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);return r.json();});}
 function load(){if(D)return Promise.resolve(D);if(DP)return DP;
   DP=Promise.all([jget('data/hotspots.geojson?v='+V),jget('data/hotspot_list.json?v='+V),jget('data/minocc_local.geojson?v='+V),jget('data/commodity_codes.json'),
@@ -13,6 +13,10 @@ function load(){if(D)return Promise.resolve(D);if(DP)return DP;
     jget('data/qld_minerals.json?v='+V).catch(function(){return null;})]).then(function(a){
     D={hot:a[0].features.map(function(f){var r0=ring0(f.geometry);return {p:f.properties,c:centroid(r0),ring:r0};}),names:a[1].cells||{},occ:a[2],codes:a[3].codes||{},mines:a[4],lidcov:a[5],cells:a[6],region:a[7],
       avoid:a[8].features.map(function(f){return {p:f.properties,g:f.geometry,bb:bbOf(rings(f.geometry).reduce(function(s,r){return s.concat(r);},[]))};}),qld:a[9]};return D;}).catch(function(e){DP=null;throw e;});return DP;}
+/* 20261228d expansion grid: the 1 degree tiles (data/grid/t_*.json) that intersect the area, at most 6 kept in memory */
+var GI=null,GT={};function gridFor(A){var bb=A&&A.bb;return (GI?Promise.resolve(GI):jget('data/grid/index.json?v='+V).then(function(j){GI=j;return j;}).catch(function(){return null;})).then(function(j){if(!j||!bb)return [];
+  var ks=Object.keys(j.tiles).filter(function(k){var b=j.tiles[k].bbox;return b[0]<bb[2]&&b[2]>bb[0]&&b[1]<bb[3]&&b[3]>bb[1];}).slice(0,6);
+  return Promise.all(ks.map(function(k){return GT[k]?Promise.resolve(GT[k]):jget('data/grid/t_'+k+'.json?v='+V).then(function(d){var o={hot:d.hot.features.map(function(f){var r0=ring0(f.geometry);return {p:f.properties,c:centroid(r0),ring:r0};}),cells:d.cells};GT[k]=o;var kk=Object.keys(GT);if(kk.length>6)delete GT[kk[0]];return o;}).catch(function(){return null;});}));});}
 function ring0(g){return g.type==='Polygon'?g.coordinates[0]:g.type==='MultiPolygon'?g.coordinates[0][0]:[g.coordinates];}
 function rings(g){return (g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).map(function(pl){return pl[0];});}
 function centroid(r){var n=r.length>1&&r[0][0]===r[r.length-1][0]&&r[0][1]===r[r.length-1][1]?r.length-1:r.length,x=0,y=0;for(var i=0;i<n;i++){x+=r[i][0];y+=r[i][1];}return [x/n,y/n];}
@@ -126,10 +130,11 @@ function matchAreaMinerals(hot,unw,occ,geoUnits,veinsN,lavaList,fosN){
   return {list:out,byHot:byHot,totalConfirmed:totalConfirmed};
 }
 function areaMineralsOp(P){return load().then(function(){return matchAreaMinerals(P.hot,P.unw,P.occ,P.geo,P.veinsN||0,P.lava||[],P.fosN||0);});}
-function compute(A,opt){opt=opt||{};return load().then(function(){
-  var inside=D.hot.filter(function(h){return inArea(h.c,A);}),cells=D.cells.cells;
-  function row(h,i){var g=cells[h.p.id]||{};return {rank:i+1,id:h.p.id,ring:h.ring,kind:h.p.kind,name:(D.names[h.p.id]||{}).name||'',material:h.p.material,score:h.p.score,similarity:h.p.similarity,band:band(h.p.confidence),legal:h.p.legal||[],c:h.c,
-    gold:/gold/i.test(h.p.material||'')||!!g.gold,geology:g.geology||null,hydro:g.hydro||null,terrain:g.terrain||null};}
+function compute(A,opt){opt=opt||{};return (opt.optIn?loadX().catch(function(){return null;}):Promise.resolve(null)).then(function(){return load();}).then(function(){return gridFor(A);}).then(function(gt){
+  var gh=[],gc={};(gt||[]).forEach(function(t){if(!t)return;gh=gh.concat(t.hot);for(var k in t.cells)gc[k]=t.cells[k];});
+  var inside=D.hot.concat(gh).filter(function(h){return inArea(h.c,A);}),cells=gh.length?Object.assign({},D.cells.cells,gc):D.cells.cells;
+  function row(h,i){var g=cells[h.p.id]||{};return {rank:i+1,id:h.p.id,ring:h.ring,kind:h.p.kind,name:(D.names[h.p.id]||{}).name||h.p.name||'',material:h.p.material,score:h.p.score,similarity:h.p.similarity,band:band(h.p.confidence),legal:h.p.legal||[],c:h.c,
+    lava:h.p.lava_group_id||null,gold:/gold/i.test(h.p.material||'')||!!g.gold,geology:g.geology||null,hydro:g.hydro||null,terrain:g.terrain||null};}
   var hot=inside.filter(function(h){return h.p.kind==='hotspot';}).sort(function(a,b){return (b.p.score||0)-(a.p.score||0)||String(a.p.id).localeCompare(b.p.id);}).map(row);
   var unw=inside.filter(function(h){return h.p.kind==='unworked';}).sort(function(a,b){return (b.p.similarity||0)-(a.p.similarity||0)||String(a.p.id).localeCompare(b.p.id);}).map(row);
   var occ=D.occ.features.filter(function(f){return inArea(f.geometry.coordinates,A);}).map(function(f){var p=f.properties;var rc=String(p.all_commodities||'').split(';').filter(Boolean).map(function(t){return t.trim().split('(')[0];});return {name:p.occur_name,main:p.main_commodity,all:decode(p.all_commodities),rawCodes:rc,status:p.mine_status,extent:p.work_extent,acc:p.loc_accuracy,src:p.src||'',srcid:p.srcid||'',state:p.state||'',c:f.geometry.coordinates};})
@@ -143,7 +148,7 @@ function compute(A,opt){opt=opt||{};return load().then(function(){
   var mats=all.map(function(r){return r.material;}).concat(occ.map(function(x){return x.main;})).filter(Boolean),near=opt.nearKm||5;
   var finds=(opt.finds||[]).map(function(f){var p=[+f.lon,+f.lat],d=distToArea(p,A);return {id:f.id,mat:f.mat,ts:f.ts,c:p,d:d,cmp:mats.some(function(m){return matchMat(m,f.mat);})};}).filter(function(f){return f.d<=near;}).sort(function(a,b){return (b.cmp-a.cmp)||a.d-b.d;});
   /* opt-in only: a separate, labelled score for this panel; base ranks above are already final */
-  var adj=null;if(opt.optIn){adj=hot.map(function(r){var n=(opt.finds||[]).filter(function(f){return matchMat(r.material,f.mat)&&distKm(r.c,[+f.lon,+f.lat])<=2;}).length,bonus=Math.min(0.15,0.05*n);return {id:r.id,n:n,score:Math.round((r.score+bonus)*1000)/1000};})
+  var adj=null;if(opt.optIn){var LE=lavaEvidence(opt.finds||[]);adj=hot.map(function(r){var n=(opt.finds||[]).filter(function(f){return matchMat(r.material,f.mat)&&distKm(r.c,[+f.lon,+f.lat])<=2;}).length,bonus=Math.min(0.15,0.05*n),lv=lavaLift(r,LE);return {id:r.id,n:n,lava:lv,score:Math.round((r.score+bonus+(lv&&lv.lift||0))*1000)/1000};})
     .sort(function(a,b){return b.score-a.score||a.id.localeCompare(b.id);}).map(function(x,i){x.rank=i+1;return x;});}
   var am=matchAreaMinerals(hot,unw,occ,[],0,[],0);
   return {hot:hot,unworked:unw,occ:occ,mines:{amp:amp,lid:lid,cover:mcov},avoid:{n:av.length,names:names,srcs:srcs},
@@ -176,7 +181,7 @@ function terrain(A,dem1m){var b=A.bb;
   var z=pickZ(b,dem1m.maxzoom||16,Math.max(dem1m.minzoom||10,10));
   return sample(A,dem1m,z,true).then(function(r){if(r.e&&r.miss<=r.n*0.1){r.res='1m';r.label=dem1m.label||'on-device 1 m LiDAR DEM';return r;}return fallback('1 m LiDAR tiles for this area are not cached on the phone');});}
 
-/* ===================== v=20261228c: map-first predictions (all on-device, in this worker) =====================
+/* ===================== v=20261228d: map-first predictions (all on-device, in this worker) =====================
    extras(A): recorded fossil localities, quartz-vein records and vegetation-stress anomalies inside the area (bundled, licence-checked data).
    predict(P): one DEM grid over the area -> slope, hillshade, curvature, priority-flood + D8 flow and accumulation, creeks snapped to GSQ watercourses,
      GSQ geology raster, vein raster; then predicted erosion points for the top hotspot cells, predicted fossil outcrop points from fossil-bearing units,
@@ -185,8 +190,8 @@ function terrain(A,dem1m){var b=A.bb;
    vegLive(P): Vegetation stress (biogeochemical indicator) for an uncached area, computed here from DEA Sentinel-2 ARD COG range reads (online, on search only). */
 var X=null,XP=null;
 function loadX(){if(X)return Promise.resolve(X);if(XP)return XP;
-  XP=Promise.all([jget('data/fossils.geojson?v='+V),jget('data/veins.geojson?v='+V),jget('data/vegstress/manifest.json?v='+V).catch(function(){return null;}),jget('data/vegstress/anomalies.geojson?v='+V).catch(function(){return null;}),jget('data/boreholes.geojson?v='+V).catch(function(){return null;}),jget('data/lavaflow_groups.geojson?v='+V).catch(function(){return null;}),jget('data/mine_plans.json?v='+V).catch(function(){return null;})])
-    .then(function(a){X={fos:a[0],vein:a[1],vman:a[2],vanom:a[3],vbase:null,bores:a[4],lava:a[5],plans:a[6]};
+  XP=Promise.all([jget('data/fossils.geojson?v='+V),jget('data/veins.geojson?v='+V),jget('data/vegstress/manifest.json?v='+V).catch(function(){return null;}),jget('data/vegstress/anomalies.geojson?v='+V).catch(function(){return null;}),jget('data/boreholes.geojson?v='+V).catch(function(){return null;}),jget('data/lavaflow_groups.geojson?v='+V).catch(function(){return null;}),jget('data/mine_plans.json?v='+V).catch(function(){return null;}),jget('data/lavaflow_connectivity.json?v='+V).catch(function(){return null;})])
+    .then(function(a){X={fos:a[0],vein:a[1],vman:a[2],vanom:a[3],vbase:null,bores:a[4],lava:a[5],plans:a[6],conn:a[7]};
       var bm=a[2]&&a[2].baseline;if(!bm)return X;return jget(bm+'?v='+V).then(function(b){X.vbase=b;return X;},function(){return X;});})
     .catch(function(e){XP=null;throw e;});return XP;}
 function bbDistM(c,b){var k=Math.cos(c[1]*Math.PI/180)*111320,dx=Math.max(b[0]-c[0],0,c[0]-b[2])*k,dy=Math.max(b[1]-c[1],0,c[1]-b[3])*110540;return Math.sqrt(dx*dx+dy*dy);}
@@ -201,6 +206,26 @@ function surface(P){var bb=P.bb,ring=P.ring,cells=P.cells||(D?D.hot.filter(funct
     for(var i=0;i<pre.length;i++){var dx=(lo-pre[i][0])*kx,dy=(la-pre[i][1])*110.54,d2=dx*dx+dy*dy;if(d2>9*s2)continue;var w=Math.exp(-d2/s2);sw+=w;sv+=w*pre[i][2];}
     var t=Math.min(1,sv/sw),c=ramp(t),o=(y*W+x)*4,al=Math.min(0.6,0.45+0.15*t)/0.9;if(ring&&!pip([lo,la],ring)){out[o+3]=0;continue;}out[o]=c[0];out[o+1]=c[1];out[o+2]=c[2];out[o+3]=Math.round(al*255);hist[Math.min(4,Math.floor(t*5))]++;}}
   return {ok:true,W:W,H:H,bb:bb,rgba:out,hist:hist,n:cells.length,smin:smin,smax:smax,sigma_km:sg};}
+
+/* 20261228d lava-flow connectivity (specs/LAVA_FLOW_CONNECTIVITY.md; data/lavaflow_connectivity.json). On the phone only, opt-in, zero network beyond the bundled file:
+   a gem find in the user's own Find Log that sits on (or within 250 m of) a lava-flow group lifts connected sibling flows and downstream creek cells
+   in the separate "with your finds" score of this panel. Never on protected tenure; never changes base scores, the map or the probability surfaces. */
+var GEMF=/sapphire|zircon|spinel|corundum|garnet|megacryst|agate|chalcedony|peridot/i,GEMC=/sapphire|zircon|spinel|megacryst|agate|chalcedony/i,ALLU=/sapphire|zircon|megacryst|spinel/i;
+function protectedLegal(L){L=(L||[]).map(String);var gpa=L.some(function(x){return /General Permission Area|fossicking area/i.test(x);});return L.some(function(x){return /National park\/conservation/.test(x);})||(L.some(function(x){return /State forest/.test(x);})&&!gpa);}
+function segKm(p,a,b){var k=Math.cos(p[1]*Math.PI/180)*111.32,ax=(a[0]-p[0])*k,ay=(a[1]-p[1])*110.54,bx=(b[0]-p[0])*k,by=(b[1]-p[1])*110.54,dx=bx-ax,dy=by-ay,t=-(ax*dx+ay*dy)/((dx*dx+dy*dy)||1);t=Math.max(0,Math.min(1,t));var x=ax+t*dx,y=ay+t*dy;return Math.sqrt(x*x+y*y);}
+function nearPolys(p,polys,km){for(var i=0;i<polys.length;i++){var r=polys[i][0];if(pip(p,r))return true;for(var j=1;j<r.length;j++)if(segKm(p,r[j-1],r[j])<=km)return true;}return false;}
+function lavaEvidence(finds){var E={};if(!X||!X.lava||!X.conn)return E;finds.forEach(function(f){if(!GEMF.test(f.mat||''))return;var p=[+f.lon,+f.lat];if(!isFinite(p[0])||!isFinite(p[1]))return;
+  X.lava.features.forEach(function(g){var gm=g.geometry;if(!gm||!gm.coordinates)return;var polys=gm.type==='MultiPolygon'?gm.coordinates:[gm.coordinates],c=g.properties.centroid;if(c&&distKm(p,c)>40)return;if(nearPolys(p,polys,0.25))(E[g.properties.group_id]=E[g.properties.group_id]||[]).push(f.id);});});return E;}
+function lavaLift(r,E){if(!X||!X.conn||!Object.keys(E).length||!GEMC.test(r.material||'')||/gold/i.test(r.material||''))return null;
+  if(protectedLegal(r.legal))return {lift:0,guard:true,text:'No lava lift: protected tenure (observe and identify only, specimen removal prohibited).'};
+  var C=X.conn,best={w:0};if(r.lava&&E[r.lava])best={w:1,via:'inside',from:r.lava};
+  C.edges.forEach(function(e){var a=e[0],b=e[1],t=e[2],src=(b===r.lava&&E[a])?a:(t!=='down'&&a===r.lava&&E[b])?b:null;if(src&&e[4]>best.w)best={w:e[4],via:t,from:src,d:e[3]};});
+  if(ALLU.test(r.material||''))Object.keys(E).forEach(function(g){(C.down_cells&&C.down_cells[g]||[]).forEach(function(dc){if(dc[0]===r.id){var w=0.7*Math.exp(-dc[1]/5);if(w>best.w)best={w:w,via:'down',from:g,d:dc[1]};}});});
+  if(!best.w)return null;var lift=Math.min(0.05,Math.round(0.05*best.w*1000)/1000),nm=(C.nodes[best.from]||{}).field||'',ws=Math.round(best.w*100)/100;
+  var why=best.via==='inside'?'your find is on this flow ('+best.from+')':best.via==='field'?'your find on '+best.from+' → same lava field '+nm+' (gap '+best.d+' km, weight '+ws+')':best.via==='unit'?'your find on '+best.from+' → same GSQ unit and age (gap '+best.d+' km, weight '+ws+')':'your find on '+best.from+' → downstream creek cell, '+best.d+' km along (weight '+ws+')';
+  return {lift:lift,via:best.via,from:best.from,w:ws,finds:E[best.from],text:why+' → +'+lift};}
+function lavaConnOf(gid){if(!X||!X.conn)return null;var C=X.conn,sib=[],dn=[],up=[];C.edges.forEach(function(e){if(e[2]==='down'){if(e[0]===gid)dn.push({g:e[1],km:e[3],w:e[4]});else if(e[1]===gid)up.push({g:e[0],km:e[3],w:e[4]});}else if(e[0]===gid||e[1]===gid)sib.push({g:e[0]===gid?e[1]:e[0],t:e[2],km:e[3],w:e[4]});});
+  sib.sort(function(a,b){return b.w-a.w;});return {sib:sib.slice(0,8),nsib:sib.length,down:dn,up:up,gem5:(C.nodes[gid]||{}).gem5||0,dcells:(C.down_cells&&C.down_cells[gid]||[]).length};}
 function lineHits(cs,A){var bb=bbOf(cs);if(!bbHit(bb,A.bb))return false;for(var i=0;i<cs.length;i++)if(inArea(cs[i],A))return true;
   for(var k=1;k<cs.length;k++)for(var m=1;m<A.ring.length;m++)if(segX(cs[k-1],cs[k],A.ring[m-1],A.ring[m]))return true;return false;}
 function fossilScore(L){var n=L.recs.length,coarse=L.recs.every(function(r){return r.acc_m!=null&&r.acc_m>1000;});return Math.round(Math.max(0.3,Math.min(0.9,0.5+0.1*(n-1))-(coarse?0.1:0))*100)/100;}
@@ -228,11 +253,11 @@ function extras(A){return loadX().then(function(){
   /* lava flow groups touching the area (inside-group only) */
   var lv=[];if(X.lava)X.lava.features.forEach(function(f){var g=f.geometry;if(!g||!g.coordinates)return;var polys=g.type==='MultiPolygon'?g.coordinates:[g.coordinates],hit=false,ctr=[(A.bb[0]+A.bb[2])/2,(A.bb[1]+A.bb[3])/2];
     for(var i=0;i<polys.length&&!hit;i++){var r=polys[i][0];if(!bbHit(bbOf(r),A.bb))continue;if(lineHits(r,A)||pip(ctr,r))hit=true;}
-    if(hit)lv.push({id:f.properties.group_id,p:f.properties,polys:polys.map(function(pp){return pp[0];})});});
+    if(hit)lv.push({id:f.properties.group_id,p:f.properties,polys:polys.map(function(pp){return pp[0];}),conn:lavaConnOf(f.properties.group_id)});});
   lv.sort(function(a,b){return b.p.area_km2-a.p.area_km2;});
   /* Gympie mine plans: shown when the area is within radius_km of Gympie PO; not georeferenced, so no map position */
   var mp=null;if(X.plans){var pc=X.plans.centre,dpo=inArea(pc,A)?0:bbDistM(pc,A.bb)/1000;if(dpo<=X.plans.radius_km)mp={d_km:Math.round(dpo*10)/10,meta:{dataset:X.plans.dataset,title:X.plans.title,licence:X.plans.licence,credit:X.plans.credit,portal:X.plans.portal,pdfs:X.plans.pdfs,index_rows:X.plans.index_rows,missing:X.plans.missing,asof:X.plans.data_as_of,note:X.plans.note},downloaded:X.plans.downloaded,plans:X.plans.plans};}
-  return {bores:{list:bo,meta:X.bores?X.bores.meta:null},lava:{list:lv,meta:X.lava?{note:X.lava.meta.note,field_rule:X.lava.meta.field_rule,asof:X.lava.meta.data_as_of,bundled:X.lava.meta.bundled_note}:null},plans:mp,
+  return {bores:{list:bo,meta:X.bores?X.bores.meta:null},lava:{list:lv,conn:X.conn?{asof:X.conn.meta.built,sources:X.conn.meta.sources,counts:X.conn.meta.edge_counts,groups:X.conn.meta.groups,guard:X.conn.meta.tenure_guard}:null,meta:X.lava?{note:X.lava.meta.note,field_rule:X.lava.meta.field_rule,asof:X.lava.meta.data_as_of,bundled:X.lava.meta.bundled_note}:null},plans:mp,
     fos:{locs:locs,n:F.length,meta:{sources:X.fos.meta.sources,built:X.fos.meta.built}},
     vein:{mapped:vm,obs:vo,named:vn,inferred:vi,meta:{sources:X.vein.meta.sources,built:X.vein.meta.built,note:X.vein.meta.note}},
     veg:{anom:va,covFrac:pts.length?cov/pts.length:0,areas:hit.map(function(a){return {key:a.key,scene:a.scene,age:a.age_days,bb:a.bb,dnbr:a.dnbr,pre:a.pre_scene,clear:a.clear_frac,png:a.png,w:a.w,h:a.h};}),

@@ -1,9 +1,10 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261228d';
+const V = '20261228e';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
+const PHOTOS = 'gf-photos-v1'; // 20261228e: viewed open-licensed landmark photo thumbnails (capped in photos.js), kept across version bumps
 const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 20971520, SKY_AGE = 864e5; // radar loop cap 1 MB (rolling 24 h expiry), Sentinel-2 tile cap 20 MB: both count against the 0.4 GB headroom // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
 // H1 (20261227a): precache ONLY the small app shells for all four apps (~2 MB). Heavy datasets
 // (vegetation-stress tiles, anomalies, NSW bundles, fossils/boreholes/lava, demo data) are never fetched in
@@ -12,7 +13,7 @@ const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 2097152
 const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'vendor/maplibre-gl.js', 'vendor/maplibre-gl.css', 'core/theme.css?v=' + V, 'core/rules.js?v=' + V, 'core/storage.js?v=' + V, 'core/engine.js?v=' + V,
   'core/search.js?v=' + V, 'core/quickrail.js?v=' + V, 'core/lidar_lod.js?v=' + V, 'core/grid_tiles.js?v=' + V, 'core/vegetation.js?v=' + V, 'core/lidar1m.js?v=' + V, 'core/lidar_worker.js?v=' + V, 'vendor/LercDecode.min.js?v=' + V,
-  'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
+  'photos.js?v=' + V, 'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
   'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
   'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,
   'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'core/qld_tiles.js?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'navgo.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
@@ -23,7 +24,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('precache failed', u, err))))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gf-') && ![SHELL, TILES, DATA, PACKS, SKY, SAT].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('gf-') && ![SHELL, TILES, DATA, PACKS, SKY, SAT, PHOTOS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 /* Persistent on-demand datasets (20261227a): SEQ outdoor bundle + vegetation-stress tiles. Stored in gf-packs-v1 under
    the query-less URL so a version bump never wipes them; revalidated at most once a day when online. */

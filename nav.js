@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228d).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228e).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261228d';
+  var V = '20261228e';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -1009,7 +1009,8 @@
     var isUwh = !!(best.layer && (best.layer.id === 'lyr-seq-undisc' || best.layer.id === 'lyr-qld-undisc'));
     poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, focusAfterOpen: !isUwh, className: isUwh ? 'nav-uwh-popup' : '' })
       .setLngLat([ll.lng, ll.lat])
-      .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll) + dirBtn(ll, best.properties || {})).addTo(map);
+      .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll) + (window.gfPhotos && !isUwh ? gfPhotos.navSlot(best.layer && best.layer.id, best.properties || {}, ll) : '') + dirBtn(ll, best.properties || {})).addTo(map);
+    if (window.gfPhotos) { try { gfPhotos.hydrate(poiPopup.getElement()); } catch (_) {} } /* 20261228e: open-licensed landmark photo */
     poiShownAt = window.__navPoiAt = performance.now();
     window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || (best.properties || {}).cell_id || null };
     return true;

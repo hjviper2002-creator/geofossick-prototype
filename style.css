@@ -767,3 +767,6 @@ details.gf-attr>summary,#earth-panel details.hz-attr>summary{min-height:44px}
 .gf-l1m .ar-act+.ar-act{border-left:0}.gf-l1m .ar-act[disabled]{opacity:.45}
 .gf-l1m-c{border-top:1px solid rgba(0,0,0,.15);padding:6px 0}
 .gf-l1m-caps{margin:2px 0 2px 16px;padding:0}.gf-l1m-c .small,.gf-l1m p.small{overflow-wrap:anywhere}
+
+/* 20261228e: on phones, while the layers menu is open, hide the floating base-layer rail and the 3D button (like the other floating buttons) so they no longer cover the menu's right edge or clip the LiDAR capture-date lines */
+@media (max-width:700px){body:not(.panel-collapsed) .gf-quick-rail,body:not(.panel-collapsed) #gf-3d-btn,body:not(.panel-collapsed) .gf-base-pill{display:none!important}}

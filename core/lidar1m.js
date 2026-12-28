@@ -1,4 +1,4 @@
-/* GeoFossick 1 m LiDAR corridor packs, on-device (v=20261228d).
+/* GeoFossick 1 m LiDAR corridor packs, on-device (v=20261228e).
    data/lidar_corridors.json lists 1024 x 1024 px (~1 km) Float32 LERC chunks from the State of Queensland QldDem ImageServer, each locked
    (esriMosaicLockRaster) to ONE of the 9 verified CC BY 4.0 captures that service serves. The 11 link-only / restricted entries and
    DEM_TimeSeries_AllUsers (CC BY-NC) are never requested. 10 verified captures that QldDem does not serve are listed as ELVIS-order-only.
@@ -7,7 +7,7 @@
    no pre-baked hillshade or slope raster exists anywhere. Zero background polling: work happens on a tap or on map moveend while a mode is on. */
 (function (G) {
   'use strict';
-  var V = '20261228d', CACHE = 'gf-lidar-1m', BUDGET = 5368709120, MAXSHOW = 6, MINZ = 13;
+  var V = '20261228e', CACHE = 'gf-lidar-1m', BUDGET = 5368709120, MAXSHOW = 6, MINZ = 13;
   var D = null, DP = null, byKey = null, mode = 'off', shown = new Map(), worker = null, wq = {}, wid = 0, busy = {}, dl = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function load() {

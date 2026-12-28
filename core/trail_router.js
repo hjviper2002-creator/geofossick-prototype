@@ -1,4 +1,4 @@
-/* GeoFossick Phase 2 trail routing (v=20261228d). Runs entirely ON THE PHONE: no routing server, no API keys.
+/* GeoFossick Phase 2 trail routing (v=20261228e). Runs entirely ON THE PHONE: no routing server, no API keys.
    Graph = the loaded/cached trail packs (data/trails/*.json via trails.js) for the chosen mode, densified to <= 50 m steps,
    shared vertices merged and dangling track ends joined to another track within 30 m. Grades = surface tags + slope from the
    cached Terrarium DEM (same tiles and thresholds as the graded trail layer). A* search (admissible straight-line heuristic).
@@ -8,7 +8,7 @@
    Car pin for Get Me Back is kept in localStorage only (zero network). Nothing runs until the router is opened. */
 (function(){
 'use strict';
-var V='20261228d';
+var V='20261228e';
 var SNAP_M=30, STEP_M=50, MAX_SPAN_M=60000, PAD_M=2500, SNAP_WARN_M=50, MAX_SNAP_M=3000;
 var LS_CAR='gfTrrCar', LS_PREF='gfTrrPref';
 var MODES={'4wd':{label:'4WD',types:['4wd'],speed:[25,15,8,4],what:'4WD tracks'},

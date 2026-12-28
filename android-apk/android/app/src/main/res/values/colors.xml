@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#1B6B2D</color>
+    <color name="colorPrimaryDark">#1B6B2D</color>
+    <color name="colorAccent">#00E0C6</color>
+    <color name="gfBar">#1B6B2D</color>
+</resources>

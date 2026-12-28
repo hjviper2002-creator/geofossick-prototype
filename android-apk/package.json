@@ -1,0 +1,20 @@
+{
+  "name": "geofossick-android-apk",
+  "version": "2026.12.28",
+  "private": true,
+  "description": "Capacitor Android wrapper that bundles the GeoFossick 4-app suite into a signed, sideloadable APK",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync android",
+    "icons": "node scripts/make-icons.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "7.6.11",
+    "@capacitor/core": "7.6.11",
+    "@capacitor/status-bar": "7.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "3.0.5",
+    "@capacitor/cli": "7.6.11"
+  }
+}

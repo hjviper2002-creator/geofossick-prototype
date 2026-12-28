@@ -1,2 +1,8 @@
 scripts/.overpass_access_cache.json
 scripts/.region_cache/
+
+# Android release signing material (GEO-80): never commit keystores or their passwords
+*.jks
+*.keystore
+*.p12
+keystore.properties

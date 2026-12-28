@@ -1,0 +1,25 @@
+{
+  "appId": "au.com.geofossick.app",
+  "appName": "GeoFossick",
+  "webDir": "www",
+  "backgroundColor": "#1b6b2d",
+  "loggingBehavior": "production",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#1b6b2d",
+    "webContentsDebuggingEnabled": false,
+    "adjustMarginsForEdgeToEdge": "force"
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#1b6b2d"
+    }
+  }
+}

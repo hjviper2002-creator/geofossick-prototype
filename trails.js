@@ -1,13 +1,14 @@
-/* GeoFossick graded trails (v=20261228e; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261228f; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261228e', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261228f', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
+           mtb:{name:'MTB / bush push bike trails',grades:['Easy','Moderate','Hard','Very hard'],slope:[8,15,25]},
            walk:{name:'Bushwalking tracks',grades:['Easy','Moderate','Hard','Very hard'],slope:[8,15,25]}};
 var COLORS=['#2f9e44','#f59f00','#e8590c','#c92a2a'];
 var IDX=null, IDX_URL=null, onUpdateCb=null, suppressPanel=false, packs={}, raw=[], graded={}, active={}, queue=[], tiles={}, tileOrder=[], panel=null, pendingFlush=false, stats={sections:0,tracks:0,ms:0};
@@ -46,7 +47,7 @@ function restricted(p){var v=function(x){return /^(no|private|forestry|agricultu
 function gradeTrack(f){var p=f.properties,pts=resample(f.geometry.coordinates,STEP_M),z=pts.map(function(c){return elevSync(c[0],c[1]);}),sc=surfaceClass(p),out=[],per=Math.max(1,Math.round(SECTION_M/STEP_M));
   for(var i=0;i<pts.length-1;i+=per){var j=Math.min(pts.length-1,i+per),mx=0,ok=true;for(var k=i;k<j;k++){if(z[k]==null||z[k+1]==null){ok=false;break;}var d=dist(pts[k],pts[k+1]);if(d>5)mx=Math.max(mx,Math.abs(z[k+1]-z[k])/d*100);}
     var g=ok?Math.max(slopeClass(p.t,mx),sc):-1;
-    out.push({type:'Feature',properties:{t:p.t,g:g,gl:g<0?'Ungraded (no terrain)':TYPES[p.t].grades[g],slope:ok?Math.round(mx):null,sc:sc,surface:p.surface||'',tracktype:p.tracktype||'',name:p.name||null,src:p.src,park:p.park?1:0,r:restricted(p)?1:0,tid:f.id},geometry:{type:'LineString',coordinates:pts.slice(i,j+1)}});}
+    out.push({type:'Feature',properties:{t:p.t,g:g,gl:g<0?'Ungraded (no terrain)':TYPES[p.t].grades[g],slope:ok?Math.round(mx):null,sc:sc,surface:p.surface||'',tracktype:p.tracktype||'',name:p.name||null,src:p.src,park:p.park?1:0,r:restricted(p)?1:0,tid:f.id,rm:rideClass(f).mtb?1:0,rb:rideClass(f).moto?1:0,mc:p.motorcycle||'',mv:p.motor_vehicle||'',bc:p.bicycle||'',qtb:p.qp_tb||'',qmtb:p.qp_mtb||'',ms:p.mtb_scale||''},geometry:{type:'LineString',coordinates:pts.slice(i,j+1)}});}
   return out;}
 /* ---------- data loading ---------- */
 function inView(b,v){return !(b[2]<v[0]||b[0]>v[2]||b[3]<v[1]||b[1]>v[3]);}
@@ -60,7 +61,29 @@ function demReady(v){var x0=Math.floor(lon2x(v[0],DZ)),x1=Math.floor(lon2x(v[2],
 function loadPacksIn(v){
   return Promise.all(IDX.packs.filter(function(p){return inView(p.bbox,v);}).map(function(p){if(packs[p.id])return packs[p.id];
     return packs[p.id]=fetch(p.url+'?v='+V).then(function(r){return r.json();}).then(function(j){j.features.forEach(function(f,i){f.id=p.id+':'+i;var k=JSON.stringify(f.geometry.coordinates[0])+f.properties.t+(f.properties.name||'');if(!raw._k)raw._k={};if(raw._k[k])return;raw._k[k]=1;if(f.properties.name&&/^(track|unnamed|unknown|road)$/i.test(f.properties.name))f.properties.name=null;raw.push(f);});}).catch(function(){packs[p.id]=null;});}));}
-function activeRaw(){return raw.filter(function(f){return active[f.properties.t];});}
+/* 20261228f: three riding modes. bike = Trail Bike / Dirt Bike (kept as the legacy key), mtb = MTB / Bush Push Bike.
+   Road Cycling is drawn from data/nav-qld/ride (paved cycleways) by nav.js, never from these off-road packs. */
+function closedP(p){return /closed/i.test(String(p.qp_status||''))||/closed|decommission/i.test(String(p.op_status||''));}
+function noPub(x){return /^(no|private)$/i.test(String(x||''));}
+function isMtb(p){var g=String(p.qp_mtb||'');
+  if(/^(easy|intermediate|difficult|very difficult|extreme)$/i.test(g))return !closedP(p);
+  if(p.mtb_scale!=null&&p.mtb_scale!=='')return !closedP(p)&&!noPub(p.bicycle)&&!noPub(p.access);
+  if(p.t==='4wd'){ /* off-road bush / fire trails rideable by push bike unless bicycles or the public are excluded */
+    if(/^(no|dismount|private)$/i.test(String(p.bicycle||''))||noPub(p.access)||noPub(p.motor_vehicle)&&/^(no|private)$/i.test(String(p.bicycle||'')))return false;
+    if(/^(private|permit)$/i.test(String(p.access||'')))return false;
+    return !closedP(p);}
+  return false;}
+function isMoto(p){
+  if(/^(no|private)$/i.test(String(p.motorcycle||''))||closedP(p))return false;
+  if(p.t==='bike')return !(p.qp_tb&&/^n/i.test(p.qp_tb));
+  /* national-park / QPWS walking singletrack is never a legal dirt-bike trail unless QPWS marks trail bikes = Yes */
+  if(p.t==='walk')return /^y/i.test(String(p.qp_tb||''));
+  if(p.t==='4wd'){ /* bush / State forest fire trails and 4WD tracks, unless motor vehicles are excluded */
+    if(noPub(p.motor_vehicle)||/^(no|private|permit)$/i.test(String(p.access||''))||/^(no|private)$/i.test(String(p.motorcar||'')))return false;
+    return true;}
+  return false;}
+function rideClass(f){var p=f.properties;if(f._ride)return f._ride;return f._ride={mtb:isMtb(p),moto:isMoto(p)};}
+function activeRaw(){return raw.filter(function(f){var t=f.properties.t;if(active[t])return true;if(!active.mtb&&!active.moto&&!active.bike)return false;var c=rideClass(f);return !!((active.mtb&&c.mtb)||((active.moto||active.bike)&&c.moto&&t!=='bike'));});}
 /* Label lines: the official QPWS/QLD data is split into short pieces (walk median ~100 m), too short to fit a name along the line.
    Chain contiguous pieces with the same name + type into one line per track. Rebuilt only when the loaded data or active types change. */
 function mergeForLabels(fs){var g={},out=[],key=function(c){return c[0].toFixed(5)+','+c[1].toFixed(5);};
@@ -127,6 +150,6 @@ function open(types,opts){opts=opts||{};ensureLayers();if(opts.replace){for(var 
   panel.hidden=false;document.body.classList.add('trails-legend');}
   return (IDX?Promise.resolve():fetch(IDX_URL+'?v='+V).then(function(r){return r.json();}).then(function(j){IDX=j;})).then(loadPacksInView).then(function(){setRaw();flush();schedule();updatePanel();});}
 function close(){for(var k in active)active[k]=false;setRaw();flush();if(panel){panel.hidden=true;document.body.classList.remove('trails-legend');}}
-window.gfTrails={open:open,close:close,stats:stats,graded:graded,raw:function(){return raw;},index:function(){return IDX;},TYPES:TYPES,COLORS:COLORS,active:active,surfaceClass:surfaceClass,slopeClass:slopeClass,loadArea:loadArea,demReady:demReady,setIndex:function(u){if(u&&IDX_URL!==u){IDX=null;IDX_URL=u;}},elev:elevSync,staleHtml:staleHtml,restricted:restricted};
+window.gfTrails={isMtb:isMtb,isMoto:isMoto,rideClass:rideClass,open:open,close:close,stats:stats,graded:graded,raw:function(){return raw;},index:function(){return IDX;},TYPES:TYPES,COLORS:COLORS,active:active,surfaceClass:surfaceClass,slopeClass:slopeClass,loadArea:loadArea,demReady:demReady,setIndex:function(u){if(u&&IDX_URL!==u){IDX=null;IDX_URL=u;}},elev:elevSync,staleHtml:staleHtml,restricted:restricted};
 window.__trailsReady=true;
 })();

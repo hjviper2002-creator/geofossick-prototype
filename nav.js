@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228e).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261228f).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261228e';
+  var V = '20261228f';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -39,6 +39,7 @@
     { name: 'Official Avoid Zones (Defence, Prohibited, Open Shafts)', source: 'Geoscience Australia; State of Queensland', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-20' },
     { name: 'QLD statewide walking, Great Walk, MTB, trail-bike & horse trails (QPWS)', source: E.ATTR_QLD + ' (QPWS recreation layers)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
     { name: 'QLD statewide fire trails & management tracks (QPWS park roads + QSpatial tracks)', source: E.ATTR_QLD + ' (QPWS park roads; Queensland roads and tracks)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
+    { name: 'Road Cycling: paved cycleways, shared paths & cycle lanes; OSM MTB trails (mtb:scale)', source: 'OpenStreetMap contributors (Geofabrik Queensland extract)', licence: 'ODbL 1.0', licenceUrl: 'https://www.openstreetmap.org/copyright', asOf: '2026-12-27' },
     { name: 'QLD statewide waterholes, falls, camps, lookouts & caves', source: 'QLD Place Names (CC BY 4.0) & OpenStreetMap contributors (ODbL 1.0)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://opendatacommons.org/licenses/odbl/', asOf: '2026-12-28' },
     { name: 'QLD statewide undiscovered waterhole candidates (rel27a DEM knickpoint model)', source: 'Derived from Geoscience Australia SRTM 1" DEM-H & QLD hydrography (CC BY 4.0)', licence: 'CC BY 4.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
     { name: 'QLD statewide fuel, QPWS camping, SIPS, boat ramps, FHAs & closed seasons', source: 'OpenStreetMap contributors (ODbL 1.0); ' + E.ATTR_QLD + ' (QPWS, DAF Fisheries)', licence: 'CC BY 4.0 / ODbL 1.0', licenceUrl: 'https://creativecommons.org/licenses/by/4.0/', asOf: '2026-12-28' },
@@ -272,7 +273,7 @@
     var T = window.gfTrails.TYPES;
     var C = window.gfTrails.COLORS || ['#2f9e44', '#f59f00', '#e8590c', '#c92a2a'];
     var activeTypes = Object.keys(T).filter(function (k) { return activeMap ? activeMap[k] : (k === state.mode); });
-    if (!activeTypes.length) activeTypes = [state.mode === '4wd' || state.mode === 'bike' ? state.mode : 'walk'];
+    if (!activeTypes.length) activeTypes = [state.mode === '4wd' || state.mode === 'bike' || state.mode === 'mtb' ? state.mode : 'walk'];
     var t = activeTypes[0];
     var info = T[t] || T.walk;
     var st = stats || window.gfTrails.stats || { sections: 0, tracks: 0 };
@@ -413,7 +414,7 @@
   }
 
   function setGrading(on, modeOverride) {
-    if (on && !modeOverride) { var tm = ['walk', '4wd', 'bike'].filter(function (m) { return state.activeModes && state.activeModes[m]; }); if (tm.length) modeOverride = tm; }
+    if (on && !modeOverride) { var tm = ['walk', '4wd', 'bike', 'mtb'].filter(function (m) { return state.activeModes && state.activeModes[m]; }); if (tm.length) modeOverride = tm; }
     state.gradingOn = !!on;
     var chk = document.getElementById('nav-grading-chk');
     if (chk) chk.checked = state.gradingOn;
@@ -424,7 +425,7 @@
       return;
     }
     var types = Array.isArray(modeOverride) ? modeOverride.slice() : [modeOverride || state.mode];
-    types = types.filter(function (t) { return t === 'walk' || t === '4wd' || t === 'bike'; });
+    types = types.map(function (t) { return t === 'moto' || t === 'trailbike' ? 'bike' : t; }).filter(function (t) { return t === 'walk' || t === '4wd' || t === 'bike' || t === 'mtb'; });
     if (!types.length) types = ['walk'];
     window.gfTrails.open(types, {
       indexUrl: 'data/nav-seq/trails/index.json',
@@ -559,7 +560,7 @@
       window.gfQldTiles.init(map, { esc: R.esc, popSrc: popSrc, groupsOn: qOn,
         waterColorExpr: ['match', ['get', 'k'], 'cave', '#7a4f2a'].concat(WH_MAPPED_COLOR_EXPR.slice(2)),
         uwhColorExpr: UWH_COLOR_EXPR,
-        onData: function (id, fc) { SRCDOC[id] = fc; },
+        onData: function (id, fc) { SRCDOC[id] = fc; if (window.navApplyRideFilters) window.navApplyRideFilters(); },
         toast: function (m, k) { if (E && E.toast) E.toast(m, { kind: k || 'warn', id: 'qld-tiles' }); } }).then(function () { renderQldPacks(); });
       qOn.forEach(function (g) { (LAYER_GROUPS[g] || []).forEach(function (l) { if (/^lyr-qld-/.test(l) && map.getLayer(l)) map.setLayoutProperty(l, 'visibility', 'visible'); }); });
     }
@@ -653,6 +654,8 @@
     'lyr-poi-nsw'
   ];
   var LINE_LAYERS = [
+    'lyr-ride-road',
+    'lyr-ride-mtb',
     'lyr-seq-fish-closures',
     'gf-trails-graded',
     'gf-trails-base',
@@ -733,6 +736,9 @@
         coords + popSrc(p.source || SRCX.climb.source, p.licence || SRCX.climb.licence, p.data_as_of || asOfFor(layerId), p.official_url);
     }
 
+    // 20261228f: Road Cycling cycleways / shared paths and OSM MTB trails
+    if (layerId === 'lyr-ride-road' || layerId === 'lyr-ride-road-casing' || layerId === 'lyr-ride-mtb') return ridePopupHtml(layerId, p, ll);
+
     // 2. Graded & ungraded track sections (GEO-65)
     if (layerId === 'gf-trails-graded' || layerId === 'gf-trails-base') {
       var T = (window.gfTrails && window.gfTrails.TYPES) || {};
@@ -751,6 +757,8 @@
         (basis.length ? '<div class="nav-small">' + basis.join(' · ') + '</div>' : '') +
         (Number(p.r) === 1 ? '<div class="nav-alert-closed">Access restricted: no public ' + (p.t === 'walk' ? 'foot' : 'vehicle') + ' access recorded.</div>' : '') +
         (Number(p.park) === 1 ? '<div class="gf-tenure-banner" style="margin:5px 0">Inside a protected area: observe and identify only, specimen removal prohibited. Check QPWS park alerts &amp; permits.</div>' : '') +
+        (activeModes.bike && (Number(p.rb) === 1 || p.t === 'bike' || (p.rb == null && window.gfTrails && gfTrails.isMoto && gfTrails.isMoto(p))) ? trailBikeNote(p) : '') +
+        (activeModes.mtb && (Number(p.rm) === 1 || (p.rm == null && window.gfTrails && gfTrails.isMtb && gfTrails.isMtb(p))) ? mtbNote(p) : '') +
         coords + popSrc((p.src || 'QPWS / QLD Roads & Tracks / OSM') + ' + AWS Terrarium DEM', 'CC BY 4.0 / ODbL 1.0', trailAsOf(p));
     }
 
@@ -917,6 +925,11 @@
           coords + window.gfQldTiles.popSrcFor('fuel', 'https://www.openstreetmap.org/copyright');
       }
       var qh = window.gfQldTiles.popupHtml(layerId, p, ll);
+      if (qh && (layerId === 'lyr-qld-walks' || layerId === 'lyr-qld-walks-lbl' || layerId === 'lyr-qld-fire' || layerId === 'lyr-qld-fire-lbl')) {
+        var tk = String(p.t || ''), isFire = layerId.indexOf('lyr-qld-fire') === 0;
+        if (activeModes.bike && (isFire || p.k === 'tb' || (',' + tk + ',').indexOf(',tb,') >= 0)) qh += trailBikeNote({ qtb: p.k === 'tb' || (',' + tk + ',').indexOf(',tb,') >= 0 ? 'Yes (QPWS trail bike trail)' : '' });
+        if (activeModes.mtb && (isFire || p.k === 'mtb' || p.k === 'nvt' || p.k === 'shared' || (',' + tk + ',').indexOf(',mtb,') >= 0)) qh += mtbNote({});
+      }
       if (qh) return qh;
     }
     // Existing SEQ & NSW POIs
@@ -1010,7 +1023,7 @@
     poiPopup = new maplibregl.Popup({ maxWidth: '300px', closeOnClick: false, focusAfterOpen: !isUwh, className: isUwh ? 'nav-uwh-popup' : '' })
       .setLngLat([ll.lng, ll.lat])
       .setHTML(poiHtml(best.layer && best.layer.id, best.properties || {}, ll) + (window.gfPhotos && !isUwh ? gfPhotos.navSlot(best.layer && best.layer.id, best.properties || {}, ll) : '') + dirBtn(ll, best.properties || {})).addTo(map);
-    if (window.gfPhotos) { try { gfPhotos.hydrate(poiPopup.getElement()); } catch (_) {} } /* 20261228e: open-licensed landmark photo */
+    if (window.gfPhotos) { try { gfPhotos.hydrate(poiPopup.getElement()); } catch (_) {} } /* 20261228f: open-licensed landmark photo */
     poiShownAt = window.__navPoiAt = performance.now();
     window.__navLastPoi = { layer: best.layer && best.layer.id, name: (best.properties || {}).name || (best.properties || {}).cell_id || null };
     return true;
@@ -1145,9 +1158,156 @@
 
   /* 20261227b H7: true multi-select activity modes. Each mode owns the layers it switched on; turning a mode off hides only
      the layers no other active mode needs, and a box the user ticks or unticks by hand is theirs (modes leave it alone). */
-  var MODE_LAYERS = { walk: ['qld_walks'], '4wd': ['qld_fire'], bike: ['qld_walks'], camp: ['seq_camp_sites', 'seq_free_camps'], climb: ['seq_climbing'],
+  /* ==== 20261228f: three riding modes — MTB / Bush Push Bike (mtb), Trail Bike / Dirt Bike (bike, legacy key), Road Cycling (roadbike) ====
+     Statewide QPWS walks + fire trails are filtered per active riding mode; paved cycleways and OSM mtb:scale trails come from
+     data/nav-qld/ride (viewport 1-degree tiles, OpenStreetMap ODbL, nav.html only). Filters are recomputed from the active set on
+     every change, so turning any combination off leaves no stale riding lines behind. */
+  var RIDE_BASE = 'data/nav-qld/ride/';
+  var rideIdx = null, rideIdxP = null, rideLoaded = {}, ridePending = {}, rideGen = 0, rideTimer = null;
+  var MTB_FIRE_NO = ['closed', 'private', 'restricted', 'emerg'];
+  var MOTO_FIRE_NO = ['closed', 'private', 'restricted', 'emerg', 'mgmt', 'mgmt_named'];
+  function rideModes() { return { mtb: !!activeModes.mtb, moto: !!activeModes.bike, road: !!activeModes.roadbike, walk: !!activeModes.walk, wd: !!activeModes['4wd'] }; }
+  function manualOn(g) { var c = document.querySelector('#nav-drawer input[data-layer="' + g + '"]'); return !!(c && c.checked && !modeOwned[g]); }
+  function anyOf(list) { return ['any'].concat(list); }
+  function applyRideFilters() {
+    if (!map.getStyle || !map.getStyle()) return;
+    var m = rideModes();
+    var walksManual = manualOn('qld_walks'), fireManual = manualOn('qld_fire');
+    // walks layer: union of what each active mode wants
+    var wf = null;
+    if (!walksManual && (m.mtb || m.moto || m.walk)) {
+      if (m.walk) wf = null; // Hike shows the full QPWS recreation set as before
+      else {
+        var parts = [];
+        if (m.mtb) parts.push(['==', ['get', 'k'], 'mtb'], ['==', ['get', 'k'], 'nvt'], ['==', ['get', 'k'], 'shared'], ['>=', ['index-of', ',mtb,', ['concat', ',', ['coalesce', ['get', 't'], ''], ',']], 0]);
+        if (m.moto) parts.push(['all', ['any', ['==', ['get', 'k'], 'tb'], ['>=', ['index-of', ',tb,', ['concat', ',', ['coalesce', ['get', 't'], ''], ',']], 0]], ['!=', ['get', 'a'], 'closed']]);
+        wf = parts.length ? anyOf(parts) : null;
+      }
+    }
+    ['lyr-qld-walks', 'lyr-qld-walks-lbl'].forEach(function (l) {
+      if (!map.getLayer(l)) return;
+      var base = l === 'lyr-qld-walks-lbl' ? ['has', 'n'] : null;
+      map.setFilter(l, wf ? (base ? ['all', base, wf] : wf) : base);
+    });
+    // fire trails: bush push bike / dirt bike use off-road fire trails; closed, private and restricted stay hidden unless 4WD or hand-ticked
+    var ff = null;
+    if (!fireManual && !m.wd && (m.mtb || m.moto)) {
+      var ok = [];
+      if (m.mtb) ok.push(['!', ['in', ['coalesce', ['get', 'c'], ''], ['literal', MTB_FIRE_NO]]]);
+      if (m.moto) ok.push(['!', ['in', ['coalesce', ['get', 'c'], ''], ['literal', MOTO_FIRE_NO]]]);
+      ff = anyOf(ok);
+    }
+    ['lyr-qld-fire', 'lyr-qld-fire-lbl'].forEach(function (l) {
+      if (!map.getLayer(l)) return;
+      var base = l === 'lyr-qld-fire-lbl' ? ['has', 'n'] : null;
+      map.setFilter(l, ff ? (base ? ['all', base, ff] : ff) : base);
+    });
+    syncRideTiles();
+    window.__navRide = { modes: m, walksFilter: wf, fireFilter: ff };
+  }
+  window.navApplyRideFilters = applyRideFilters;
+  function rideWanted() { var m = rideModes(); return { mtb: m.mtb, road: m.road }; }
+  function rideLoadIndex() {
+    if (rideIdx) return Promise.resolve(rideIdx);
+    if (!rideIdxP) rideIdxP = fetch(RIDE_BASE + 'index.json?v=' + V).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) { rideIdx = j; return j; }, function (e) { rideIdxP = null; throw e; });
+    return rideIdxP;
+  }
+  function ensureRideLayers() {
+    if (map.getSource('ride-src')) return;
+    map.addSource('ride-src', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    var ROAD = ['in', ['get', 'k'], ['literal', ['cycleway', 'shared', 'road_lane', 'road_track']]];
+    map.addLayer({ id: 'lyr-ride-road-casing', type: 'line', source: 'ride-src', minzoom: 9, filter: ROAD, layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2.6, 15, 6], 'line-opacity': 0.85 } });
+    map.addLayer({ id: 'lyr-ride-road', type: 'line', source: 'ride-src', minzoom: 9, filter: ROAD, layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['match', ['get', 'k'], 'cycleway', '#1c4fd6', 'shared', '#1c7ed6', 'road_track', '#1864ab', '#4dabf7'], 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 15, 3.6],
+        'line-dasharray': ['match', ['get', 'k'], 'road_lane', ['literal', [2, 1.4]], ['literal', [1, 0]]] } });
+    map.addLayer({ id: 'lyr-ride-mtb', type: 'line', source: 'ride-src', minzoom: 9, filter: ['==', ['get', 'k'], 'mtb'], layout: { visibility: 'none', 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#d9480f', 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 15, 4], 'line-dasharray': [1.5, 1] } });
+    map.addLayer({ id: 'lyr-ride-road-lbl', type: 'symbol', source: 'ride-src', minzoom: 13, filter: ['all', ROAD, ['has', 'n']], layout: { visibility: 'none', 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Open Sans Regular'] },
+      paint: { 'text-color': '#1c4fd6', 'text-halo-color': '#fff', 'text-halo-width': 1.4 } });
+    LAYER_GROUPS.ride_road = ['lyr-ride-road-casing', 'lyr-ride-road', 'lyr-ride-road-lbl'];
+    LAYER_GROUPS.ride_mtb = ['lyr-ride-mtb'];
+    ['lyr-ride-road-casing', 'lyr-ride-road', 'lyr-ride-road-lbl', 'lyr-ride-mtb'].forEach(function (l) { LAYER_TO_GROUP[l] = l === 'lyr-ride-mtb' ? 'ride_mtb' : 'ride_road'; });
+  }
+  function decodeRide(doc) {
+    var ox = doc.o[0], oy = doc.o[1], q = doc.qL, P = doc.p;
+    return (doc.L || []).map(function (a) {
+      var x = a[1], y = a[2], c = [[ox + x / q, oy + y / q]];
+      for (var i = 3; i < a.length; i += 2) { x += a[i]; y += a[i + 1]; c.push([ox + x / q, oy + y / q]); }
+      return { type: 'Feature', properties: P[a[0]], geometry: { type: 'LineString', coordinates: c } };
+    });
+  }
+  function setRideVis() {
+    var w = rideWanted();
+    (LAYER_GROUPS.ride_road || []).forEach(function (l) { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', w.road ? 'visible' : 'none'); });
+    (LAYER_GROUPS.ride_mtb || []).forEach(function (l) { if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', w.mtb ? 'visible' : 'none'); });
+  }
+  function pushRide() {
+    var src = map.getSource('ride-src'); if (!src) return;
+    var w = rideWanted(), feats = [];
+    Object.keys(rideLoaded).forEach(function (k) { rideLoaded[k].forEach(function (f) { var kk = f.properties.k; if ((kk === 'mtb' && w.mtb) || (kk !== 'mtb' && w.road)) feats.push(f); }); });
+    src.setData({ type: 'FeatureCollection', features: feats });
+    window.__navRideFeatures = feats.length;
+  }
+  function syncRideTiles() {
+    var w = rideWanted();
+    if (!w.mtb && !w.road) {
+      rideLoaded = {}; rideGen++;
+      if (map.getSource('ride-src')) map.getSource('ride-src').setData({ type: 'FeatureCollection', features: [] });
+      window.__navRideFeatures = 0;
+      setRideVis();
+      return;
+    }
+    rideLoadIndex().then(function (ix) {
+      if (!map.getStyle()) return;
+      ensureRideLayers(); setRideVis();
+      var ww = rideWanted(); if (!ww.mtb && !ww.road) return;
+      var b = map.getBounds(), bb = [b.getWest() - 0.1, b.getSouth() - 0.1, b.getEast() + 0.1, b.getNorth() + 0.1];
+      var want = Object.keys(ix.tiles).filter(function (k) { var t = ix.tiles[k].bbox; if (t[2] < bb[0] || t[0] > bb[2] || t[3] < bb[1] || t[1] > bb[3]) return false; var c = ix.tiles[k].counts || {}; return (ww.road && (c.cycleway || c.shared || c.road_lane || c.road_track)) || (ww.mtb && c.mtb); });
+      if (want.length > 16) want = want.slice(0, 16);
+      var keep = {}; want.forEach(function (k) { keep[k] = 1; });
+      Object.keys(rideLoaded).forEach(function (k) { if (!keep[k]) delete rideLoaded[k]; });
+      var my = ++rideGen;
+      var miss = want.filter(function (k) { return !rideLoaded[k]; });
+      Promise.all(miss.map(function (k) {
+        var p = ridePending[k] || (ridePending[k] = fetch(RIDE_BASE + 'tiles/' + k + '.json?v=' + V).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) { delete ridePending[k]; return decodeRide(d); }, function (e) { delete ridePending[k]; throw e; }));
+        return p.then(function (f) { if (keep[k]) rideLoaded[k] = f; }, function () {});
+      })).then(function () { if (my !== rideGen && !Object.keys(rideLoaded).length) return; pushRide(); setRideVis(); });
+      pushRide();
+    }).catch(function () {});
+  }
+  map.on('moveend', function () { var w = rideWanted(); if (w.mtb || w.road) { clearTimeout(rideTimer); rideTimer = setTimeout(syncRideTiles, 150); } });
+  var RIDE_KIND = { cycleway: 'Paved cycleway (OpenStreetMap)', shared: 'Shared path — walkers and cyclists (OpenStreetMap)', road_track: 'Road with a separated cycle track (OpenStreetMap)', road_lane: 'Road with a marked cycle lane (OpenStreetMap)', mtb: 'MTB trail — mtb:scale graded (OpenStreetMap)' };
+  function ridePopupHtml(layerId, p, ll) {
+    p = p || {};
+    var h = '<b>' + esc(p.n || (p.k === 'mtb' ? 'Unnamed MTB trail' : 'Unnamed cycleway')) + '</b><div style="margin:3px 0"><span class="nav-badge" style="background:' + (p.k === 'mtb' ? '#d9480f' : '#1c4fd6') + '">' + esc(RIDE_KIND[p.k] || 'Cycling route') + '</span></div>';
+    if (p.ms != null && p.ms !== '') h += '<div class="nav-small">MTB difficulty (mtb:scale): ' + esc(p.ms) + ' of 6</div>';
+    if (p.sf) h += '<div class="nav-small">Surface: ' + esc(p.sf) + '</div>';
+    if (p.k !== 'mtb') h += '<div class="nav-small">Road Cycling layer: paved cycleways, shared paths and signed road cycling routes. Follow road rules and local signs.</div>';
+    else h += '<div class="nav-small">Off-road MTB / bush push bike trail. Check local access and trail conditions before riding.</div>';
+    var c = ll && ll.lat != null ? '<div class="nav-small">' + Number(ll.lat).toFixed(5) + ', ' + Number(ll.lng).toFixed(5) + '</div>' : '';
+    return h + c + popSrc('OpenStreetMap contributors (Geofabrik Queensland extract)', 'ODbL 1.0', (rideIdx && rideIdx.data_as_of) || 'not published by the source', 'https://www.openstreetmap.org/copyright');
+  }
+  function trailBikeNote(p) {
+    var bits = [];
+    if (p.qtb) bits.push('QPWS trail bikes: ' + esc(p.qtb));
+    if (p.mc) bits.push('OSM motorcycle: ' + esc(p.mc));
+    if (p.mv) bits.push('motor vehicle: ' + esc(p.mv));
+    return '<div class="nav-small nav-ride-note" data-ride="moto"><b>Trail Bike / Dirt Bike:</b> ride only a road-registered motorbike with a licensed rider, wear an approved helmet, and obey QPWS / forestry signs and closures. ' +
+      (bits.length ? bits.join(' · ') + '. ' : 'Motorcycle access is not stated in the source data: confirm with the land manager. ') +
+      'Trail bikes are not allowed on national park walking tracks or singletrack unless QPWS signs it as a trail-bike trail.</div>';
+  }
+  function mtbNote(p) {
+    var bits = [];
+    if (p.qmtb && !/^unclassified$/i.test(p.qmtb)) bits.push('QPWS MTB grade: ' + esc(p.qmtb));
+    if (p.ms !== '' && p.ms != null) bits.push('mtb:scale ' + esc(p.ms));
+    if (p.bc) bits.push('OSM bicycle: ' + esc(p.bc));
+    return '<div class="nav-small nav-ride-note" data-ride="mtb"><b>MTB / Bush Push Bike:</b> off-road singletrack and bush / fire trails' + (bits.length ? ' · ' + bits.join(' · ') : '') + '. Give way to walkers and horses; check QPWS park alerts.</div>';
+  }
+
+  var MODE_LAYERS = { walk: ['qld_walks'], '4wd': ['qld_fire'], bike: ['qld_walks', 'qld_fire'], mtb: ['qld_walks', 'qld_fire'], roadbike: [], camp: ['seq_camp_sites', 'seq_free_camps'], climb: ['seq_climbing'],
     water: ['seq_waterholes', 'seq_undiscovered_waterholes'], fish: ['seq_fish_sips', 'seq_fish_closures', 'seq_fish_access'], fuel: ['seq_fuel'] };
-  var TRAIL_MODES = ['walk', '4wd', 'bike'];
+  var TRAIL_MODES = ['walk', '4wd', 'bike', 'mtb'];
   var activeModes = state.activeModes = {}, modeOwned = window.__navModeOwned = {}, gradingByMode = false;
   function modeNeeds(group, except) { return Object.keys(activeModes).some(function (m) { return m !== except && MODE_LAYERS[m] && MODE_LAYERS[m].indexOf(group) >= 0; }); }
   function syncTrailGrading() {
@@ -1169,11 +1329,12 @@
       else if (modeOwned[g] && !modeNeeds(g, mode)) { delete modeOwned[g]; setCheckboxLayer(g, false); if (chk) clearRowError(chk); }
     });
     window.__navModes = Object.keys(activeModes);
-    if (on && MODE_LAYERS[mode].length) modeFeedback(mode);
+    applyRideFilters();
+    if (on && (MODE_LAYERS[mode].length || mode === 'roadbike')) modeFeedback(mode);
   }
   window.navSetMode = setMode;
   /* 20261227b H6: a mode that finds nothing in the current view says so, names the nearest spot and offers to show it */
-  var MODE_NAME = { walk: 'walking tracks', '4wd': '4WD or fire trails', bike: 'bike trails', camp: 'camping spots', climb: 'climbing crags', water: 'waterholes or falls', fish: 'fishing spots', fuel: 'fuel stations' };
+  var MODE_NAME = { walk: 'walking tracks', '4wd': '4WD or fire trails', bike: 'trail bike / dirt bike trails', mtb: 'MTB / bush push bike trails', roadbike: 'paved cycleways or road cycling routes', camp: 'camping spots', climb: 'climbing crags', water: 'waterholes or falls', fish: 'fishing spots', fuel: 'fuel stations' };
   function featPt(f) { var g = f && f.geometry; if (!g) return null; var c = g.coordinates; while (c && Array.isArray(c[0])) c = c[0]; return c && typeof c[0] === 'number' ? c : null; }
   function modeFeedback(mode) {
     var groups = MODE_LAYERS[mode], t0 = Date.now();
@@ -1186,6 +1347,10 @@
         if (!activeModes[mode]) return;
         var lyrs = [];
         groups.forEach(function (g) { (LAYER_GROUPS[g] || []).forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none') lyrs.push(l); }); });
+        /* 20261228f: in SEQ the QPWS statewide walks tiles are absent, so riding modes also count the on-device graded trail packs */
+        if (mode === 'mtb' || mode === 'bike') ['gf-trails-base', 'gf-trails-graded'].forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none' && lyrs.indexOf(l) < 0) lyrs.push(l); });
+        if (mode === 'mtb' && map.getLayer('lyr-ride-mtb') && map.getLayoutProperty('lyr-ride-mtb', 'visibility') !== 'none') lyrs.push('lyr-ride-mtb');
+        if (mode === 'roadbike') ['lyr-ride-road'].forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none') lyrs.push(l); });
         if (!lyrs.length) return;
         var n = map.queryRenderedFeatures({ layers: lyrs }).length;
         var res = { n: n, nearest: null };
@@ -1645,6 +1810,7 @@
       delete modeOwned[chk.dataset.layer];
       setLayerGroup(chk.dataset.layer, chk.checked);
       if (chk.checked) guardSeqToggle(chk); else clearRowError(chk);
+      applyRideFilters();
     });
   });
 

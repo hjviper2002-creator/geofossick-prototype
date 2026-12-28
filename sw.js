@@ -1,10 +1,10 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261228e';
+const V = '20261228f';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
-const PHOTOS = 'gf-photos-v1'; // 20261228e: viewed open-licensed landmark photo thumbnails (capped in photos.js), kept across version bumps
+const PHOTOS = 'gf-photos-v1'; // 20261228f: viewed open-licensed landmark photo thumbnails (capped in photos.js), kept across version bumps
 const SKY = 'gf-sky-v1', SAT = 'gf-sat-v1', SKY_MAX = 1048576, SAT_MAX = 20971520, SKY_AGE = 864e5; // radar loop cap 1 MB (rolling 24 h expiry), Sentinel-2 tile cap 20 MB: both count against the 0.4 GB headroom // user-downloaded area packs: never trimmed, survives version bumps, removed only from the Packs screen
 // H1 (20261227a): precache ONLY the small app shells for all four apps (~2 MB). Heavy datasets
 // (vegetation-stress tiles, anomalies, NSW bundles, fossils/boreholes/lava, demo data) are never fetched in

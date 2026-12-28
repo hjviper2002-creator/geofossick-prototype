@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261228e">
+  <link rel="stylesheet" href="core/theme.css?v=20261228f">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -220,7 +220,9 @@
     <div class="nav-modes" id="nav-modes" role="group" aria-label="Activity modes (tap several)">
       <button type="button" class="nav-mode-btn" data-mode="4wd" aria-pressed="false">🚙 4WD</button>
       <button type="button" class="nav-mode-btn" data-mode="walk" aria-pressed="false">🥾 Hike</button>
-      <button type="button" class="nav-mode-btn" data-mode="bike" aria-pressed="false">🏍️ Bike</button>
+      <button type="button" class="nav-mode-btn" data-mode="mtb" aria-pressed="false" title="Off-road mountain bike singletrack, QPWS MTB trails and bush / fire trails (no paved road bikeways)">🚵 MTB / Bush Push Bike</button>
+      <button type="button" class="nav-mode-btn" data-mode="bike" data-ride="moto" aria-pressed="false" title="Off-road motorbike trail rides, State forest fire trails and QPWS trail-bike trails">🏍️ Trail Bike / Dirt Bike</button>
+      <button type="button" class="nav-mode-btn" data-mode="roadbike" aria-pressed="false" title="Paved cycleways, shared paths and road cycling routes">🚴 Road Cycling</button>
       <button type="button" class="nav-mode-btn" data-mode="camp" aria-pressed="false">⛺ Camp</button>
       <button type="button" class="nav-mode-btn" data-mode="climb" aria-pressed="false">🪨 Climb</button>
       <button type="button" class="nav-mode-btn" data-mode="water" aria-pressed="false">💧 Waterholes</button>
@@ -249,8 +251,8 @@
 
     <div class="nav-sec">
       <h2>Activity Modes &amp; Difficulty Grading</h2>
-      <p class="nav-small" style="margin:0">Activity modes are the chips under the top bar: tap as many as you like (4WD, Hike, Bike, Camp, Climb, Waterholes, Fishing, Fuel); tap again to switch one off. Long-press the map for directions.</p>
-      <label class="nav-chk" style="margin-top:6px"><input type="checkbox" id="nav-grading-chk"> On-device track difficulty grading (4WD / Hike / Bike)</label>
+      <p class="nav-small" style="margin:0">Activity modes are the chips under the top bar: tap as many as you like (4WD, Hike, MTB / Bush Push Bike, Trail Bike / Dirt Bike, Road Cycling, Camp, Climb, Waterholes, Fishing, Fuel); tap again to switch one off. Long-press the map for directions.</p>
+      <label class="nav-chk" style="margin-top:6px"><input type="checkbox" id="nav-grading-chk"> On-device track difficulty grading (4WD / Hike / MTB / Trail Bike)</label>
       <div id="nav-grade-legend" class="nav-sub" hidden></div>
       <div id="nav-climb-legend" class="nav-sub" hidden></div>
     </div>
@@ -431,18 +433,18 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261228e"></script>
-  <script src="core/storage.js?v=20261228e"></script>
-  <script src="core/engine.js?v=20261228e"></script>
-  <script src="core/search.js?v=20261228e"></script>
-  <script src="core/quickrail.js?v=20261228e"></script>
-  <script src="core/lidar_lod.js?v=20261228e"></script>
-  <script src="attr.js?v=20261228e"></script>
-  <script src="trails.js?v=20261228e"></script>
-  <script src="core/qld_tiles.js?v=20261228e"></script>
-  <script src="photos.js?v=20261228e"></script><script src="nav.js?v=20261228e"></script>
-  <script src="navsight.js?v=20261228e"></script>
-  <script src="core/trail_router.js?v=20261228e"></script>
-  <script src="navgo.js?v=20261228e"></script>
+  <script src="core/rules.js?v=20261228f"></script>
+  <script src="core/storage.js?v=20261228f"></script>
+  <script src="core/engine.js?v=20261228f"></script>
+  <script src="core/search.js?v=20261228f"></script>
+  <script src="core/quickrail.js?v=20261228f"></script>
+  <script src="core/lidar_lod.js?v=20261228f"></script>
+  <script src="attr.js?v=20261228f"></script>
+  <script src="trails.js?v=20261228f"></script>
+  <script src="core/qld_tiles.js?v=20261228f"></script>
+  <script src="photos.js?v=20261228f"></script><script src="nav.js?v=20261228f"></script>
+  <script src="navsight.js?v=20261228f"></script>
+  <script src="core/trail_router.js?v=20261228f"></script>
+  <script src="navgo.js?v=20261228f"></script>
 </body>
 </html>

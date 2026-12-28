@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228e). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228f). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -13,7 +13,7 @@
    attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start). */
 (function () {
   'use strict';
-  var V = '20261228e';
+  var V = '20261228f';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -21,7 +21,8 @@
   var CAM_NOTICE = 'Approved mobile speed camera candidate zone — not a live deployment';
   var CAM_ATTR = 'QPS Road Safety Camera Office · CC BY 4.0';
   var CAM_NEAR_M = 150, CAM_AHEAD_M = 600, CAM_HALF_M = 250, LONG_MS = 550;
-  var TRAVEL = { drive: '🚗 Drive', '4wd': '🚙 4WD', bike: '🏍️ Bike', walk: '🥾 Walk' };
+  var TRAVEL = { drive: '🚗 Drive', '4wd': '🚙 4WD', mtb: '🚵 MTB / Push Bike', bike: '🏍️ Trail Bike', roadbike: '🚴 Road Cycling', walk: '🥾 Walk' };
+  var OSRM_BIKE = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike/';
   var TRAIL_INDEX = 'data/nav-seq/trails/index.json';
 
   function map() { return window.navMap; }
@@ -276,7 +277,7 @@
       '<div id="nav-go-status" class="nav-small ngs-status" role="status" aria-live="polite">' + esc(st.computing ? 'Finding routes…' : st.msg) + '</div>' +
       '<div id="nav-go-cards" class="ngs-cards" role="listbox" aria-label="Route options">' + st.routes.map(cardHtml).join('') + '</div>' +
       (st.routes.length ? '<div class="ngs-note">Check amber tenure before entering: protected land is observe-and-identify only; private land needs the landholder\'s permission. ' +
-        (sel && sel.kind === 'road' ? 'Road routes: OSRM / OpenStreetMap contributors (ODbL).' : 'Trail routes are computed on this phone from QPWS / QLD Roads &amp; Tracks (CC BY 4.0) and OpenStreetMap (ODbL).') + '</div>' : '');
+        (sel && sel.kind === 'road' ? '' + (sel.bike ? 'Road cycling routes: OSRM bicycle profile (routing.openstreetmap.de) / OpenStreetMap contributors (ODbL).' : 'Road routes: OSRM / OpenStreetMap contributors (ODbL).') + '' : 'Trail routes are computed on this phone from QPWS / QLD Roads &amp; Tracks (CC BY 4.0) and OpenStreetMap (ODbL).') + '</div>' : '');
     sheet.hidden = false; document.body.classList.add('nav-sheet-open');
     publish();
   }
@@ -324,9 +325,9 @@
     if (!fs.length) return [];
     return R.checkAvoidIntersection(coords, { type: 'FeatureCollection', features: fs }).hits.map(function (h) { return h.name; });
   }
-  function osrmRoutes(a, b) {
+  function osrmRoutes(a, b, bike) {
     if (navigator.onLine === false) return Promise.reject(new Error('offline'));
-    var url = OSRM + a[0].toFixed(6) + ',' + a[1].toFixed(6) + ';' + b[0].toFixed(6) + ',' + b[1].toFixed(6) + '?alternatives=3&overview=full&geometries=geojson&steps=true';
+    var url = (bike ? OSRM_BIKE : OSRM) + a[0].toFixed(6) + ',' + a[1].toFixed(6) + ';' + b[0].toFixed(6) + ',' + b[1].toFixed(6) + '?alternatives=3&overview=full&geometries=geojson&steps=true';
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
     return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
       if (!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error((j && j.code) || 'no route');
@@ -387,7 +388,11 @@
     }
     var mode = st.travel, note = '';
     var rs = $('nav-route-status'); if (rs) rs.textContent = 'Finding routes to ' + st.dest[1].toFixed(4) + ', ' + st.dest[0].toFixed(4) + ' from ' + (st.start ? 'the tapped start' : 'your GPS position') + '…';
-    var p = mode === 'drive'
+    var p = mode === 'roadbike'
+      ? osrmRoutes(from, st.dest, true).then(function (rs) { rs.forEach(function (r, i) { r.label = (i === 0 ? 'Fastest cycling route' : 'Alternative cycling route ' + i); r.bike = true; }); return rs; }).catch(function (e) {
+          throw new Error((navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road cycling routes need signal (online bicycle router). Try 🚵 MTB / Push Bike for on-device bush trails.' : 'Bicycle router unavailable (' + ((e && e.message) || e) + ').');
+        })
+      : mode === 'drive'
       ? osrmRoutes(from, st.dest).catch(function (e) {
           note = (navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road routing needs signal, so these are on-device 4WD / track routes from the saved trail packs.' : 'Road router unavailable (' + ((e && e.message) || e) + '), so these are on-device 4WD / track routes.';
           return trailRoutes(from, st.dest, '4wd');
@@ -584,9 +589,9 @@
   }
   function reroute(from) {
     var n = st.nav, seq = ++st.seq; n.lastReroute = Date.now(); n.offCount = 0;
-    osrmRoutes(from, st.dest).then(function (rs) {
+    osrmRoutes(from, st.dest, st.travel === 'roadbike').then(function (rs) {
       if (seq !== st.seq || !st.nav.on) return;
-      var r = rs[0]; prep(r); var h = avoidHits(r.coords); if (h.length) return;
+      var r = rs[0]; if (st.travel === 'roadbike') { r.bike = true; r.label = 'Fastest cycling route'; } prep(r); var h = avoidHits(r.coords); if (h.length) return;
       r.steps.forEach(function (s) { s.along = project(r, s.loc).along; });
       st.routes = [r]; st.sel = 0; n.route = r; r.camList = matchCams(r); r.cams = r.camList.length; st.routeCams = r.camList;
       drawRoutes(); drawCams(); navTick(); toast('Rerouted.', 'info', 'navgo');

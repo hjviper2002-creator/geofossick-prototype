@@ -1,4 +1,4 @@
-/* GeoFossick Phase 2 trail routing (v=20261228e). Runs entirely ON THE PHONE: no routing server, no API keys.
+/* GeoFossick Phase 2 trail routing (v=20261228f). Runs entirely ON THE PHONE: no routing server, no API keys.
    Graph = the loaded/cached trail packs (data/trails/*.json via trails.js) for the chosen mode, densified to <= 50 m steps,
    shared vertices merged and dangling track ends joined to another track within 30 m. Grades = surface tags + slope from the
    cached Terrarium DEM (same tiles and thresholds as the graded trail layer). A* search (admissible straight-line heuristic).
@@ -8,12 +8,17 @@
    Car pin for Get Me Back is kept in localStorage only (zero network). Nothing runs until the router is opened. */
 (function(){
 'use strict';
-var V='20261228e';
+var V='20261228f';
 var SNAP_M=30, STEP_M=50, MAX_SPAN_M=60000, PAD_M=2500, SNAP_WARN_M=50, MAX_SNAP_M=3000;
 var LS_CAR='gfTrrCar', LS_PREF='gfTrrPref';
 var MODES={'4wd':{label:'4WD',types:['4wd'],speed:[25,15,8,4],what:'4WD tracks'},
            bike:{label:'Trail bike',types:['bike','4wd'],speed:[30,20,12,6],what:'QPWS trail bike trails + 4WD tracks open to vehicles'},
-           walk:{label:'Bushwalk',types:['walk','4wd'],speed:[4.5,3.8,3,2],what:'walking tracks + vehicle tracks on foot'}};
+           walk:{label:'Bushwalk',types:['walk','4wd'],speed:[4.5,3.8,3,2],what:'walking tracks + vehicle tracks on foot'},
+           mtb:{label:'MTB / Bush Push Bike',types:['mtb'],speed:[16,12,8,4],what:'QPWS MTB trails, OSM mtb:scale trails and bush / fire trails open to bicycles'}};
+  function modeHas(f,mode,Mo){var p=f.properties,T=window.gfTrails;
+    if(mode==='mtb')return !!(T&&T.isMtb&&T.isMtb(p));
+    if(mode==='bike')return Mo.types.indexOf(p.t)>=0||!!(T&&T.isMoto&&T.isMoto(p)&&p.t!=='bike');
+    return Mo.types.indexOf(p.t)>=0;}
 var CAPL=['Easy','Moderate','Hard','Extreme'], EASY_W=[1,1.8,3.5,7], COLORS=['#2f9e44','#f59f00','#e8590c','#c92a2a'];
 var st={mode:'4wd',pref:'shortest',cap:3,start:null,end:null,arm:null,eatUntil:0,last:null,busy:false,min:false,back:false,seq:0};
 var panel=null, mk={}, lastTap=null, inited=false, avP=null;
@@ -37,7 +42,7 @@ function avOn(){return !!(window.gfAvoid&&gfAvoid.data());}
 function fbox(f){if(f._bb)return f._bb;var b=[999,999,-999,-999];f.geometry.coordinates.forEach(function(c){if(c[0]<b[0])b[0]=c[0];if(c[1]<b[1])b[1]=c[1];if(c[0]>b[2])b[2]=c[0];if(c[1]>b[3])b[3]=c[1];});return f._bb=b;}
 function hit(a,b){return !(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]);}
 function padBox(A,B,pad){var la=(A[1]+B[1])/2,dx=pad/(111320*Math.cos(la*Math.PI/180)),dy=pad/110574;return [Math.min(A[0],B[0])-dx,Math.min(A[1],B[1])-dy,Math.max(A[0],B[0])+dx,Math.max(A[1],B[1])+dy];}
-function access(p,mode){var no=/^no$/i,soft=/^(private|permit|permissive_no|forestry|agricultural|destination|customers|delivery)$/i,keys=mode==='4wd'?['access','motor_vehicle','motorcar']:mode==='bike'?['access','motor_vehicle','motorcycle']:['access','foot'],hard=false,sf=false;
+function access(p,mode){var no=/^no$/i,soft=/^(private|permit|permissive_no|forestry|agricultural|destination|customers|delivery)$/i,keys=mode==='4wd'?['access','motor_vehicle','motorcar']:mode==='bike'?['access','motor_vehicle','motorcycle']:mode==='mtb'?['bicycle']:['access','foot'],hard=false,sf=false;
   keys.forEach(function(k){var v=p[k];if(v==null||v==='')return;if(no.test(v))hard=true;else if(soft.test(v))sf=true;});
   if(p.t==='bike'&&mode==='bike'&&p.qp_tb&&/^n/i.test(p.qp_tb))hard=true;if(mode==='walk'&&p.t==='walk'&&p.qp_ped&&/^n/i.test(p.qp_ped))hard=true;if(/closed/i.test(p.qp_status||''))hard=true;return hard?2:sf?1:0;}
 function build(feats,mode,box){var T=gfTrails,key=new Map(),LON=[],LAT=[],NF=[],ea=[],eb=[],el=[],ef=[],ec=[],ends=[];
@@ -92,7 +97,7 @@ function compute(A,B,o){o=o||{};var mode=o.mode||st.mode,pref=o.pref||st.pref,ca
   return deps().then(function(avok){R.avoidLoaded=avok&&avOn();
     if(R.avoidLoaded){var za=gfAvoid.inside(A),zb=gfAvoid.inside(B);if(za||zb){R.status=za?'start_in_avoid':'end_in_avoid';R.zones=[(za||zb).properties.n];return R;}}
     return gfTrails.loadArea(box).then(function(){return gfTrails.demReady(box);}).then(function(dem){R.dem=dem;
-      var feats=gfTrails.raw().filter(function(f){return Mo.types.indexOf(f.properties.t)>=0&&hit(fbox(f),box);});
+      var feats=gfTrails.raw().filter(function(f){return modeHas(f,mode,Mo)&&hit(fbox(f),box);});
       if(!feats.length){R.status='no_data';return R;}
       var G=build(feats,mode,box);R.graph={nodes:G.N,edges:G.E,joins:G.joins,feats:feats.length,avoidEdges:G.avN,demNodes:G.zok};
       var sA=snap(G,A),sB=snap(G,B);R.snapA_m=Math.round(sA.d);R.snapB_m=Math.round(sB.d);
@@ -214,7 +219,7 @@ function render(){if(!panel)return;var s=st,car=ls(LS_CAR,null);
   if(s.arm)h+='<div class="trr-armbar"><span>Tap the map to set the '+({start:'start',end:'destination',car:'car / start pin',back:'position you are at now'}[s.arm])+'.</span><button type="button" data-a="cancel">Cancel</button></div>';
   h+='<div class="trr-body"'+(s.min?' hidden':'')+'>';
   h+='<div class="trr-msg" role="status"'+(s.msg?'':' hidden')+'>'+esc(s.msg||'')+'</div><div class="trr-res">'+resultHtml(s.last)+'</div>'+(s.last?'<div class="trr-opts">Route options</div>':'');
-  h+='<div class="trr-row" role="group" aria-label="Mode">'+seg('mode',[['4wd','4WD'],['bike','Trail bike'],['walk','Bushwalk']],s.mode)+'</div>';
+  h+='<div class="trr-row" role="group" aria-label="Mode">'+seg('mode',[['4wd','4WD'],['bike','Trail bike'],['mtb','MTB / Push bike'],['walk','Bushwalk']],s.mode)+'</div>';
   h+='<div class="trr-row" role="group" aria-label="Preference">'+seg('pref',[['shortest','Shortest'],['easiest','Easiest']],s.pref)+'<label class="trr-cap">Max grade <select data-a="cap" aria-label="Maximum grade">'+CAPL.map(function(l,i){return '<option value="'+i+'"'+(i===s.cap?' selected':'')+'>'+l+'</option>';}).join('')+'</select></label></div>';
   h+='<div class="trr-pt"><span class="trr-dot trr-a">A</span><span class="trr-lbl">'+(s.start?esc(s.start.label):'Start: not set')+'</span></div><div class="trr-row"><button type="button" data-a="gps">Use my GPS</button><button type="button" data-a="tapstart">Tap start on map</button></div>';
   h+='<div class="trr-pt"><span class="trr-dot trr-b">B</span><span class="trr-lbl">'+(s.end?esc(s.end.label):'Destination: tap the map or use Route here on a track or hotspot')+'</span></div><div class="trr-row"><button type="button" data-a="tapend">Tap destination</button><button type="button" class="trr-go" data-a="route"'+(s.start&&s.end&&!s.busy?'':' disabled')+'>Route</button><button type="button" data-a="clear">Clear</button></div>';

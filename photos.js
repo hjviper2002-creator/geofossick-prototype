@@ -1,4 +1,4 @@
-/* GeoFossick 20261228e: open-licensed landmark photos in popups (mapped waterfalls, swimming holes / waterholes, lookouts, landmarks).
+/* GeoFossick 20261228f: open-licensed landmark photos in popups (mapped waterfalls, swimming holes / waterholes, lookouts, landmarks).
    Sources: Wikimedia Commons + English Wikipedia public APIs (origin=*), matched by wikimedia_commons / wikidata tags when present,
    otherwise by feature name + coordinates within 500 m. Only CC BY, CC BY-SA, CC0 and Public Domain images are ever shown, always with
    photographer credit, licence name and a link to the Commons file page. Viewed thumbnails are kept in Cache Storage 'gf-photos-v1'
@@ -197,7 +197,7 @@
     }).catch(function () { slot.setAttribute('data-gf-photo-state', 'error'); });
   }
 
-  /* 20261228e: a photo makes the popup taller, so it can grow up under the top bar / mode buttons (z-index above popups).
+  /* 20261228f: a photo makes the popup taller, so it can grow up under the top bar / mode buttons (z-index above popups).
      Pan the map so the whole popup sits below that chrome and above the bottom edge. */
   function keepClear(slot) {
     setTimeout(function () { try {

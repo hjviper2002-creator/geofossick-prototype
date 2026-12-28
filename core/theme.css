@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261228e) */
+/* GeoFossick Suite — Shared Core Theme & Standing Safety/Legal Styles (v=20261228f) */
 :root {
   --gf-bg: #e9e4d8;
   --gf-surface: rgba(255, 255, 255, 0.96);
@@ -243,7 +243,7 @@ details.gf-src summary::-webkit-details-marker {
   margin-top: 4px;
 }
 
-/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261228e) ==== */
+/* ==== Shared Survey Sheet Quick-Switch Base-Layer Rail & Viewport LOD Registry (v=20261228f) ==== */
 .gf-quick-rail {
   position: absolute;
   right: 12px;
@@ -426,7 +426,7 @@ body.gf-is-offline .maplibregl-ctrl-top-right, body.gf-is-offline .maplibregl-ct
 .gf-lod-x { width: var(--gf-tap) !important; height: var(--gf-tap) !important; }
 .gf-loc-go, .gf-loc-input, .gf-loc-results button, .gf-loc-pop button { min-height: var(--gf-tap); min-width: var(--gf-tap); box-sizing: border-box; }
 
-/* 20261228e: open-licensed landmark photos in popups (Wikimedia Commons / Wikipedia; credit, licence and source link always shown) */
+/* 20261228f: open-licensed landmark photos in popups (Wikimedia Commons / Wikipedia; credit, licence and source link always shown) */
 .gf-photo{margin:6px 0 4px}
 .gf-photo-fig{margin:0}
 .gf-photo-img{display:block;width:100%;max-height:min(124px,17vh);object-fit:cover;object-position:center;border-radius:6px;background:#e9ecef}

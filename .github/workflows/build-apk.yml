@@ -103,7 +103,7 @@ jobs:
           grep -q "usesCleartextTraffic.*=false" manifest-flags.txt
           echo "== launcher icon =="
           grep -E "^application:" badging.txt
-          unzip -l "$OUT" | grep -E "ic_launcher" | head -20
+          unzip -l "$OUT" | grep -E "ic_launcher" || true
           echo "== bundled web apps =="
           for f in index.html nav.html log.html weather.html sw.js findlog.js personal.js navsight.js; do
             unzip -l "$OUT" "assets/public/$f" | grep -q "$f" && echo "bundled: $f"

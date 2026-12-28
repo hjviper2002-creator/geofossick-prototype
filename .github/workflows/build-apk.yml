@@ -126,7 +126,7 @@ jobs:
           cat > release-notes.raw <<NOTES
           Signed, sideloadable Android APK of the GeoFossick suite (GeoFossick, Outdoor Adventure Oz, Find Log, GeoFossick 3D Weather), version ${VERSION_NAME}.
 
-          - Package: `au.com.geofossick.app`, versionName `${VERSION_NAME}`, versionCode `${VERSION_CODE}`
+          - Package: \`au.com.geofossick.app\`, versionName \`${VERSION_NAME}\`, versionCode \`${VERSION_CODE}\`
           - Android 8.0 (API 26) or newer, target SDK 35
           - Size: $(awk "BEGIN{printf \"%.1f\", $BYTES/1048576}") MiB
           - SHA-256: \`${SHA}\`

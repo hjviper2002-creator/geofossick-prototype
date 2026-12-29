@@ -132,8 +132,10 @@ jobs:
           grep -q "hardwareAccelerated.*=true" manifest-flags.txt
           grep -q "usesCleartextTraffic.*=false" manifest-flags.txt
           echo "== launcher icon =="
-          unzip -l "$OUT" | grep -E "ic_launcher" | tee icons.txt
-          grep -q "ic_launcher_foreground.png" icons.txt
+          # release builds shorten resource paths (res/XX.png), so read the resource table instead of zip names
+          "$BT/aapt2" dump resources "$OUT" | grep -E "mipmap/ic_launcher" | tee icons.txt || true
+          grep -q "mipmap/ic_launcher_foreground" icons.txt
+          grep -qE "mipmap/ic_launcher( |$)" icons.txt
           echo "== keep-screen-on bridge (FLAG_KEEP_SCREEN_ON) =="
           unzip -p "$OUT" 'classes*.dex' > all.dex
           N=$(grep -a -c "OAOAndroid" all.dex || true); echo "OAOAndroid bridge refs: $N"; [ "$N" -ge 1 ]
@@ -157,7 +159,7 @@ jobs:
               if grep -q "^$d" bundled.txt; then echo "::error::GeoFossick-only dataset $d must not be in the standalone APK"; exit 1; fi
             done
             grep -qx oao-standalone.js bundled.txt
-            unzip -p "$OUT" assets/public/nav.html | grep -q 'oao-standalone.js'
+            unzip -p "$OUT" assets/public/nav.html > nav-bundled.html; grep -q 'oao-standalone.js' nav-bundled.html; rm -f nav-bundled.html
             echo "standalone: launches /nav.html; no Find Log / 3D Weather / GeoFossick shells or geology datasets bundled"
           else
             for f in index.html log.html weather.html findlog.js personal.js; do grep -qx "$f" bundled.txt && echo "bundled: $f"; done

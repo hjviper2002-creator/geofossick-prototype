@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261229a; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261229b; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261229a', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261229b', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -60,7 +60,12 @@ function demReady(v){var x0=Math.floor(lon2x(v[0],DZ)),x1=Math.floor(lon2x(v[2],
   return ensureTiles(keys).then(function(){var n=keys.filter(function(k){return tiles[k]&&tiles[k].v;}).length;return {ok:n===keys.length,tiles:n,of:keys.length,reason:n<keys.length?(n?'some terrain tiles missing':'terrain tiles not cached and not reachable'):''};});}
 function loadPacksIn(v){
   return Promise.all(IDX.packs.filter(function(p){return inView(p.bbox,v);}).map(function(p){if(packs[p.id])return packs[p.id];
-    return packs[p.id]=fetch(p.url+'?v='+V).then(function(r){return r.json();}).then(function(j){j.features.forEach(function(f,i){f.id=p.id+':'+i;var k=JSON.stringify(f.geometry.coordinates[0])+f.properties.t+(f.properties.name||'');if(!raw._k)raw._k={};if(raw._k[k])return;raw._k[k]=1;if(f.properties.name&&/^(track|unnamed|unknown|road)$/i.test(f.properties.name))f.properties.name=null;raw.push(f);});}).catch(function(){packs[p.id]=null;});}));}
+    return packs[p.id]=fetch(p.url+'?v='+V).then(function(r){return r.json();}).then(function(j){return addPack(p.id,j.features||[]);}).catch(function(){packs[p.id]=null;});}));}
+/* 20261229b: merge a trail pack in <= 8 ms slices so a big pack (r01 / r11, tens of thousands of tracks) never freezes the UI */
+function addPack(id,fs){if(!raw._k)raw._k={};var i=0;return new Promise(function(ok){(function run(){var t0=performance.now();
+  for(;i<fs.length;i++){var f=fs[i];f.id=id+':'+i;var c0=f.geometry.coordinates[0],k=(c0&&typeof c0[0]==='number'?'['+c0[0]+','+c0[1]+']':JSON.stringify(c0))+f.properties.t+(f.properties.name||'');if(!raw._k[k]){raw._k[k]=1;if(f.properties.name&&/^(track|unnamed|unknown|road)$/i.test(f.properties.name))f.properties.name=null;raw.push(f);}
+    if(performance.now()-t0>8&&i+1<fs.length){i++;setTimeout(run,0);return;}}
+  ok();})();});}
 /* 20261228f: three riding modes. bike = Trail Bike / Dirt Bike (kept as the legacy key), mtb = MTB / Bush Push Bike.
    Road Cycling is drawn from data/nav-qld/ride (paved cycleways) by nav.js, never from these off-road packs. */
 function closedP(p){return /closed/i.test(String(p.qp_status||''))||/closed|decommission/i.test(String(p.op_status||''));}

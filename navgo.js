@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261229a). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261229b). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -11,14 +11,14 @@
       section through each zone is highlighted and an approach banner shows, with the mandatory honest wording.
    Standing rules kept: Avoid zones are a hard no-go (a route crossing one is refused, never offered), amber tenure notice,
    attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start).
-   20261229a (Waze / Google Maps style): "Where to?" search (navwhere.js) opens this sheet; Start and My Location follow
+   20261229b (Waze / Google Maps style): "Where to?" search (navwhere.js) opens this sheet; Start and My Location follow
    live GPS heading-up with a slight 3D driving pitch (2D north-up toggle, one-tap Recentre), keep the screen awake
    (Screen Wake Lock + the Android app's FLAG_KEEP_SCREEN_ON bridge), show live speed, speak turn callouts and warn about
    QPS speed camera candidate zones, Avoid zones, tagged 4WD / unsealed / steep sections, protected-area entry and severe
    forecast weather. One-tap Alerts toggle: On (banner + voice + chime) / Silent (banner only) / Off (no alerts). */
 (function () {
   'use strict';
-  var V = '20261229a';
+  var V = '20261229b';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -55,6 +55,40 @@
       dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, qx = ax + t * dx, qy = ay + t * dy, d = Math.hypot(qx, qy);
       if (d < best.d) best = { d: d, along: r.cum[i - 1] + t * (r.cum[i] - r.cum[i - 1]), i: i, t: t }; }
     return best; }
+  /* 20261229b: spatial grid over each route's segments (~250 m cells) so scoring a camera / toll / event point only
+     tests the few nearby segments instead of every vertex. Same answer as project() whenever the nearest point is within maxD. */
+  var GRID = 0.0025;
+  function gridOf(r) {
+    if (r._grid) return r._grid; prep(r);
+    var g = Object.create(null), cs = r.coords;
+    for (var i = 1; i < cs.length; i++) {
+      var a = cs[i - 1], b = cs[i], n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / (GRID / 2))), last = '';
+      for (var k = 0; k <= n; k++) { var key = Math.floor((a[0] + (b[0] - a[0]) * k / n) / GRID) + ':' + Math.floor((a[1] + (b[1] - a[1]) * k / n) / GRID); if (key === last) continue; last = key; var L = g[key] || (g[key] = []); if (L[L.length - 1] !== i) L.push(i); }
+    }
+    r._grid = g; return g;
+  }
+  function projectNear(r, p, maxD) {
+    var g = gridOf(r), cs = r.coords, kx = 111320 * Math.cos(p[1] * Math.PI / 180), ky = 110574, best = { d: Infinity, along: 0, i: 0 };
+    var rx = Math.ceil(maxD / kx / GRID) + 1, ry = Math.ceil(maxD / ky / GRID) + 1, cx = Math.floor(p[0] / GRID), cy = Math.floor(p[1] / GRID), seen = {};
+    for (var x = cx - rx; x <= cx + rx; x++) for (var y = cy - ry; y <= cy + ry; y++) {
+      var L = g[x + ':' + y]; if (!L) continue;
+      for (var j = 0; j < L.length; j++) {
+        var i = L[j]; if (seen[i]) continue; seen[i] = 1;
+        var a = cs[i - 1], b = cs[i], ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky, bx = (b[0] - p[0]) * kx, by = (b[1] - p[1]) * ky,
+          dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0, d = Math.hypot(ax + t * dx, ay + t * dy);
+        if (d < best.d || (d === best.d && i < best.i)) best = { d: d, along: r.cum[i - 1] + t * (r.cum[i] - r.cum[i - 1]), i: i, t: t };
+      }
+    }
+    return best.d <= maxD ? best : { d: Infinity, along: 0, i: 0 };
+  }
+  /* run fn over items in <= 8 ms slices, yielding to the UI between slices (keeps Go / Directions responsive) */
+  function sliced(items, fn, budget) {
+    var i = 0; budget = budget || 8;
+    return new Promise(function (ok, no) {
+      (function run() { var t0 = performance.now(); try { while (i < items.length) { fn(items[i], i); i++; if (performance.now() - t0 > budget && i < items.length) { setTimeout(run, 0); return; } } ok(); } catch (e) { no(e); } })();
+    });
+  }
+  function tick() { return new Promise(function (ok) { setTimeout(ok, 0); }); }
   function pointAt(r, along) { prep(r); var cs = r.coords, cum = r.cum; if (along <= 0) return cs[0]; if (along >= r.len) return cs[cs.length - 1];
     for (var i = 1; i < cs.length; i++) if (cum[i] >= along) { var t = (along - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [cs[i - 1][0] + t * (cs[i][0] - cs[i - 1][0]), cs[i - 1][1] + t * (cs[i][1] - cs[i - 1][1])]; }
     return cs[cs.length - 1]; }
@@ -238,8 +272,8 @@
   function closeDrawerOnPhone() { var d = $('nav-drawer'); if (phone() && d && !d.classList.contains('collapsed')) { var x = $('nav-drawer-close'); if (x) x.click(); } }
   function openDest(c, label) {
     var m = map();
-    st.dest = c; st.destLabel = label || null; st.routes = []; st.sel = 0; st.msg = ''; st.routeCams = []; st.seq++; st.computing = false; st.tried = false;
-    if (st.loc.follow && !st.nav.on) { st.loc.follow = false; setLocState(st.loc.fix ? 'located' : st.loc.state); } /* 20261229a: route overview, like Google Maps */
+    st.dest = c; st.destLabel = label || null; st.routes = []; st.sel = 0; st.msg = ''; st.routeCams = []; st.seq++; abortAll(); st.computing = false; st.more = false; st.tried = false;
+    if (st.loc.follow && !st.nav.on) { st.loc.follow = false; setLocState(st.loc.fix ? 'located' : st.loc.state); } /* 20261229b: route overview, like Google Maps */
     if (destMarker) destMarker.remove();
     var el = document.createElement('div'); el.className = 'nav-dest-pin'; el.setAttribute('aria-label', 'Destination');
     destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(c).addTo(m);
@@ -250,7 +284,7 @@
     publish();
   }
   function closeSheet() {
-    st.seq++; st.dest = null; st.routes = []; st.routeCams = []; st.start = null; st.computing = false;
+    st.seq++; abortAll(); st.dest = null; st.routes = []; st.routeCams = []; st.start = null; st.computing = false; st.more = false;
     if (destMarker) { destMarker.remove(); destMarker = null; }
     if (startMarker) { startMarker.remove(); startMarker = null; }
     if (sheet) sheet.hidden = true; document.body.classList.remove('nav-sheet-open');
@@ -272,7 +306,7 @@
       document.body.appendChild(sheet);
       sheet.addEventListener('click', onSheetClick);
     }
-    var sel = st.routes[st.sel], canStart = !!(sel && !sel.blocked && !st.computing);
+    var sel = st.routes[st.sel], canStart = !!(sel && !sel.blocked && !st.computing), ob = sheet.querySelector('.ngs-body'), keepTop = ob ? ob.scrollTop : 0;
     sheet.innerHTML =
       '<div class="ngs-hd"><div class="ngs-ttl"><b>' + esc(st.destLabel || '📍 Dropped pin') + '</b><div class="nav-small">' + st.dest[1].toFixed(5) + ', ' + st.dest[0].toFixed(5) + '</div></div>' +
       '<button type="button" class="ngs-x" data-go="close" aria-label="Close directions">×</button></div>' +
@@ -283,10 +317,13 @@
       (st.travel === 'drive' && window.gfNavLive ? window.gfNavLive.avoidChips() : '') +
       '<div class="ngs-acts"><button type="button" id="nav-go-dirs" class="ngs-btn ngs-primary" data-go="dirs">🧭 ' + (st.routes.length ? 'Refresh routes' : 'Directions') + '</button>' +
       '<button type="button" id="nav-go-start" class="ngs-btn ngs-start" data-go="start"' + (canStart ? '' : ' disabled') + '>▶ Start route</button></div>' +
-      '<div id="nav-go-status" class="nav-small ngs-status" role="status" aria-live="polite">' + esc(st.computing ? 'Finding routes…' : st.msg) + '</div>' +
+      '<div id="nav-go-status" class="nav-small ngs-status" role="status" aria-live="polite">' + (st.computing || st.more ? esc(st.computing ? 'Finding routes…' : st.msg + ' Finding more options…') + ' <button type="button" class="ngs-link ngs-cancel" data-go="cancel">Cancel</button>' : esc(st.msg)) + '</div>' +
       '<div id="nav-go-cards" class="ngs-cards" role="listbox" aria-label="Route options">' + st.routes.map(cardHtml).join('') + '</div>' +
       (st.routes.length ? '<div class="ngs-note">Check amber tenure before entering: protected land is observe-and-identify only; private land needs the landholder\'s permission. ' +
         (sel && sel.kind === 'road' ? '' + (sel.bike ? 'Road cycling routes: OSRM bicycle profile (routing.openstreetmap.de) / OpenStreetMap contributors (ODbL).' : 'Road routes: OSRM / OpenStreetMap contributors (ODbL).') + '' : 'Trail routes are computed on this phone from QPWS / QLD Roads &amp; Tracks (CC BY 4.0) and OpenStreetMap (ODbL).') + '</div>' : '');
+    var hd = sheet.querySelector('.ngs-hd'), body = document.createElement('div'); body.className = 'ngs-body';
+    while (hd && hd.nextSibling) body.appendChild(hd.nextSibling);
+    sheet.appendChild(body); body.scrollTop = keepTop;
     sheet.hidden = false; document.body.classList.add('nav-sheet-open');
     publish();
   }
@@ -308,9 +345,17 @@
     var a = b.dataset.go;
     if (a === 'close') closeSheet();
     else if (a === 'dirs') directions();
+    else if (a === 'cancel') cancelRoutes();
     else if (a === 'start') startNav();
     else if (a === 'pickstart') pickStart();
     else if (a === 'usegps') { st.start = null; if (startMarker) { startMarker.remove(); startMarker = null; } if (st.routes.length) directions(); else renderSheet(); }
+  }
+  /* 20261229b: Cancel while routes are being found: keep whatever options already arrived */
+  function cancelRoutes() {
+    st.seq++; abortAll(); var had = st.routes.length;
+    st.computing = false; st.more = false;
+    st.msg = had ? 'Stopped looking for more options. ' + st.routes.filter(function (r) { return !r.blocked; }).length + ' route option(s) shown.' : 'Route search cancelled. Tap Directions to try again.';
+    renderSheet(); publish();
   }
   function pickStart() {
     var S = window.__navState || {}; S.tapStage = 'gostart';
@@ -336,11 +381,15 @@
     if (!fs.length) return [];
     return R.checkAvoidIntersection(coords, { type: 'FeatureCollection', features: fs }).hits.map(function (h) { return h.name; });
   }
-  function osrmRoutes(a, b, bike, via) {
+  var inflight = [];
+  function track(ctl) { if (ctl) inflight.push(ctl); return ctl; }
+  function untrack(ctl) { var k = inflight.indexOf(ctl); if (k >= 0) inflight.splice(k, 1); }
+  function abortAll() { inflight.splice(0).forEach(function (c) { try { c.abort(); } catch (_) {} }); }
+  function osrmRoutes(a, b, bike, via, opt) {
     if (navigator.onLine === false) return Promise.reject(new Error('offline'));
-    var url = (bike ? OSRM_BIKE : OSRM) + [a].concat(via ? [via] : []).concat([b]).map(function (p) { return p[0].toFixed(6) + ',' + p[1].toFixed(6); }).join(';') + '?alternatives=' + (via ? 'false' : '3') + '&overview=full&geometries=geojson&steps=true';
-    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
-    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+    var url = (bike ? OSRM_BIKE : OSRM) + [a].concat(via ? [via] : []).concat([b]).map(function (p) { return p[0].toFixed(6) + ',' + p[1].toFixed(6); }).join(';') + '?alternatives=' + (via ? 'false' : '3') + '&overview=full&geometries=geojson&steps=true' + (opt && opt.exclude ? '&exclude=' + opt.exclude : '');
+    var ctl = track(window.AbortController ? new AbortController() : null), to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
+    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); untrack(ctl); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
       if (!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error((j && j.code) || 'no route');
       return j.routes.map(function (rt, i) {
         var nl = (rt.legs || []).length, legSteps = []; (rt.legs || []).forEach(function (l, li) { (l.steps || []).forEach(function (s) { if ((s.maneuver.type === 'arrive' && li < nl - 1) || (s.maneuver.type === 'depart' && li > 0)) return; legSteps.push(s); }); });
@@ -349,9 +398,9 @@
         byLen.forEach(function (s) { if (via.length < 2 && via.indexOf(s.name) < 0) via.push(s.name); });
         return { kind: 'road', label: i === 0 ? 'Fastest' : 'Alternative ' + i, coords: rt.geometry.coordinates, m: rt.distance, s: rt.duration, steps: steps, via: via.join(', ') };
       });
-    }, function (e) { clearTimeout(to); throw e; });
+    }, function (e) { clearTimeout(to); untrack(ctl); throw e; });
   }
-  /* ---------- 2b. 20261229a: TomTom (BYO key) traffic-aware routing, route avoidance scoring, bounded detours ---------- */
+  /* ---------- 2b. 20261229b: TomTom (BYO key) traffic-aware routing, route avoidance scoring, bounded detours ---------- */
   function LV() { return window.gfNavLive || null; }
   function avoidOn() { var L = LV(); return L ? L.avoid() : { tolls: false, mobile: false, fixed: false, red: false }; }
   function anyAvoid() { var a = avoidOn(); return a.tolls || a.mobile || a.fixed || a.red; }
@@ -372,12 +421,12 @@
     if (navigator.onLine === false) return Promise.reject(new Error('offline'));
     var pts = [a].concat(via ? [via] : []).concat([b]).map(function (p) { return p[1].toFixed(6) + ',' + p[0].toFixed(6); }).join(':');
     var url = TT_ROUTE + pts + '/json?key=' + encodeURIComponent(key) + '&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all&instructionsType=coded&sectionType=toll&routeRepresentation=polyline' +
-      (via ? '' : '&maxAlternatives=2') + (avoidOn().tolls ? '&avoid=tollRoads' : '');
+      (via ? '' : '&maxAlternatives=4') + (avoidOn().tolls ? '&avoid=tollRoads' : '');
     L.ttCount();
-    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    var ctl = track(window.AbortController ? new AbortController() : null), to = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
     return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) {
-      clearTimeout(to); if (!r.ok) { L.ttFail(r.status); throw new Error('TomTom HTTP ' + r.status); } return r.json();
-    }, function (e) { clearTimeout(to); L.ttFail('network'); throw e; }).then(function (j) {
+      clearTimeout(to); untrack(ctl); if (!r.ok) { L.ttFail(r.status); throw new Error('TomTom HTTP ' + r.status); } return r.json();
+    }, function (e) { clearTimeout(to); untrack(ctl); L.ttFail('network'); throw e; }).then(function (j) {
       if (!j || !j.routes || !j.routes.length) throw new Error('TomTom: no route');
       return j.routes.map(function (rt, i) {
         var coords = []; (rt.legs || []).forEach(function (l) { (l.points || []).forEach(function (p) { coords.push([p.longitude, p.latitude]); }); });
@@ -425,7 +474,7 @@
       for (var i = 1; i < cs.length; i++) { var d = dist(cs[i - 1], cs[i]), n = Math.max(1, Math.ceil(d / 400)); for (var k = 0; k < n; k++) samp.push([cs[i - 1][0] + (cs[i][0] - cs[i - 1][0]) * k / n, cs[i - 1][1] + (cs[i][1] - cs[i - 1][1]) * k / n]); }
       samp.push(cs[cs.length - 1]);
       var cov = 0, a0 = Infinity, a1 = -Infinity;
-      samp.forEach(function (p) { if (!inBB(p, bb)) return; var pr = project(r, p); if (pr.d < 200) { cov++; if (pr.along < a0) a0 = pr.along; if (pr.along > a1) a1 = pr.along; } });
+      samp.forEach(function (p) { if (!inBB(p, bb)) return; var pr = projectNear(r, p, 200); if (pr.d < 200) { cov++; if (pr.along < a0) a0 = pr.along; if (pr.along > a1) a1 = pr.along; } });
       if (cov >= samp.length * 0.6 && cov * 400 >= 2000) out.push({ z: sec, src: 'tmr-p2p', road: sec.road, suburb: sec.suburb, along: a0, off: 0, a0: a0, a1: Math.max(a1, a0 + 400) });
     });
     return out;
@@ -438,7 +487,7 @@
       var run = 0, prev = null, prevIn = false, along = null;
       t.coords.forEach(function (c) {
         if (!inBB(c, bb)) { prevIn = false; prev = c; return; }
-        var p = project(r, c), inside = p.d < 25;
+        var p = projectNear(r, c, 25), inside = p.d < 25;
         if (inside && prevIn && prev) run += dist(prev, c);
         if (inside && (along == null || p.along < along)) along = p.along;
         prevIn = inside; prev = c;
@@ -455,7 +504,7 @@
     L.events().forEach(function (ev) {
       if (!bbHit(ev.bb, bb)) return;
       var step = Math.max(1, Math.floor(ev.pts.length / 40)), best = null;
-      for (var i = 0; i < ev.pts.length; i += step) { if (!inBB(ev.pts[i], bb)) continue; var p = project(r, ev.pts[i]); if (p.d < 60 && (!best || p.along < best.along)) best = p; }
+      for (var i = 0; i < ev.pts.length; i += step) { if (!inBB(ev.pts[i], bb)) continue; var p = projectNear(r, ev.pts[i], 60); if (p.d < 60 && (!best || p.along < best.along)) best = p; }
       if (best) out.push({ ev: ev, along: best.along });
     });
     return out.sort(function (a, b) { return a.along - b.along; });
@@ -470,14 +519,10 @@
     var sc = { tolls: [], mobile: 0, fixed: 0, p2p: 0, red: 0, events: [], closures: 0, hits: 0 };
     if (r.kind !== 'road') { r.score = sc; return sc; }
     prep(r);
-    r.camList = matchCams(r); r.cams = r.camList.length;
-    r.camList.forEach(function (c) { if (c.src === 'qps') sc.mobile++; else if (c.src === 'tmr-fixed') sc.fixed++; else if (c.src === 'tmr-p2p') sc.p2p++; else if (c.src === 'tmr-red' || c.src === 'tmr-combined') sc.red++; });
+    r.camList = matchCams(r);
     sc.tolls = tollHits(r);
     sc.events = evNear(r); sc.closures = sc.events.filter(function (x) { return x.ev.closed; }).length;
-    var A = avoidOn();
-    sc.hits = (A.tolls ? sc.tolls.length : 0) + (A.mobile ? sc.mobile : 0) + (A.fixed ? sc.fixed + sc.p2p : 0) + (A.red ? sc.red : 0);
-    r.score = sc; r.badge = badge(sc);
-    return sc;
+    return finishScore(r, sc);
   }
   function badge(sc) {
     var n = sc.tolls.length, parts = [n ? n + ' toll' + (n === 1 ? '' : 's') + ' (' + sc.tolls.map(function (t) { return t.name; }).join(', ') + ')' : '0 tolls'];
@@ -497,53 +542,126 @@
     (r.camList || []).forEach(function (c) { if ((A.mobile && c.src === 'qps') || (A.fixed && (c.src === 'tmr-fixed' || c.src === 'tmr-p2p')) || (A.red && (c.src === 'tmr-red' || c.src === 'tmr-combined'))) al.push(c.along); });
     return al.length ? Math.min.apply(null, al) : null;
   }
-  /* every direct option still hits something the user asked to avoid: try a lateral via point beside the first hit
-     (2.5 / 6 / 12 km either side), kept only if it is clean (or cleaner), Avoid-zone free and at most +60 % time / +40 km */
-  function tryDetour(from, dest, routes) {
-    var base = routes.filter(function (r) { return !r.blocked; }).sort(function (a, b) { return a.score.hits - b.score.hits || a.s - b.s; })[0];
-    if (!base) return Promise.resolve(routes);
-    var h = firstHitAlong(base); if (h == null) return Promise.resolve(routes);
-    var H = pointAt(base, h), brg = bearing(pointAt(base, Math.max(0, h - 300)), pointAt(base, Math.min(base.len, h + 300)));
-    var offs = [2500, -2500, 6000, -6000, 12000, -12000], i = 0, best = null;
-    st.detourTried = 0;
-    function step() {
-      if (i >= offs.length || (best && best.score.hits === 0)) return Promise.resolve();
-      var o = offs[i++], W = destPt(H, brg + (o > 0 ? 90 : -90), Math.abs(o)); st.detourTried++;
-      return routeVia(from, dest, W).then(function (rs) {
-        var r = rs && rs[0]; if (!r) return step();
-        prep(r); if (avoidHits(r.coords).length) return step();
-        scoreRoute(r);
-        if (r.s > base.s * 1.6 + 600 || r.m > base.m + 40000) return step();
-        if (r.score.hits < base.score.hits && (!best || r.score.hits < best.score.hits || (r.score.hits === best.score.hits && r.s < best.s))) best = r;
-        return step();
-      }, function () { return step(); });
+  function finishScore(r, sc) {
+    r.cams = r.camList.length;
+    r.camList.forEach(function (c) { if (c.src === 'qps') sc.mobile++; else if (c.src === 'tmr-fixed') sc.fixed++; else if (c.src === 'tmr-p2p') sc.p2p++; else if (c.src === 'tmr-red' || c.src === 'tmr-combined') sc.red++; });
+    var A = avoidOn();
+    sc.hits = (A.tolls ? sc.tolls.length : 0) + (A.mobile ? sc.mobile : 0) + (A.fixed ? sc.fixed + sc.p2p : 0) + (A.red ? sc.red : 0);
+    r.score = sc; r.badge = badge(sc); return sc;
+  }
+  /* 20261229b: scoring yields to the UI between stages (cameras, tolls, live events) */
+  function scoreRouteAsync(r) {
+    var sc = { tolls: [], mobile: 0, fixed: 0, p2p: 0, red: 0, events: [], closures: 0, hits: 0 };
+    if (r.kind !== 'road') { r.score = sc; return Promise.resolve(sc); }
+    prep(r);
+    return matchCamsAsync(r).then(function (cl) { r.camList = cl; return tick(); }).then(function () { sc.tolls = tollHits(r); return tick(); })
+      .then(function () { sc.events = evNear(r); sc.closures = sc.events.filter(function (x) { return x.ev.closed; }).length; return finishScore(r, sc); });
+  }
+  function camCount(r) { var sc = r.score; return sc ? sc.mobile + sc.fixed + sc.p2p + sc.red : (r.cams || 0); }
+  function tollCount(r) { return r.score ? r.score.tolls.length : 0; }
+  /* share of a's length that runs along b (within 30 m), sampled every ~120 m */
+  function share(a, b) {
+    prep(a); prep(b); var n = Math.max(10, Math.min(160, Math.ceil(a.len / 120))), on = 0, cs = a.coords, cum = a.cum, i = 1;
+    for (var k = 0; k <= n; k++) {
+      var at = a.len * k / n; while (i < cs.length - 1 && cum[i] < at) i++;
+      var t = (at - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), p = [cs[i - 1][0] + t * (cs[i][0] - cs[i - 1][0]), cs[i - 1][1] + t * (cs[i][1] - cs[i - 1][1])];
+      if (projectNear(b, p, 30).d <= 30) on++;
     }
-    return step().then(function () {
-      if (best) { best.detour = true; best.label = 'Detour'; best.note = (best.note ? best.note + ' · ' : '') + 'Bounded detour: +' + fmtT(Math.max(60, best.s - base.s)) + ', +' + fmtD(Math.max(0, best.m - base.m)) + ' to skip what you asked to avoid'; routes.push(best); }
-      return routes;
+    return on / (n + 1);
+  }
+  var MAX_OPTS = 5, DUP_SHARE = 0.85, MAX_SLOWER = 1.35;
+  /* byHits: a detour that clears more of what the user asked to avoid is never a duplicate of a dirtier route (a toll skip can share
+     90 %+ of a 100 km trip); it is only a duplicate of a kept route that is at least as clean */
+  function isDup(r, kept, byHits) { for (var k = 0; k < kept.length; k++) { var o = kept[k]; if (o === r) continue; if (byHits && r.score && o.score && r.score.hits < o.score.hits) continue; if (share(r, o) > DUP_SHARE) return true; } return false; }
+  /* Fastest / No tolls / Fewest cameras / Shortest / Alternative N, from the scored options */
+  function labelRoutes(rs) {
+    var ok = rs.filter(function (r) { return !r.blocked && r.kind === 'road'; }); if (!ok.length) return rs;
+    var fast = ok.reduce(function (a, b) { return b.s < a.s ? b : a; }), shortR = ok.reduce(function (a, b) { return b.m < a.m ? b : a; }), few = ok.reduce(function (a, b) { return camCount(b) < camCount(a) ? b : a; });
+    var noToll = tollCount(fast) ? ok.filter(function (r) { return !tollCount(r); }).sort(function (a, b) { return a.s - b.s; })[0] : null, n = 0;
+    rs.forEach(function (r) {
+      if (r.kind !== 'road' || r.bike) return;
+      r.label = r === fast ? (r.provider === 'tomtom' ? 'Fastest (live traffic)' : 'Fastest') : r === noToll ? 'No tolls' : (r === few && camCount(r) < camCount(fast)) ? 'Fewest cameras' : (r === shortR && r.m < fast.m - 200) ? 'Shortest' : 'Alternative ' + (++n);
     });
+    return rs;
+  }
+  function firstHitAlong(r) {
+    var A = avoidOn(), sc = r.score, al = [];
+    if (A.tolls) sc.tolls.forEach(function (t) { al.push(t.along); });
+    (r.camList || []).forEach(function (c) { if ((A.mobile && c.src === 'qps') || (A.fixed && (c.src === 'tmr-fixed' || c.src === 'tmr-p2p')) || (A.red && (c.src === 'tmr-red' || c.src === 'tmr-combined'))) al.push(c.along); });
+    return al.length ? Math.min.apply(null, al) : null;
+  }
+  function lateral(base, along, offs, why) {
+    var P = pointAt(base, along), brg = bearing(pointAt(base, Math.max(0, along - 400)), pointAt(base, Math.min(base.len, along + 400)));
+    return offs.map(function (o) { return { via: destPt(P, brg + (o > 0 ? 90 : -90), Math.abs(o)), why: why }; });
   }
   function rankRoutes(routes) {
-    routes.forEach(function (r, i) { r._i = i; });
+    routes.forEach(function (r, i) { if (r._i == null) r._i = i; });
     routes.sort(function (a, b) {
       var sa = a.score || { hits: 0, closures: 0 }, sb = b.score || { hits: 0, closures: 0 };
       return (a.blocked ? 1 : 0) - (b.blocked ? 1 : 0) || sa.hits - sb.hits || (sa.closures ? 1 : 0) - (sb.closures ? 1 : 0) || a.s - b.s || a._i - b._i;
     });
     var clean = routes.some(function (r) { return !r.blocked && r.score && r.score.hits === 0; });
     routes.forEach(function (r) { if (r.score) { r.score.noDetour = anyAvoid() && !clean && r.score.hits > 0; r.badge = badge(r.score); } });
-    return routes;
+    return labelRoutes(routes);
   }
-  function prepDrive(routes, from) {
+  /* Score the router's options, then (drive, online) build extra genuinely different candidates in parallel:
+     via points left / right of the corridor at 1/3 and 2/3 of the way, plus lateral detours beside the first thing the user
+     asked to avoid. Each is kept only if Avoid-zone free, at most +35 % time, and shares <= 85 % of its length with an option
+     already kept. onUpdate(routes) fires as options arrive; isStale() stops the work (new search / Cancel). */
+  function prepDrive(routes, from, onUpdate, isStale) {
     if (!routes || !routes.length || routes[0].kind !== 'road') return Promise.resolve(routes);
-    var L = LV(), need = [ensureCams()];
+    isStale = isStale || function () { return false; };
+    var L = LV(), need = [ensureCams()], note = routes.note, dest = st.dest;
     if (L) { need.push(L.ensureCams(), L.ensureTolls()); L.wakeEvents(); }
-    var note = routes.note;
+    var kept = [];
+    st.candTried = 0; st.candKept = 0; st.candDropped = { dup: 0, slow: 0, avoid: 0, fail: 0 };
     return Promise.all(need).then(function () {
-      routes.forEach(function (r) { prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); scoreRoute(r); });
-      var clean = routes.some(function (r) { return !r.blocked && r.score.hits === 0; });
-      if (anyAvoid() && !clean && !routes[0].bike && navigator.onLine !== false) return tryDetour(from, st.dest, routes);
-      return routes;
-    }).then(function (rs) { rankRoutes(rs); rs.note = note; return rs; });
+      return routes.reduce(function (p, r) { return p.then(function () { if (isStale()) return; prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); return scoreRouteAsync(r); }); }, Promise.resolve());
+    }).then(function () {
+      routes.forEach(function (r) { if (r.blocked || !isDup(r, kept)) kept.push(r); else st.candDropped.dup++; });
+      rankRoutes(kept); kept.note = note;
+      if (isStale()) return kept;
+      if (onUpdate) onUpdate(kept, true);
+      var ok = kept.filter(function (r) { return !r.blocked; }), clean = ok.some(function (r) { return r.score.hits === 0; });
+      var wantAvoid = anyAvoid() && !clean, fast = ok.slice().sort(function (a, b) { return a.s - b.s; })[0];
+      if (!fast || routes[0].bike || navigator.onLine === false || !dest) return kept;
+      var cands = [];
+      if (onUpdate) { var off = Math.max(1500, Math.min(15000, fast.len * 0.18)); cands = cands.concat(lateral(fast, fast.len / 3, [off, -off], 'corridor'), lateral(fast, fast.len * 2 / 3, [off, -off], 'corridor')); }
+      if (wantAvoid) { var best = ok[0], h = firstHitAlong(best); if (h != null) cands = lateral(best, h, [2500, -2500, 6000, -6000, 12000, -12000], 'avoid').concat(cands); }
+      if (!cands.length) return kept;
+      var qi = 0, active = 0;
+      function enough() { var okN = kept.filter(function (r) { return !r.blocked; }); return okN.length >= MAX_OPTS && (!anyAvoid() || okN.some(function (r) { return r.score.hits === 0; })); }
+      return new Promise(function (done) {
+        function next() {
+          if (isStale() || enough()) { if (!active) done(kept); return; }
+          if (qi >= cands.length) { if (!active) done(kept); return; }
+          var c = cands[qi++]; active++; st.candTried++;
+          (c.excl ? osrmRoutes(from, dest, false, null, { exclude: c.excl }) : routeVia(from, dest, c.via)).then(function (rs) {
+            var r = rs && rs[0]; if (!r || isStale()) return;
+            prep(r);
+            /* plain alternatives: at most +35 % time; detours around something the user asked to avoid: at most +60 % / +40 km (as in 20261229a) */
+            if (c.why === 'avoid' ? (r.s > fast.s * 1.6 + 600 || r.m > fast.m + 40000) : (r.s > fast.s * MAX_SLOWER + 60 || r.m > fast.m * 1.6 + 5000)) { st.candDropped.slow++; return; }
+            if (avoidHits(r.coords).length) { st.candDropped.avoid++; return; }
+            return scoreRouteAsync(r).then(function () {
+              if (isStale()) return;
+              if (isDup(r, kept, c.why === 'avoid')) { st.candDropped.dup++; return; }
+              var base = kept.filter(function (x) { return !x.blocked; })[0];
+              var cleaner = c.why === 'avoid' && base && r.score.hits < base.score.hits;
+              /* an avoid candidate that does not actually clear more is just an alternative: hold it to the +35 % cap */
+              if (!cleaner && (r.s > fast.s * MAX_SLOWER + 60 || r.m > fast.m * 1.6 + 5000)) { st.candDropped.slow++; return; }
+              if (cleaner) { r.detour = true; r.note = 'Bounded detour: +' + fmtT(Math.max(60, r.s - fast.s)) + ', +' + fmtD(Math.max(0, r.m - fast.m)) + ' to skip what you asked to avoid'; }
+              kept.push(r); st.candKept++;
+              rankRoutes(kept);
+              var okN = kept.filter(function (x) { return !x.blocked; });
+              if (okN.length > MAX_OPTS) { var drop = okN[okN.length - 1]; kept.splice(kept.indexOf(drop), 1); rankRoutes(kept); }
+              if (onUpdate) onUpdate(kept, false);
+            });
+          }, function () { st.candDropped.fail++; }).then(function () { active--; next(); }, function () { active--; next(); });
+          if (active < 3) setTimeout(next, 120);
+        }
+        next();
+      }).then(function (ks) { if (enough()) abortAll(); ks.note = note; return ks; });
+    });
   }
   function avoidMsg(routes) {
     if (!anyAvoid() || !routes.length || !routes[0].score) return '';
@@ -617,6 +735,7 @@
     st.tried = true;
     var from = st.start ? st.start.c : (st.loc.fix ? st.loc.fix.c : null);
     var seq = ++st.seq;
+    abortAll(); st.userSel = false; st.more = false;
     st.computing = true; st.msg = ''; st.routes = []; st.routeCams = []; renderSheet(); drawRoutes(); drawCams();
     if (!from) {
       st.pending = function () { if (seq === st.seq) directions(); };
@@ -631,28 +750,35 @@
           throw new Error((navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road cycling routes need signal (online bicycle router). Try 🚵 MTB / Push Bike for on-device bush trails.' : 'Bicycle router unavailable (' + ((e && e.message) || e) + ').');
         })
       : mode === 'drive'
-      ? driveRoutes(from, st.dest).then(function (rs) { if (rs.note) note = rs.note; return prepDrive(rs, from); }).catch(function (e) {
+      ? driveRoutes(from, st.dest).then(function (rs) { if (rs.note) note = rs.note; return prepDrive(rs, from, function (ks, first) { showRoutes(ks, true); }, function () { return seq !== st.seq || !!st.nav.on; }); }).catch(function (e) {
           note = (navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road routing needs signal, so these are on-device 4WD / track routes from the saved trail packs.' : 'Road router unavailable (' + ((e && e.message) || e) + '), so these are on-device 4WD / track routes.';
           return trailRoutes(from, st.dest, '4wd');
         })
       : trailRoutes(from, st.dest, mode);
-    p.then(function (routes) {
-      if (seq !== st.seq) return;
+    var fitted = false;
+    function showRoutes(routes, more) {
+      if (seq !== st.seq || st.nav.on) return;
       st.lastRanked = routes.map(function (r) { return { label: r.label, hits: r.score ? r.score.hits : null, badge: r.badge || null, s: Math.round(r.s) }; });
-      if (seq !== st.seq) return;
-      routes.forEach(function (r) { prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); });
-      st.routes = routes; st.sel = 0;
-      for (var i = 0; i < routes.length; i++) if (!routes[i].blocked) { st.sel = i; break; }
-      st.computing = false;
-      var ok = routes.filter(function (r) { return !r.blocked; }).length;
-      st.msg = (note ? note + ' ' : '') + avoidMsg(routes) + (ok ? routes.length + ' route option' + (routes.length === 1 ? '' : 's') + '. Tap a card or a grey line to choose, then Start route.' : 'Every route found crosses an official Avoid zone, so none is offered. Move the pin outside the hatched area.');
-      drawRoutes(); fitRoutes(); renderSheet();
+      routes.forEach(function (r) { if (r.blocked == null) { prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); } });
+      var keep = st.userSel && st.routes[st.sel] && routes.indexOf(st.routes[st.sel]) >= 0 ? st.routes[st.sel] : null;
+      st.routes = routes.slice(); st.sel = 0;
+      if (keep) st.sel = st.routes.indexOf(keep); else for (var i = 0; i < st.routes.length; i++) if (!st.routes[i].blocked) { st.sel = i; break; }
+      st.routeCams = (st.routes[st.sel] || {}).camList || [];
+      st.computing = false; st.more = !!more;
+      var ok = st.routes.filter(function (r) { return !r.blocked; }).length, kinds = st.routes[0] && st.routes[0].kind === 'road';
+      var few = !more && kinds && ok > 0 && ok < 3 && mode === 'drive' ? ' Only ' + ok + ' genuinely different road route' + (ok === 1 ? '' : 's') + ' for this trip: the other candidates overlapped an option by more than 85 % or added over 35 % time.' : '';
+      st.msg = (note ? note + ' ' : '') + avoidMsg(st.routes) + (ok ? ok + ' route option' + (ok === 1 ? '' : 's') + (more ? ' so far' : '') + '.' + few + ' Tap a card or a grey line to choose, then Start route.' : (more ? '' : 'Every route found crosses an official Avoid zone, so none is offered. Move the pin outside the hatched area.'));
+      drawRoutes(); drawCams(); if (!fitted || !more) { fitRoutes(); fitted = true; } renderSheet();
       var sr = st.routes[st.sel];
       if (rs) rs.innerHTML = sr && !sr.blocked ? '<b>' + esc(fmtD(sr.m)) + '</b> (' + esc(sr.label) + ', ~' + esc(fmtT(sr.s)) + ') · Clear of Avoid zones. Check amber tenure before entering.' : 'Route refused (Avoid zone).';
-      ensureCams().then(function () { if (seq !== st.seq) return; st.routes.forEach(function (r) { r.camList = matchCams(r); r.cams = r.camList.length; }); st.routeCams = (st.routes[st.sel] || {}).camList || []; drawCams(); renderSheet(); });
+    }
+    p.then(function (routes) {
+      if (seq !== st.seq || st.nav.on) return;
+      showRoutes(routes, false);
+      if (routes[0] && routes[0].kind !== 'road') ensureCams().then(function () { if (seq !== st.seq) return; st.routes.forEach(function (r) { r.camList = matchCams(r); r.cams = r.camList.length; }); st.routeCams = (st.routes[st.sel] || {}).camList || []; drawCams(); renderSheet(); });
     }).catch(function (e) {
       if (seq !== st.seq) return;
-      st.computing = false; st.routes = [];
+      st.computing = false; st.more = false; st.routes = [];
       st.msg = (note ? note + ' ' : '') + ((e && e.message) || 'No route found.') + (mode !== 'drive' ? ' Try 🚗 Drive.' : '');
       if (rs) rs.textContent = 'No route: ' + st.msg;
       drawRoutes(); renderSheet();
@@ -660,7 +786,7 @@
   }
   function select(i) {
     if (!st.routes[i] || st.nav.on) return;
-    st.sel = i; st.routeCams = st.routes[i].camList || [];
+    st.sel = i; st.userSel = true; st.routeCams = st.routes[i].camList || [];
     drawRoutes(); drawCams(); renderSheet();
   }
   function drawRoutes() {
@@ -691,7 +817,7 @@
         if (H.height - top - bottom < 140) bottom = Math.max(40, H.height - top - 140);
         pad = { top: top, bottom: bottom, left: 36, right: 72 };
       } else pad = { top: 80, bottom: 80, left: 80, right: 440 };
-      if (!st.nav.on && (Math.abs(m.getBearing()) > 0.5 || m.getPitch() > 0.5)) try { m.jumpTo({ bearing: 0, pitch: 0 }); } catch (_) {} /* 20261229a: route overview is north-up and flat */
+      if (!st.nav.on && (Math.abs(m.getBearing()) > 0.5 || m.getPitch() > 0.5)) try { m.jumpTo({ bearing: 0, pitch: 0 }); } catch (_) {} /* 20261229b: route overview is north-up and flat */
       try { m.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 16, duration: 0 }); } catch (_) {}
     });
   }
@@ -715,21 +841,27 @@
     var chk = $('nav-sight-chk'); if (chk && !chk.checked) return [];
     return NS.list().map(function (s) { return { c: [+s.lng, +s.lat], road: s.label || s.type || 'Private sighting', suburb: '', src: 'private', type: s.type, t: s.t }; });
   }
-  function stepNameAt(r, along) { if (r.kind !== 'road' || !r.steps) return null; var nm = null; for (var i = 0; i < r.steps.length; i++) { if (r.steps[i].along == null) r.steps[i].along = project(r, r.steps[i].loc).along; if (r.steps[i].along <= along + 1) nm = r.steps[i].name; } return nm; }
+  function stepNameAt(r, along) { if (r.kind !== 'road' || !r.steps) return null; var nm = null; for (var i = 0; i < r.steps.length; i++) { if (r.steps[i].along == null) { var pn = projectNear(r, r.steps[i].loc, 80); r.steps[i].along = (pn.d < Infinity ? pn : project(r, r.steps[i].loc)).along; } if (r.steps[i].along <= along + 1) nm = r.steps[i].name; } return nm; }
+  function camZones() { return (st.cams || []).concat(privateCams()).concat(tmrPts(false)); }
+  function camHit(r, bb, out, z) {
+    if (z.c[0] < bb[0] || z.c[0] > bb[2] || z.c[1] < bb[1] || z.c[1] > bb[3]) return;
+    var isT = z.src.indexOf('tmr-') === 0, lim = isT && z.exact ? 50 : CAM_NEAR_M;
+    var p = projectNear(r, z.c, lim); if (p.d > lim) return;
+    if ((z.src === 'qps' || (isT && !z.exact)) && r.kind === 'road') { var nm = stepNameAt(r, p.along); if (nm && normRoad(nm) && normRoad(z.road) && normRoad(nm).indexOf(normRoad(z.road)) < 0 && normRoad(z.road).indexOf(normRoad(nm)) < 0 && p.d > 40) return; } // crosses the camera road, does not drive along it
+    if (out.some(function (o) { return Math.abs(o.along - p.along) < 120 && o.src === z.src; })) return;
+    out.push({ z: z, src: z.src, road: z.road, suburb: z.suburb, along: p.along, off: Math.round(p.d), a0: p.along - CAM_HALF_M, a1: p.along + CAM_HALF_M });
+  }
+  function camBB(r) { prep(r); var pad = 0.004; return [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad]; }
+  function camDone(r, bb, out) { if (r.kind === 'road') p2pHits(r, bb).forEach(function (h) { out.push(h); }); out.sort(function (a, b) { return a.along - b.along; }); return out; }
   function matchCams(r) {
-    prep(r);
-    var pad = 0.004, bb = [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad], out = [];
-    (st.cams || []).concat(privateCams()).concat(tmrPts(false)).forEach(function (z) {
-      if (z.c[0] < bb[0] || z.c[0] > bb[2] || z.c[1] < bb[1] || z.c[1] > bb[3]) return;
-      var isT = z.src.indexOf('tmr-') === 0;
-      var p = project(r, z.c); if (p.d > (isT && z.exact ? 50 : CAM_NEAR_M)) return;
-      if ((z.src === 'qps' || (isT && !z.exact)) && r.kind === 'road') { var nm = stepNameAt(r, p.along); if (nm && normRoad(nm) && normRoad(z.road) && normRoad(nm).indexOf(normRoad(z.road)) < 0 && normRoad(z.road).indexOf(normRoad(nm)) < 0 && p.d > 40) return; } // crosses the camera road, does not drive along it
-      if (out.some(function (o) { return Math.abs(o.along - p.along) < 120 && o.src === z.src; })) return;
-      out.push({ z: z, src: z.src, road: z.road, suburb: z.suburb, along: p.along, off: Math.round(p.d), a0: p.along - CAM_HALF_M, a1: p.along + CAM_HALF_M });
-    });
-    if (r.kind === 'road') p2pHits(r, bb).forEach(function (h) { out.push(h); });
-    out.sort(function (a, b) { return a.along - b.along; });
-    return out;
+    var bb = camBB(r), out = [];
+    camZones().forEach(function (z) { camHit(r, bb, out, z); });
+    return camDone(r, bb, out);
+  }
+  /* same as matchCams, time-sliced so thousands of zones never block the UI */
+  function matchCamsAsync(r) {
+    var bb = camBB(r), out = [], zs = camZones().filter(function (z) { return !(z.c[0] < bb[0] || z.c[0] > bb[2] || z.c[1] < bb[1] || z.c[1] > bb[3]); });
+    return sliced(zs, function (z) { camHit(r, bb, out, z); }).then(function () { return camDone(r, bb, out); });
   }
   function drawCams() {
     var m = map(); if (!m || !layersOn) return; var src = m.getSource('nav-go-cam'); if (!src) return;
@@ -778,6 +910,7 @@
     prep(r);
     if (r.kind === 'road') r.steps.forEach(function (s) { if (s.along == null) s.along = project(r, s.loc).along; });
     else { var a = r.appr && r.appr.length && r.coords[0] === r.appr[0][0] ? dist(r.appr[0][0], r.appr[0][1]) : 0; r.steps.forEach(function (s) { s.along = s.alongHint + a; }); r.steps.push({ type: 'arrive', name: '', along: r.len }); }
+    abortAll(); st.more = false;
     st.nav = { on: true, follow: true, route: r, offCount: 0, lastReroute: 0, arrived: false, along: 0, remM: r.len, remS: r.s, id: ++navIds, hz: [] };
     buildHazards(r); weatherHazards(r);
     st.loc.follow = true; st.alert = null;
@@ -843,14 +976,14 @@
   function reroute(from, why) {
     var n = st.nav, seq = ++st.seq; n.lastReroute = Date.now(); n.offCount = 0; n.rerouting = why || 'off';
     var bike = st.travel === 'roadbike';
-    var p = bike ? osrmRoutes(from, st.dest, true) : driveRoutes(from, st.dest).then(function (rs) { return prepDrive(rs, from); });
+    var p = bike ? osrmRoutes(from, st.dest, true) : driveRoutes(from, st.dest).then(function (rs) { return prepDrive(rs, from, null, function () { return seq !== st.seq || !st.nav.on; }); });
     p.then(function (rs) {
       if (seq !== st.seq || !st.nav.on) return;
       var r = rs.filter(function (x) { return !x.blocked; })[0]; if (!r) { n.rerouting = null; return; }
       if (bike) { r.bike = true; r.label = 'Fastest cycling route'; }
       prep(r); if (avoidHits(r.coords).length) { n.rerouting = null; return; }
       r.steps.forEach(function (s) { s.along = project(r, s.loc).along; });
-      st.routes = [r]; st.sel = 0; n.route = r; r.camList = matchCams(r); r.cams = r.camList.length; st.routeCams = r.camList;
+      st.routes = [r]; st.sel = 0; n.route = r; if (!r.camList) { r.camList = matchCams(r); r.cams = r.camList.length; } st.routeCams = r.camList;
       n.rerouting = null; n.reroutes = (n.reroutes || 0) + 1; n.lastWhy = why || 'off';
       buildHazards(r); drawRoutes(); drawCams(); navTick();
       var msg = why === 'avoid' ? 'Route recalculated for your avoid settings: ' + (r.badge || 'clear') + ' · ' + fmtD(r.len) + ' to go.' : 'Rerouted: ' + fmtD(r.len) + ' to go.';
@@ -887,7 +1020,7 @@
     });
   }
 
-  /* ---------- 5. 20261229a: driving alerts (On / Silent / Off), voice + chime, drive view, live speed, keep-awake ---------- */
+  /* ---------- 5. 20261229b: driving alerts (On / Silent / Off), voice + chime, drive view, live speed, keep-awake ---------- */
   var ALERT_KEY = 'oao-alerts-mode', VIEW_KEY = 'oao-drive-view', navIds = 0;
   function lsGet(k, d) { try { return localStorage.getItem(k) || d; } catch (_) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
@@ -1137,7 +1270,7 @@
   function publish() {
     var n = st.nav;
     window.__navGo = {
-      sheet: !!(sheet && !sheet.hidden), dest: st.dest, travel: st.travel, computing: st.computing, msg: st.msg, sel: st.sel,
+      sheet: !!(sheet && !sheet.hidden), dest: st.dest, travel: st.travel, computing: st.computing, more: !!st.more, msg: st.msg, sel: st.sel, cand: { tried: st.candTried || 0, kept: st.candKept || 0, dropped: st.candDropped || null },
       routes: st.routes.map(function (r) { var sc = r.score; return { label: r.label, kind: r.kind, km: Math.round(r.m) / 1000, min: Math.round(r.s / 60), vertices: r.coords.length, blocked: r.blocked || null, cams: r.cams || 0,
         badge: r.badge || null, hits: sc ? sc.hits : null, tolls: sc ? sc.tolls.map(function (t) { return t.name; }) : [], by: sc ? { mobile: sc.mobile, fixed: sc.fixed, p2p: sc.p2p, red: sc.red } : null, events: sc ? sc.events.length : 0, provider: r.provider || (r.kind === 'road' ? 'osrm' : 'device'), detour: !!r.detour, traffic: r.traffic || 0 }; }),
       avoid: window.gfNavLive ? window.gfNavLive.avoid() : null, ranked: st.lastRanked || null,
@@ -1203,7 +1336,7 @@
     var m = map(); if (!m) return;
     fab = document.getElementById('nav-gps-btn');
     m.on('zoomend', drawAcc);
-    placeFab(); setTimeout(placeFab, 300); m.once('load', placeFab); addEventListener('resize', placeFab); addEventListener('gf-offline-change', placeFab);
+    placeFab(); setTimeout(placeFab, 300); m.once('load', placeFab); var fabRaf = 0; addEventListener('resize', function () { if (fabRaf) return; fabRaf = requestAnimationFrame(function () { fabRaf = 0; placeFab(); }); }); addEventListener('gf-offline-change', placeFab);
     if (fab) fab.addEventListener('click', locate);
     covChip = document.getElementById('nav-cov-chip');
     if (covChip) covChip.addEventListener('click', function () { covChip.dataset.dismissed = '1'; covChip.hidden = true; });

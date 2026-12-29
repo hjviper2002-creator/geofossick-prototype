@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261229a">
+  <link rel="stylesheet" href="core/theme.css?v=20261229b">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -176,7 +176,7 @@
     .ngs-card.blocked .ngs-card-top b { color: #9f1239; }
     .ngs-card-lbl { color: var(--gf-muted); overflow-wrap: anywhere; }
     .ngs-card-note { font-size: 11.5px; color: #7c2d12; }
-    /* 20261229a live traffic, cameras, avoidance */
+    /* 20261229b live traffic, cameras, avoidance */
     .ngs-avoid { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
     .ngs-av { min-height: 44px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--gf-border, #cfd8dc); background: #fff; color: #33414e; font-size: 12.5px; font-weight: 600; cursor: pointer; }
     .ngs-av[aria-pressed="true"] { background: #0b4a43; border-color: #0b4a43; color: #fff; }
@@ -213,7 +213,7 @@
     .ngh-cam-attr { font-size: 11px; opacity: 0.85; }
     #nav-go-freecam { position: fixed; top: 124px; left: 8px; right: 70px; z-index: 12; }
     #nav-go-freecam[hidden] { display: none; }
-    /* 20261229a: "Where to?" search bar + driving HUD tools, alerts toggle, drive panel */
+    /* 20261229b: "Where to?" search bar + driving HUD tools, alerts toggle, drive panel */
     #nav-where-wrap { flex: 1 1 100%; position: relative; }
     #nav-where { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--gf-border); border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: 2px 3px 2px 12px; min-height: 50px; box-sizing: border-box; }
     #nav-where .nw-ico { font-size: 15px; flex: 0 0 auto; }
@@ -256,7 +256,13 @@
     .nav-alerts-seg button { flex: 1 1 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--gf-border); background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
     .nav-alerts-seg button[aria-pressed="true"] { background: #1d5b79; color: #fff; border-color: #1d5b79; }
     .nav-dir-wrap { margin-top: 6px; }
-    #nav-go-sheet .ngs-hd { position: sticky; top: -10px; z-index: 2; background: #fff; margin: -10px -12px 0; padding: 10px 12px 4px; border-radius: 14px 14px 0 0; }
+    /* 20261229b: the header no longer floats over the scrolling content (it clipped the Drive / 4WD / MTB / Trail Bike chips):
+       fixed header + its own scrolling body */
+    #nav-go-sheet { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+    #nav-go-sheet[hidden] { display: none; }
+    #nav-go-sheet .ngs-hd { flex: none; position: static; background: #fff; margin: 0; padding: 10px 12px 6px; border-radius: 14px 14px 0 0; border-bottom: 1px solid #eef0f2; }
+    #nav-go-sheet .ngs-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 12px 12px; scroll-padding-top: 8px; }
+    .ngs-status .ngs-cancel { min-height: 32px; padding: 0 8px; margin-left: 4px; border: 1px solid #1a73e8; border-radius: 999px; }
     .nav-toast-go { flex: none; min-height: 44px; padding: 0 12px; margin-left: 8px; border: 1.5px solid #fff; border-radius: 8px; background: transparent; color: #fff; font-weight: 700; cursor: pointer; }
     .nav-dir-btn { width: 100%; min-height: 44px; background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: 800; box-shadow: none; }
     /* 20261227b M8: drawer and legend links are full 44 px touch targets */
@@ -499,20 +505,20 @@
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261229a"></script>
-  <script src="core/storage.js?v=20261229a"></script>
-  <script src="core/engine.js?v=20261229a"></script>
-  <script src="core/search.js?v=20261229a"></script>
-  <script src="core/quickrail.js?v=20261229a"></script>
-  <script src="core/lidar_lod.js?v=20261229a"></script>
-  <script src="attr.js?v=20261229a"></script>
-  <script src="trails.js?v=20261229a"></script>
-  <script src="core/qld_tiles.js?v=20261229a"></script>
-  <script src="photos.js?v=20261229a"></script><script src="nav.js?v=20261229a"></script>
-  <script src="navsight.js?v=20261229a"></script>
-  <script src="core/trail_router.js?v=20261229a"></script>
-  <script src="navgo.js?v=20261229a"></script>
-  <script src="navwhere.js?v=20261229a"></script>
-  <script src="navlive.js?v=20261229a"></script>
+  <script src="core/rules.js?v=20261229b"></script>
+  <script src="core/storage.js?v=20261229b"></script>
+  <script src="core/engine.js?v=20261229b"></script>
+  <script src="core/search.js?v=20261229b"></script>
+  <script src="core/quickrail.js?v=20261229b"></script>
+  <script src="core/lidar_lod.js?v=20261229b"></script>
+  <script src="attr.js?v=20261229b"></script>
+  <script src="trails.js?v=20261229b"></script>
+  <script src="core/qld_tiles.js?v=20261229b"></script>
+  <script src="photos.js?v=20261229b"></script><script src="nav.js?v=20261229b"></script>
+  <script src="navsight.js?v=20261229b"></script>
+  <script src="core/trail_router.js?v=20261229b"></script>
+  <script src="navgo.js?v=20261229b"></script>
+  <script src="navwhere.js?v=20261229b"></script>
+  <script src="navlive.js?v=20261229b"></script>
 </body>
 </html>

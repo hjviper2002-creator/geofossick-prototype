@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261229a).
+/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261229b).
    Used by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Coordinate parsing (Decimal Degrees, DMS, DDM): 100% offline, instant.
    - Address / place search: user-triggered on Submit/Enter ONLY (zero background polling or keystroke spam),
@@ -175,7 +175,7 @@
       .map(function (x) { return { lat: x.g[1], lon: x.g[2], format: 'PLACE', formatted: formatCoords(x.g[1], x.g[2]), dms: formatDmsPair(x.g[1], x.g[2]), label: x.g[0] + ', QLD' + (x.g[0] === 'Tenterfield' || x.g[0] === 'Glen Innes' || x.g[0] === 'Inverell' ? ' (NSW)' : ''), source: 'gazetteer' }; });
   }
 
-  function searchAddress(query) {
+  function searchAddress(query, opts) {
     var q = String(query || '').trim();
     if (!q) return Promise.resolve({ offline: false, results: [], message: 'Enter an address, town, or coordinates.' });
 
@@ -193,8 +193,12 @@
     }
 
     var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=au&limit=5&q=' + encodeURIComponent(q);
-    return fetch(url, { headers: { 'Accept': 'application/json' } })
+    /* 20261229b: never wait forever on the geocoder: 10 s timeout, and the caller may pass its own AbortSignal */
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
+    var sig = opts && opts.signal; if (sig && ctl) { if (sig.aborted) ctl.abort(); else sig.addEventListener('abort', function () { ctl.abort(); }); }
+    return fetch(url, ctl ? { headers: { 'Accept': 'application/json' }, signal: ctl.signal } : { headers: { 'Accept': 'application/json' } })
       .then(function (r) {
+        clearTimeout(to);
         if (!r.ok) throw new Error('HTTP ' + r.status);
         return r.json();
       })
@@ -361,7 +365,7 @@
   }
 
   var locApi = {
-    VERSION: (R && R.VERSION) || '20261229a',
+    VERSION: (R && R.VERSION) || '20261229b',
     deepLinkResult: deepLinkResult,
     readDeepLink: readDeepLink,
     NOMINATIM_ATTR: NOMINATIM_ATTR,

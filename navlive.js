@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz 20261229a: live traffic, webcams, TMR cameras, TomTom BYO key and route-avoidance prefs.
+/* Outdoor Adventure Oz 20261229b: live traffic, webcams, TMR cameras, TomTom BYO key and route-avoidance prefs.
    Loaded by nav.html ONLY (never index.html / log.html / weather.html). navsight.js, findlog.js and personal.js stay zero-network.
    - QLDTraffic v2 events (State of Queensland, TMR, CC BY 4.0): fetched only while the "live events" layer is on or you are
      driving / following, refreshed every 5 min, never cached to disk (a stale event is worse than none); offline = flagged, no errors.
@@ -9,7 +9,7 @@
    - TomTom: Bring-your-own free key kept in localStorage only; zero TomTom requests while the key is empty. */
 (function () {
   'use strict';
-  var V = '20261229a';
+  var V = '20261229b';
   /* public open-data key TMR publishes for the QLDTraffic API (https://qldtraffic.qld.gov.au/more/Developers.html) */
   var QT_KEY = '3e83add325cbb69ac4d8e5bf433d770b';
   var EVENTS_URLS = ['https://api.qldtraffic.qld.gov.au/v2/events?apikey=' + QT_KEY, 'https://data.qldtraffic.qld.gov.au/events_v2.geojson'];
@@ -85,7 +85,11 @@
       return fetchJson(u, 20000).then(function (j) { if (!j || !j.features) throw new Error('bad feed'); S.ev.src = u.split('?')[0]; return j; }).catch(function (e) { S.ev.err = (e && e.message) || String(e); return next(); });
     }
     return next().then(function (j) {
-      S.ev.list = j.features.filter(function (f) { return f && f.properties && (f.properties.status || 'Published') === 'Published'; }).map(normEvent).filter(Boolean);
+      /* 20261229b: normalise the statewide feed in <= 8 ms slices so the UI never stalls while it arrives */
+      var src = j.features.filter(function (f) { return f && f.properties && (f.properties.status || 'Published') === 'Published'; }), out = [], k = 0;
+      return new Promise(function (ok) { (function run() { var t0 = performance.now(); for (; k < src.length; k++) { var e = normEvent(src[k]); if (e) out.push(e); if (performance.now() - t0 > 8 && k + 1 < src.length) { k++; setTimeout(run, 0); return; } } ok(out); })(); });
+    }).then(function (list) {
+      S.ev.list = list;
       S.ev.at = Date.now(); S.ev.state = 'ok'; S.ev.err = null;
       drawEvents(); renderStatus(); schedule(); fire('oao-live-events'); return S.ev.list;
     }).catch(function (e) {
@@ -372,13 +376,19 @@
   };
   function start() {
     var m = map(); if (!m) { setTimeout(start, 300); return; }
+    /* 20261229b: start-up work is split over separate tasks (layers, panel UI, data) so launch never blocks the UI in one go */
     var go = function () {
-      ensureLayers(); initUi() || setTimeout(initUi, 800);
-      if (L.tmr || AV.fixed || AV.red) ensureCams();
-      if (AV.tolls) ensureTolls();
-      if (L.webcams) ensureWebcams();
-      if (L.events) loadEvents(false);
-      drawFlow(); renderStatus();
+      ensureLayers();
+      setTimeout(function () {
+        initUi() || setTimeout(initUi, 800);
+        setTimeout(function () {
+          if (L.tmr || AV.fixed || AV.red) ensureCams();
+          if (AV.tolls) ensureTolls();
+          if (L.webcams) ensureWebcams();
+          if (L.events) loadEvents(false);
+          drawFlow(); renderStatus();
+        }, 0);
+      }, 0);
     };
     if (window.__navReady || (m.isStyleLoaded && m.isStyleLoaded())) go(); else m.once('load', function () { setTimeout(go, 50); });
   }

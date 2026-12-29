@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261229a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261229b).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261229a';
+  var V = '20261229b';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -1132,7 +1132,8 @@
   });
   var drawerClose = document.getElementById('nav-drawer-close');
   if (drawerClose) drawerClose.addEventListener('click', function () { setDrawerOpen(false); });
-  window.addEventListener('resize', placeDrawerBelowTopbar);
+  var placeRaf = 0; /* 20261229b: the Android soft keyboard fires a burst of resize events: lay out once per frame */
+  window.addEventListener('resize', function () { if (placeRaf) return; placeRaf = requestAnimationFrame(function () { placeRaf = 0; placeDrawerBelowTopbar(); }); });
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
   // 20261227a: on phones the options drawer starts collapsed so the map and top bar are clear

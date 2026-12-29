@@ -1,0 +1,75 @@
+# On-device smoke test for the Outdoor Adventure Oz APK: builds a diagnostic (debug, WebView-inspectable) copy of the
+# standalone app from the chosen ref, boots an x86_64 Android emulator (KVM), installs it, drives the real
+# "Where to?" -> Go -> Directions -> Start flow through adb (real Android input + soft keyboard), and records
+# main-thread long tasks over the WebView DevTools protocol, logcat, ANR traces and screenshots.
+# Diagnostic only: never publishes anything and never touches GitHub Pages or the releases.
+name: APK smoke test (Android emulator)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Git ref to build'
+        default: 'main'
+      query:
+        description: 'Where to? search text'
+        default: 'Doolan Street, Nambour'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: android-apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: android-apk/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the diagnostic Outdoor Adventure Oz APK (debug, WebView inspectable, console to logcat)
+        run: |
+          set -euo pipefail
+          npm ci
+          node scripts/apply-variant.mjs oao
+          node scripts/copy-web-oao.mjs
+          node scripts/set-version.mjs
+          node -e "const fs=require('fs');const c=JSON.parse(fs.readFileSync('capacitor.config.json','utf8'));c.android.webContentsDebuggingEnabled=true;c.loggingBehavior='debug';fs.writeFileSync('capacitor.config.json',JSON.stringify(c,null,2))"
+          npx cap sync android
+          cd android && ./gradlew assembleDebug --no-daemon -q
+          ls -la app/build/outputs/apk/debug/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          pip install --quiet websocket-client
+      - name: Boot emulator and run the smoke flow
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          working-directory: android-apk
+          script: bash ../.github/scripts/apk_smoke.sh "${{ inputs.query }}"
+      - name: Upload smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-smoke-${{ github.run_id }}
+          path: smoke-out
+          if-no-files-found: warn

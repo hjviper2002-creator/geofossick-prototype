@@ -1,0 +1,160 @@
+/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229a). Loaded by nav.html ONLY.
+   Always-visible search at the top of the map, Google Maps / Waze style:
+   - Offline, instantly while typing: coordinates (Decimal Degrees, DMS, DDM via core/search.js parseCoords), the bundled
+     Outdoor Adventure Oz place index (waterholes, waterfalls, lookouts, camps, day-use areas, boat ramps, fuel, crags,
+     stocked dams; data/nav-seq/where_index.json) and the built-in town list. No network while typing.
+   - Online, only when the user presses Enter / taps Go: OpenStreetMap Nominatim, with Photon (komoot, OSM data) as the
+     fallback geocoder. Both ODbL 1.0, OpenStreetMap contributors.
+   Picking a result (or Enter / Go) drops the destination pin, flies the map there and opens the Directions / Start sheet
+   from the live GPS position (navgo.js). Recent destinations stay on this phone only (localStorage). */
+(function () {
+  'use strict';
+  var V = '20261229a';
+  var IDX = 'data/nav-seq/where_index.json';
+  var PHOTON = 'https://photon.komoot.io/api/';
+  var RECENT_KEY = 'oao-where-recent';
+  var KIND = { water: '💧 Waterhole', fall: '🌊 Waterfall', lookout: '👀 Lookout', camp: '⛺ Camping', dayuse: '🧺 Day-use area', ramp: '🎣 Boat ramp', fuel: '⛽ Fuel', crag: '🪨 Climbing', dam: '🐟 Stocked dam', access: '🚪 Access point', town: '🏘️ Town', coord: '📍 Coordinates', addr: '📍 Place', recent: '🕘 Recent' };
+  var idx = null, idxP = null, st = { q: '', results: [], picked: null, busy: false, msg: '', online: null }, seq = 0;
+  function $(id) { return document.getElementById(id); }
+  function L() { return window.gfLocSearch; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function centre() { var m = window.navMap; if (!m) return [153, -26.6]; var c = m.getCenter(); return [c.lng, c.lat]; }
+  function d2(a, b) { var kx = Math.cos(a[1] * Math.PI / 180); return Math.pow((a[0] - b[0]) * kx, 2) + Math.pow(a[1] - b[1], 2); }
+  function loadIdx() {
+    if (idx) return Promise.resolve(idx);
+    if (!idxP) idxP = fetch(IDX + '?v=' + V).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+      idx = (d.rows || []).map(function (r) { return { n: r[0], k: r[1], lon: r[2], lat: r[3], s: norm(r[0]) }; }); return idx;
+    }).catch(function () { idxP = null; return []; });
+    return idxP;
+  }
+  function recent() { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').slice(0, 8); } catch (_) { return []; } }
+  function remember(r) {
+    try { var a = recent().filter(function (x) { return !(Math.abs(x.lon - r.lon) < 1e-5 && Math.abs(x.lat - r.lat) < 1e-5); });
+      a.unshift({ label: r.label, lon: r.lon, lat: r.lat, kind: r.kind === 'recent' ? r.rk || 'addr' : r.kind }); localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 8))); } catch (_) {}
+  }
+  /* offline candidates: coordinates, bundled place index, built-in towns */
+  function local(q) {
+    var out = [], Ls = L(), qn = norm(q);
+    var c = Ls && Ls.parseCoords ? Ls.parseCoords(q) : null;
+    if (c) out.push({ kind: 'coord', label: (c.formatted || (c.lat.toFixed(5) + ', ' + c.lon.toFixed(5))), sub: c.format ? c.format + ' coordinates (offline)' : 'Coordinates (offline)', lat: c.lat, lon: c.lon, src: 'coords', exact: true });
+    if (qn.length >= 2 && idx) {
+      var ws = qn.split(' '), ctr = centre(), hits = [];
+      for (var i = 0; i < idx.length; i++) {
+        var r = idx[i], s = r.s; if (!s) continue;
+        var ok = true; for (var j = 0; j < ws.length; j++) if (s.indexOf(ws[j]) < 0) { ok = false; break; }
+        if (!ok) continue;
+        hits.push({ r: r, sc: (s === qn ? 0 : s.indexOf(qn) === 0 ? 1 : s.indexOf(qn) >= 0 ? 2 : 3), d: d2([r.lon, r.lat], ctr) });
+      }
+      hits.sort(function (a, b) { return a.sc - b.sc || a.d - b.d; });
+      hits.slice(0, 7).forEach(function (h) { out.push({ kind: h.r.k, label: h.r.n, sub: (KIND[h.r.k] || '📍') + ' · offline place index', lat: h.r.lat, lon: h.r.lon, src: 'local', exact: h.sc === 0 }); });
+    }
+    if (qn.length >= 3 && Ls && Ls.fuzzyPlaces) (Ls.fuzzyPlaces(q) || []).slice(0, 3).forEach(function (t) {
+      if (out.some(function (o) { return Math.abs(o.lat - t.lat) < 0.01 && Math.abs(o.lon - t.lon) < 0.01; })) return;
+      out.push({ kind: 'town', label: t.label, sub: '🏘️ Town · built-in list (offline)', lat: t.lat, lon: t.lon, src: 'town', exact: norm(t.label).indexOf(qn) === 0 });
+    });
+    return out;
+  }
+  function photon(q) {
+    var c = centre(), url = PHOTON + '?q=' + encodeURIComponent(q) + '&limit=5&lang=en&lat=' + c[1].toFixed(3) + '&lon=' + c[0].toFixed(3) + '&bbox=112.9,-43.7,153.7,-9.1';
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
+      return (j.features || []).filter(function (f) { var p = f.properties || {}; return !p.countrycode || p.countrycode === 'AU'; }).map(function (f) {
+        var p = f.properties || {}, g = f.geometry.coordinates, parts = [p.name, p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.city || p.county, p.state].filter(Boolean);
+        return { kind: 'addr', label: parts.slice(0, 3).join(', ') || q, sub: '📍 Photon geocoder · OpenStreetMap contributors (ODbL 1.0)', lat: g[1], lon: g[0], src: 'photon' };
+      });
+    });
+  }
+  function online(q) {
+    var Ls = L();
+    if (navigator.onLine === false || !Ls || !Ls.searchAddress) return Promise.resolve({ results: [], offline: true });
+    return Ls.searchAddress(q).then(function (res) {
+      var rs = (res.results || []).filter(function (x) { return x.source === 'nominatim'; }).map(function (x) { return { kind: 'addr', label: x.label, sub: '📍 OpenStreetMap Nominatim (ODbL 1.0)', lat: x.lat, lon: x.lon, src: 'nominatim' }; });
+      if (rs.length) return { results: rs };
+      return photon(q).then(function (p) { return { results: p }; }, function () { return { results: [], offline: !!res.offline }; });
+    }, function () { return photon(q).then(function (p) { return { results: p }; }, function () { return { results: [], offline: true }; }); });
+  }
+  function merge(a, b) {
+    var out = []; a.concat(b).forEach(function (r) { if (!isFinite(r.lat) || !isFinite(r.lon)) return; if (out.some(function (o) { return Math.abs(o.lat - r.lat) < 0.0005 && Math.abs(o.lon - r.lon) < 0.0005; })) return; out.push(r); });
+    return out.slice(0, 10);
+  }
+  /* search(q, {online}) -> Promise<results>; used by the UI and by the automated checks */
+  function search(q, opts) {
+    q = String(q || '').trim(); st.q = q;
+    var my = ++seq, wantOnline = opts && opts.online;
+    return loadIdx().then(function () {
+      var loc = local(q);
+      if (!wantOnline || loc.some(function (r) { return r.src === 'coords'; })) return { results: loc, offline: false };
+      return online(q).then(function (o) { return { results: merge(o.results.length && !loc.some(function (r) { return r.exact; }) ? o.results.concat(loc) : loc.concat(o.results), []), offline: o.offline }; });
+    }).then(function (res) { if (my === seq) { st.results = res.results; st.offline = !!res.offline; } return res.results; });
+  }
+  function pick(r) {
+    if (!r) return false;
+    var c = [Number(r.lon), Number(r.lat)]; if (!isFinite(c[0]) || !isFinite(c[1])) return false;
+    st.picked = { label: r.label, lon: c[0], lat: c[1], kind: r.kind, src: r.src };
+    var inp = $('nav-where-q'); if (inp) { inp.value = r.label; inp.blur(); }
+    hideList(); remember(r);
+    var m = window.navMap; if (m) try { m.flyTo({ center: c, zoom: Math.max(m.getZoom(), 13.5), duration: 700 }); } catch (_) {}
+    var G = window.gfNavGo; if (G && G.openDest) { G.openDest(c, r.label); G.directions(); }
+    publish();
+    return true;
+  }
+  function best(rs, q) {
+    if (!rs.length) return null;
+    var qn = norm(q);
+    return rs.filter(function (r) { return r.src === 'coords'; })[0] || rs.filter(function (r) { return r.exact || norm(r.label) === qn; })[0] || rs[0];
+  }
+  function go(q) {
+    q = q == null ? ($('nav-where-q') || {}).value : q; q = String(q || '').trim();
+    if (!q) { showRecent(); return Promise.resolve(null); }
+    st.busy = true; st.msg = navigator.onLine === false ? 'Offline: searching coordinates and the saved place index…' : 'Searching…'; render();
+    return search(q, { online: true }).then(function (rs) {
+      st.busy = false;
+      var b = best(rs, q);
+      if (!b) { st.msg = 'No match for "' + q + '".' + (navigator.onLine === false ? ' Offline: try coordinates (-26.69, 152.96) or a saved place name.' : ' Try a town, address or coordinates.'); render(true); publish(); return null; }
+      st.msg = ''; pick(b); return b;
+    });
+  }
+  /* ---------- UI ---------- */
+  var listEl = null, inputT = 0;
+  function render(force) {
+    if (!listEl) return;
+    var rs = st.results, inp = $('nav-where-q'), focused = document.activeElement === inp;
+    if (!force && !focused && !st.busy) { hideList(); return; }
+    var html = rs.map(function (r, i) { return '<button type="button" class="nw-res" role="option" data-i="' + i + '"><b>' + esc(r.label) + '</b><span>' + esc(r.sub || KIND[r.kind] || '') + '</span></button>'; }).join('');
+    if (st.msg) html = '<div class="nw-msg" role="status">' + esc(st.msg) + '</div>' + html;
+    if (rs.length) html += '<div class="nw-attr">Offline: coordinates + bundled place index. Online (Enter / Go): OpenStreetMap Nominatim · Photon — ODbL 1.0, © OpenStreetMap contributors.</div>';
+    listEl.innerHTML = html; listEl.hidden = !html;
+  }
+  function hideList() { if (listEl) { listEl.hidden = true; } }
+  function showRecent() {
+    var rc = recent(); if (!rc.length) { hideList(); return; }
+    st.results = rc.map(function (r) { return { kind: 'recent', rk: r.kind, label: r.label, sub: '🕘 Recent destination (saved on this phone only)', lat: r.lat, lon: r.lon, src: 'recent' }; });
+    st.msg = ''; render(true);
+  }
+  function onInput() {
+    clearTimeout(inputT);
+    var q = $('nav-where-q').value;
+    var clr = $('nav-where-clear'); if (clr) clr.hidden = !q;
+    if (!q.trim()) { showRecent(); return; }
+    inputT = setTimeout(function () { st.msg = ''; search(q).then(function () { render(true); publish(); }); }, 120);
+  }
+  function publish() {
+    window.__navWhere = { q: st.q, busy: st.busy, msg: st.msg, results: st.results.map(function (r) { return { label: r.label, kind: r.kind, src: r.src, lat: r.lat, lon: r.lon }; }), picked: st.picked, indexed: idx ? idx.length : 0 };
+  }
+  function init() {
+    var host = $('nav-where-wrap'); if (!host) return;
+    var form = $('nav-where'), inp = $('nav-where-q');
+    listEl = $('nav-where-res');
+    form.addEventListener('submit', function (e) { e.preventDefault(); go(inp.value); });
+    inp.addEventListener('input', onInput);
+    inp.addEventListener('focus', function () { loadIdx(); if (!inp.value.trim()) showRecent(); else render(true); document.body.classList.add('nav-where-focus'); });
+    inp.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== inp) { hideList(); document.body.classList.remove('nav-where-focus'); } }, 180); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Escape') { inp.blur(); hideList(); } });
+    listEl.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    listEl.addEventListener('click', function (e) { var b = e.target.closest('.nw-res'); if (!b) return; pick(st.results[Number(b.dataset.i)]); });
+    var clr = $('nav-where-clear'); if (clr) clr.addEventListener('click', function () { inp.value = ''; clr.hidden = true; st.results = []; st.picked = null; hideList(); inp.focus(); publish(); });
+    publish();
+  }
+  window.gfNavWhere = { VERSION: V, search: search, go: go, pick: function (i) { return pick(st.results[i]); }, pickResult: pick, loadIndex: loadIdx, info: function () { publish(); return window.__navWhere; } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();

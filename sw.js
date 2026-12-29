@@ -1,6 +1,6 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261228f';
+const V = '20261229a';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
@@ -16,7 +16,7 @@ const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'photos.js?v=' + V, 'app.js?v=' + V, 'attr.js?v=' + V, 'style.css?v=' + V, 'search.js?v=' + V, 'transport.js?v=' + V, 'list.js?v=' + V, 'build_reasoning.js?v=' + V,
   'explain.js?v=' + V, 'route.js?v=' + V, 'personal.js?v=' + V, 'findlog.js?v=' + V, 'routebuilder.js?v=' + V, 'avoid.js?v=' + V, 'areasearch.js?v=' + V,
   'areacore.js?v=' + V, 'nsw.js?v=' + V, 'areamap.js?v=' + V, 'favs.js?v=' + V, 'hubs.js?v=' + V, 'sky.js?v=' + V, 'safety.js?v=' + V, 'heritage.js?v=' + V,
-  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'core/qld_tiles.js?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'navgo.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
+  'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'core/qld_tiles.js?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'navgo.js?v=' + V, 'navwhere.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
   'data/legend.json?v=' + V, 'data/hubs.json?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/hotspots.geojson?v=' + V,
   'data/commodity_codes.json', 'data/lithology_minerals.json', 'data/qld_minerals.json?v=' + V,
   'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];

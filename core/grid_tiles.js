@@ -1,4 +1,4 @@
-/* GeoFossick expanded hotspot / ground-cell grid (v=20261228f).
+/* GeoFossick expanded hotspot / ground-cell grid (v=20261229a).
    data/grid/index.json (compact list of every expansion cell + per-tile meta + sources) and data/grid/t_{lon}_{lat}.json, one per 1 degree tile:
    {meta, hot: FeatureCollection (cell polygons, same properties as data/hotspots.geojson), cells: {id: ground-cell record}}.
    data/hotspots.geojson stays the authoritative core frame (100 cells, unchanged schema); expansion cells lie outside it.
@@ -6,7 +6,7 @@
    No polling: loads happen on map moveend / when a feature asks for a cell. Every record carries src keys, licence and data_as_of. */
 (function (G) {
   'use strict';
-  var V = '20261228f', MAXT = 6, IX = null, IXP = null, T = new Map(), TP = {}, listeners = [];
+  var V = '20261229a', MAXT = 6, IX = null, IXP = null, T = new Map(), TP = {}, listeners = [];
   function idx() {
     if (IX) return Promise.resolve(IX); if (IXP) return IXP;
     IXP = fetch('data/grid/index.json?v=' + V).then(function (r) { if (!r.ok) throw new Error('grid index HTTP ' + r.status); return r.json(); }).then(function (j) { IX = j; return j; }).catch(function (e) { IXP = null; throw e; });

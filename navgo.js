@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261228f). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261229a). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -10,10 +10,15 @@
    4. Speed camera candidate zones (QPS, CC BY 4.0) and the user's private on-device sightings near the route: the road
       section through each zone is highlighted and an approach banner shows, with the mandatory honest wording.
    Standing rules kept: Avoid zones are a hard no-go (a route crossing one is refused, never offered), amber tenure notice,
-   attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start). */
+   attribution, no background polling (GPS is watched only after the user taps My Location / Directions / Start).
+   20261229a (Waze / Google Maps style): "Where to?" search (navwhere.js) opens this sheet; Start and My Location follow
+   live GPS heading-up with a slight 3D driving pitch (2D north-up toggle, one-tap Recentre), keep the screen awake
+   (Screen Wake Lock + the Android app's FLAG_KEEP_SCREEN_ON bridge), show live speed, speak turn callouts and warn about
+   QPS speed camera candidate zones, Avoid zones, tagged 4WD / unsealed / steep sections, protected-area entry and severe
+   forecast weather. One-tap Alerts toggle: On (banner + voice + chime) / Silent (banner only) / Off (no alerts). */
 (function () {
   'use strict';
-  var V = '20261228f';
+  var V = '20261229a';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -24,6 +29,7 @@
   var TRAVEL = { drive: '🚗 Drive', '4wd': '🚙 4WD', mtb: '🚵 MTB / Push Bike', bike: '🏍️ Trail Bike', roadbike: '🚴 Road Cycling', walk: '🥾 Walk' };
   var OSRM_BIKE = 'https://routing.openstreetmap.de/routed-bike/route/v1/bike/';
   var TRAIL_INDEX = 'data/nav-seq/trails/index.json';
+  var TT_ROUTE = 'https://api.tomtom.com/routing/1/calculateRoute/'; /* only with the user's own key (navlive.js) */
 
   function map() { return window.navMap; }
   function $(id) { return document.getElementById(id); }
@@ -90,7 +96,7 @@
     m.addLayer({ id: 'lyr-go-cam-glow', type: 'line', source: 'nav-go-cam', layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#ffa94d', 'line-width': ['case', ['==', ['get', 'active'], 1], 26, 18], 'line-blur': 6, 'line-opacity': 0.75 } });
     m.addLayer({ id: 'lyr-go-cam', type: 'line', source: 'nav-go-cam', layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': ['case', ['==', ['get', 'src'], 'private'], '#c026d3', '#c92a2a'], 'line-width': ['case', ['==', ['get', 'active'], 1], 9, 6.5] } });
+      paint: { 'line-color': ['case', ['==', ['get', 'src'], 'private'], '#c026d3', ['==', ['get', 'src'], 'tmr-red'], '#e67700', ['==', ['get', 'src'], 'tmr-combined'], '#ae3ec9', ['==', ['get', 'src'], 'tmr-p2p'], '#4263eb', '#c92a2a'], 'line-width': ['case', ['==', ['get', 'active'], 1], 9, 6.5] } });
     m.on('click', 'lyr-go-alt', function (e) { var f = e.features && e.features[0]; if (f && !st.nav.on) { window.__navEatClickUntil = performance.now() + 400; select(Number(f.properties.i)); } });
     m.on('mouseenter', 'lyr-go-alt', function () { m.getCanvas().style.cursor = 'pointer'; });
     m.on('mouseleave', 'lyr-go-alt', function () { m.getCanvas().style.cursor = ''; });
@@ -102,7 +108,7 @@
   function setLocState(s) {
     st.loc.state = s;
     if (fab) { fab.dataset.state = s; fab.setAttribute('aria-pressed', String(s === 'follow')); fab.title = s === 'follow' ? 'Following your location' : s === 'located' ? 'Recentre on my location' : s === 'locating' ? 'Finding your location…' : 'Show my location'; }
-    publish();
+    publish(); renderDrive();
   }
   function drawMe() {
     var f = st.loc.fix, m = map(); if (!f || !m) return;
@@ -150,8 +156,9 @@
     drawMe(); coverage(c);
     var m = map();
     if (st.nav.on) navTick();
-    else if (st.loc.follow && m) m.easeTo({ center: c, zoom: first ? Math.max(m.getZoom(), 15) : m.getZoom(), duration: first ? 700 : 500 });
+    else if (st.loc.follow && m) followCam(c, first);
     if (!st.nav.on) freeCamCheck();
+    renderDrive();
     setLocState(st.loc.follow ? 'follow' : 'located');
     renderFrom();
     if (st.pending) { var fn = st.pending; st.pending = null; fn(); }
@@ -187,7 +194,7 @@
   function stopWatch() { if (st.loc.watchId != null) { try { navigator.geolocation.clearWatch(st.loc.watchId); } catch (_) {} } st.loc.watchId = null; }
   function locate() {
     var m = map();
-    st.loc.follow = true;
+    st.loc.follow = true; st.loc.drive = true; keepAwake(true); renderDrive(); publish(); if (window.gfNavLive) window.gfNavLive.wakeEvents();
     if (st.nav.on) { recentre(); return; }
     if (st.loc.fix) { m.easeTo({ center: st.loc.fix.c, zoom: Math.max(m.getZoom(), 15), duration: 600 }); setLocState('follow'); }
     startWatch(); watchdog();
@@ -232,6 +239,7 @@
   function openDest(c, label) {
     var m = map();
     st.dest = c; st.destLabel = label || null; st.routes = []; st.sel = 0; st.msg = ''; st.routeCams = []; st.seq++; st.computing = false; st.tried = false;
+    if (st.loc.follow && !st.nav.on) { st.loc.follow = false; setLocState(st.loc.fix ? 'located' : st.loc.state); } /* 20261229a: route overview, like Google Maps */
     if (destMarker) destMarker.remove();
     var el = document.createElement('div'); el.className = 'nav-dest-pin'; el.setAttribute('aria-label', 'Destination');
     destMarker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat(c).addTo(m);
@@ -272,6 +280,7 @@
       (st.start ? '<button type="button" class="ngs-link" data-go="usegps">Use my GPS</button>' : '<button type="button" class="ngs-link" data-go="pickstart">Choose start on map</button>') + '</div>' +
       '<div class="ngs-modes" role="group" aria-label="Travel mode">' + Object.keys(TRAVEL).map(function (k) {
         return '<button type="button" class="ngs-mode" data-travel="' + k + '" aria-pressed="' + (st.travel === k) + '">' + TRAVEL[k] + '</button>'; }).join('') + '</div>' +
+      (st.travel === 'drive' && window.gfNavLive ? window.gfNavLive.avoidChips() : '') +
       '<div class="ngs-acts"><button type="button" id="nav-go-dirs" class="ngs-btn ngs-primary" data-go="dirs">🧭 ' + (st.routes.length ? 'Refresh routes' : 'Directions') + '</button>' +
       '<button type="button" id="nav-go-start" class="ngs-btn ngs-start" data-go="start"' + (canStart ? '' : ' disabled') + '>▶ Start route</button></div>' +
       '<div id="nav-go-status" class="nav-small ngs-status" role="status" aria-live="polite">' + esc(st.computing ? 'Finding routes…' : st.msg) + '</div>' +
@@ -287,11 +296,13 @@
       '<span class="ngs-card-top"><b>' + esc(fmtT(r.s)) + '</b> · ' + esc(fmtD(r.m)) + '</span>' +
       '<span class="ngs-card-lbl">' + esc(r.label) + (r.via ? ' · via ' + esc(r.via) : '') + '</span>' +
       (r.note ? '<span class="ngs-card-note">' + esc(r.note) + '</span>' : '') +
-      (r.cams ? '<span class="ngs-card-cam">📷 ' + r.cams + ' speed camera candidate zone' + (r.cams === 1 ? '' : 's') + ' on this route (not live deployments)</span>' : '') +
+      (r.badge ? '<span class="ngs-card-badge ' + (r.score && r.score.hits ? 'warn' : 'ok') + '">' + (r.score && !r.score.hits && anyAvoid() ? '✓ ' : '') + esc(r.badge) + '</span>' :
+        (r.cams ? '<span class="ngs-card-cam">📷 ' + r.cams + ' speed camera candidate zone' + (r.cams === 1 ? '' : 's') + ' on this route (not live deployments)</span>' : '')) +
+      (r.score && r.score.events.length ? '<span class="ngs-card-ev">🚧 ' + r.score.events.length + ' live QLDTraffic event' + (r.score.events.length === 1 ? '' : 's') + ' on this route' + (r.score.closures ? ' (' + r.score.closures + ' road closure' + (r.score.closures === 1 ? '' : 's') + ')' : '') + '</span>' : '') +
       (r.blocked ? '<span class="ngs-card-block">Refused: crosses an official Avoid zone (' + esc(r.blocked) + ')</span>' : '') + '</button>';
   }
   function onSheetClick(e) {
-    var b = e.target.closest('button'); if (!b) return;
+    var b = e.target.closest('button'); if (!b || b.dataset.avoid) return;
     if (b.dataset.travel) { st.travel = b.dataset.travel; if (st.routes.length || st.computing || st.tried) directions(); else renderSheet(); return; }
     if (b.dataset.i != null) { select(Number(b.dataset.i)); return; }
     var a = b.dataset.go;
@@ -325,19 +336,246 @@
     if (!fs.length) return [];
     return R.checkAvoidIntersection(coords, { type: 'FeatureCollection', features: fs }).hits.map(function (h) { return h.name; });
   }
-  function osrmRoutes(a, b, bike) {
+  function osrmRoutes(a, b, bike, via) {
     if (navigator.onLine === false) return Promise.reject(new Error('offline'));
-    var url = (bike ? OSRM_BIKE : OSRM) + a[0].toFixed(6) + ',' + a[1].toFixed(6) + ';' + b[0].toFixed(6) + ',' + b[1].toFixed(6) + '?alternatives=3&overview=full&geometries=geojson&steps=true';
+    var url = (bike ? OSRM_BIKE : OSRM) + [a].concat(via ? [via] : []).concat([b]).map(function (p) { return p[0].toFixed(6) + ',' + p[1].toFixed(6); }).join(';') + '?alternatives=' + (via ? 'false' : '3') + '&overview=full&geometries=geojson&steps=true';
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
     return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (j) {
       if (!j || j.code !== 'Ok' || !j.routes || !j.routes.length) throw new Error((j && j.code) || 'no route');
       return j.routes.map(function (rt, i) {
-        var steps = (rt.legs[0] && rt.legs[0].steps || []).map(function (s) { return { name: s.name || s.ref || '', ref: s.ref || '', type: s.maneuver.type, mod: s.maneuver.modifier || '', exit: s.maneuver.exit, loc: s.maneuver.location, m: s.distance }; });
+        var nl = (rt.legs || []).length, legSteps = []; (rt.legs || []).forEach(function (l, li) { (l.steps || []).forEach(function (s) { if ((s.maneuver.type === 'arrive' && li < nl - 1) || (s.maneuver.type === 'depart' && li > 0)) return; legSteps.push(s); }); });
+        var steps = legSteps.map(function (s) { return { name: s.name || s.ref || '', ref: s.ref || '', type: s.maneuver.type, mod: s.maneuver.modifier || '', exit: s.maneuver.exit, loc: s.maneuver.location, m: s.distance }; });
         var byLen = steps.filter(function (s) { return s.name; }).slice().sort(function (x, y) { return y.m - x.m; }), via = [];
         byLen.forEach(function (s) { if (via.length < 2 && via.indexOf(s.name) < 0) via.push(s.name); });
         return { kind: 'road', label: i === 0 ? 'Fastest' : 'Alternative ' + i, coords: rt.geometry.coordinates, m: rt.distance, s: rt.duration, steps: steps, via: via.join(', ') };
       });
     }, function (e) { clearTimeout(to); throw e; });
+  }
+  /* ---------- 2b. 20261229a: TomTom (BYO key) traffic-aware routing, route avoidance scoring, bounded detours ---------- */
+  function LV() { return window.gfNavLive || null; }
+  function avoidOn() { var L = LV(); return L ? L.avoid() : { tolls: false, mobile: false, fixed: false, red: false }; }
+  function anyAvoid() { var a = avoidOn(); return a.tolls || a.mobile || a.fixed || a.red; }
+  function destPt(c, brg, m) { var b = brg * Math.PI / 180, kx = 111320 * Math.cos(c[1] * Math.PI / 180); return [c[0] + Math.sin(b) * m / kx, c[1] + Math.cos(b) * m / 110574]; }
+  function ttMan(m) {
+    m = String(m || '');
+    if (/^ARRIVE/.test(m)) return ['arrive', '']; if (m === 'DEPART') return ['depart', ''];
+    if (/ROUNDABOUT/.test(m)) return ['roundabout', /LEFT/.test(m) ? 'left' : /RIGHT/.test(m) ? 'right' : 'straight'];
+    if (/UTURN/.test(m)) return ['turn', 'uturn'];
+    var side = /LEFT/.test(m) ? 'left' : /RIGHT/.test(m) ? 'right' : '';
+    if (/^SHARP_/.test(m)) return ['turn', 'sharp ' + side]; if (/^BEAR_/.test(m)) return ['turn', 'slight ' + side]; if (/^TURN_/.test(m)) return ['turn', side];
+    if (/^KEEP_/.test(m)) return ['fork', side]; if (/EXIT/.test(m)) return ['off ramp', side]; if (/ENTRANCE_RAMP/.test(m)) return ['on ramp', side];
+    return ['continue', 'straight'];
+  }
+  function ttRoutes(a, b, via) {
+    var L = LV(), key = L && L.ttKey();
+    if (!key) return Promise.reject(new Error('no TomTom key'));
+    if (navigator.onLine === false) return Promise.reject(new Error('offline'));
+    var pts = [a].concat(via ? [via] : []).concat([b]).map(function (p) { return p[1].toFixed(6) + ',' + p[0].toFixed(6); }).join(':');
+    var url = TT_ROUTE + pts + '/json?key=' + encodeURIComponent(key) + '&traffic=true&travelMode=car&routeType=fastest&computeTravelTimeFor=all&instructionsType=coded&sectionType=toll&routeRepresentation=polyline' +
+      (via ? '' : '&maxAlternatives=2') + (avoidOn().tolls ? '&avoid=tollRoads' : '');
+    L.ttCount();
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    return fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) {
+      clearTimeout(to); if (!r.ok) { L.ttFail(r.status); throw new Error('TomTom HTTP ' + r.status); } return r.json();
+    }, function (e) { clearTimeout(to); L.ttFail('network'); throw e; }).then(function (j) {
+      if (!j || !j.routes || !j.routes.length) throw new Error('TomTom: no route');
+      return j.routes.map(function (rt, i) {
+        var coords = []; (rt.legs || []).forEach(function (l) { (l.points || []).forEach(function (p) { coords.push([p.longitude, p.latitude]); }); });
+        var sm = rt.summary || {}, ins = (rt.guidance && rt.guidance.instructions) || [];
+        var steps = ins.filter(function (s) { return !/WAYPOINT/.test(s.maneuver || ''); }).map(function (s, k, arr) {
+          var mm = ttMan(s.maneuver), nx = arr[k + 1];
+          return { name: s.street || (s.roadNumbers && s.roadNumbers[0]) || '', ref: (s.roadNumbers || []).join(' '), type: mm[0], mod: mm[1], exit: s.roundaboutExitNumber, loc: [s.point.longitude, s.point.latitude], m: Math.max(0, (nx ? nx.routeOffsetInMeters : sm.lengthInMeters) - (s.routeOffsetInMeters || 0)) };
+        });
+        var byLen = steps.filter(function (s) { return s.name; }).slice().sort(function (x, y) { return y.m - x.m; }), vias = [];
+        byLen.forEach(function (s) { if (vias.length < 2 && vias.indexOf(s.name) < 0) vias.push(s.name); });
+        var tolls = (rt.sections || []).filter(function (x) { return /TOLL/.test(x.sectionType || ''); });
+        var delay = sm.trafficDelayInSeconds || 0;
+        return { kind: 'road', provider: 'tomtom', label: i === 0 ? 'Fastest (live traffic)' : 'Alternative ' + i, coords: coords, m: sm.lengthInMeters, s: sm.travelTimeInSeconds, traffic: delay,
+          steps: steps, via: vias.join(', '), ttTolls: tolls.length, ttTollIdx: tolls.length ? tolls[0].startPointIndex : null,
+          note: delay >= 60 ? '+' + fmtT(delay) + ' live traffic delay included (TomTom)' : 'Live traffic: no real delay right now (TomTom)' };
+      });
+    });
+  }
+  /* Drive candidates: TomTom live traffic when the user saved a key (and it is online / under the cap), else OSRM + QLDTraffic */
+  function routeVia(a, b, via) { var L = LV(); return (L && L.ttUsable()) ? ttRoutes(a, b, via).catch(function () { return osrmRoutes(a, b, false, via); }) : osrmRoutes(a, b, false, via); }
+  function driveRoutes(a, b) {
+    var L = LV();
+    if (L && L.ttUsable()) return ttRoutes(a, b).then(function (rs) { rs.note = 'Live-traffic routes & ETAs: TomTom (your key).'; return rs; }, function () {
+      return osrmRoutes(a, b).then(function (rs) { rs.note = (L.info().tomtom.down || 'TomTom unavailable') + ': using OSRM + QLDTraffic live events instead.'; return rs; });
+    });
+    return osrmRoutes(a, b).then(function (rs) { if (L && L.ttKey() && navigator.onLine !== false) rs.note = (L.info().tomtom.down || 'TomTom paused') + ': using OSRM + QLDTraffic live events.'; return rs; });
+  }
+  function tmrInfo(c) {
+    var L = LV(), K = L ? L.KINDS : {}, k = null; for (var x in K) if (K[x].src === c.src) k = K[x];
+    k = k || { e: '📸', label: 'Camera' };
+    return { e: k.e, label: k.label, speech: c.src === 'tmr-p2p' ? 'Average speed camera section' : c.src === 'tmr-fixed' ? 'Fixed speed camera' : c.src === 'tmr-red' ? 'Red light camera' : 'Red light and speed camera' };
+  }
+  /* TMR point cameras (+ point-to-point section ends for free-drive heading alerts) */
+  function tmrPts(withP2P) {
+    var L = LV(); if (!L) return [];
+    var pts = L.tmrPoints();
+    if (withP2P) L.tmrSections().forEach(function (s) { var cs = s.coords; [cs[0], cs[cs.length - 1]].forEach(function (c) { pts.push({ c: c, src: 'tmr-p2p', kind: 'p2p', road: s.road, suburb: s.suburb, exact: false }); }); });
+    return pts;
+  }
+  function p2pHits(r, bb) {
+    var L = LV(), out = []; if (!L) return out;
+    L.tmrSections().forEach(function (sec) {
+      if (!bbHit(sec.bb, bb)) return;
+      var cs = sec.coords, samp = [];
+      for (var i = 1; i < cs.length; i++) { var d = dist(cs[i - 1], cs[i]), n = Math.max(1, Math.ceil(d / 400)); for (var k = 0; k < n; k++) samp.push([cs[i - 1][0] + (cs[i][0] - cs[i - 1][0]) * k / n, cs[i - 1][1] + (cs[i][1] - cs[i - 1][1]) * k / n]); }
+      samp.push(cs[cs.length - 1]);
+      var cov = 0, a0 = Infinity, a1 = -Infinity;
+      samp.forEach(function (p) { if (!inBB(p, bb)) return; var pr = project(r, p); if (pr.d < 200) { cov++; if (pr.along < a0) a0 = pr.along; if (pr.along > a1) a1 = pr.along; } });
+      if (cov >= samp.length * 0.6 && cov * 400 >= 2000) out.push({ z: sec, src: 'tmr-p2p', road: sec.road, suburb: sec.suburb, along: a0, off: 0, a0: a0, a1: Math.max(a1, a0 + 400) });
+    });
+    return out;
+  }
+  function tollHits(r) {
+    var L = LV(), out = {}; if (!L || r.kind !== 'road') return [];
+    prep(r); var pad = 0.003, bb = [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad];
+    L.tolls().forEach(function (t) {
+      if (!bbHit(t.bb, bb)) return;
+      var run = 0, prev = null, prevIn = false, along = null;
+      t.coords.forEach(function (c) {
+        if (!inBB(c, bb)) { prevIn = false; prev = c; return; }
+        var p = project(r, c), inside = p.d < 25;
+        if (inside && prevIn && prev) run += dist(prev, c);
+        if (inside && (along == null || p.along < along)) along = p.along;
+        prevIn = inside; prev = c;
+      });
+      if (run >= 120) { var o = out[t.name] || (out[t.name] = { name: t.name, m: 0, along: along }); o.m += run; if (along < o.along) o.along = along; }
+    });
+    var arr = Object.keys(out).map(function (k) { return out[k]; });
+    if (!arr.length && r.ttTolls) arr.push({ name: 'toll section flagged by TomTom', m: 0, along: r.ttTollIdx != null && r.cum ? r.cum[Math.min(r.cum.length - 1, r.ttTollIdx)] : 0 });
+    return arr.sort(function (a, b) { return a.along - b.along; });
+  }
+  function evNear(r) {
+    var L = LV(), out = []; if (!L || r.kind !== 'road') return out;
+    prep(r); var pad = 0.002, bb = [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad];
+    L.events().forEach(function (ev) {
+      if (!bbHit(ev.bb, bb)) return;
+      var step = Math.max(1, Math.floor(ev.pts.length / 40)), best = null;
+      for (var i = 0; i < ev.pts.length; i += step) { if (!inBB(ev.pts[i], bb)) continue; var p = project(r, ev.pts[i]); if (p.d < 60 && (!best || p.along < best.along)) best = p; }
+      if (best) out.push({ ev: ev, along: best.along });
+    });
+    return out.sort(function (a, b) { return a.along - b.along; });
+  }
+  function evHz(x) {
+    var L = LV(), ev = x.ev, k = (L && (L.CATS[ev.cat] || L.CATS.Hazard)) || { e: '⚠️' };
+    return { kind: 'traffic', key: 'ev' + ev.id, along: Math.max(0, x.along - 60),
+      text: k.e + ' ' + ev.type + (ev.sub && ev.sub !== 'N/A' ? ' — ' + ev.sub : '') + ': ' + [ev.road, ev.loc].filter(Boolean).join(', ') + (ev.impact ? ' · ' + ev.impact : '') + ' (QLDTraffic live, CC BY 4.0)',
+      speech: (ev.type === 'Crash' ? 'Crash reported ahead' : ev.type === 'Flooding' ? 'Flooding reported ahead' : ev.type === 'Roadworks' ? 'Roadworks ahead' : ev.type === 'Congestion' ? 'Congestion ahead' : 'Hazard ahead') + (ev.road ? ' on ' + ev.road : '') + (ev.closed ? '. Road closed.' : '.') };
+  }
+  function scoreRoute(r) {
+    var sc = { tolls: [], mobile: 0, fixed: 0, p2p: 0, red: 0, events: [], closures: 0, hits: 0 };
+    if (r.kind !== 'road') { r.score = sc; return sc; }
+    prep(r);
+    r.camList = matchCams(r); r.cams = r.camList.length;
+    r.camList.forEach(function (c) { if (c.src === 'qps') sc.mobile++; else if (c.src === 'tmr-fixed') sc.fixed++; else if (c.src === 'tmr-p2p') sc.p2p++; else if (c.src === 'tmr-red' || c.src === 'tmr-combined') sc.red++; });
+    sc.tolls = tollHits(r);
+    sc.events = evNear(r); sc.closures = sc.events.filter(function (x) { return x.ev.closed; }).length;
+    var A = avoidOn();
+    sc.hits = (A.tolls ? sc.tolls.length : 0) + (A.mobile ? sc.mobile : 0) + (A.fixed ? sc.fixed + sc.p2p : 0) + (A.red ? sc.red : 0);
+    r.score = sc; r.badge = badge(sc);
+    return sc;
+  }
+  function badge(sc) {
+    var n = sc.tolls.length, parts = [n ? n + ' toll' + (n === 1 ? '' : 's') + ' (' + sc.tolls.map(function (t) { return t.name; }).join(', ') + ')' : '0 tolls'];
+    var cams = sc.mobile + sc.fixed + sc.p2p + sc.red;
+    if (!cams) parts.push('0 cameras');
+    else {
+      if (sc.fixed) parts.push(sc.fixed + ' fixed camera' + (sc.fixed === 1 ? '' : 's'));
+      if (sc.p2p) parts.push(sc.p2p + ' point-to-point section' + (sc.p2p === 1 ? '' : 's'));
+      if (sc.red) parts.push(sc.red + ' red-light camera' + (sc.red === 1 ? '' : 's'));
+      if (sc.mobile) parts.push(sc.mobile + ' mobile camera zone' + (sc.mobile === 1 ? '' : 's'));
+    }
+    return parts.join(' · ') + (sc.noDetour ? ' — no shorter detour' : '');
+  }
+  function firstHitAlong(r) {
+    var A = avoidOn(), sc = r.score, al = [];
+    if (A.tolls) sc.tolls.forEach(function (t) { al.push(t.along); });
+    (r.camList || []).forEach(function (c) { if ((A.mobile && c.src === 'qps') || (A.fixed && (c.src === 'tmr-fixed' || c.src === 'tmr-p2p')) || (A.red && (c.src === 'tmr-red' || c.src === 'tmr-combined'))) al.push(c.along); });
+    return al.length ? Math.min.apply(null, al) : null;
+  }
+  /* every direct option still hits something the user asked to avoid: try a lateral via point beside the first hit
+     (2.5 / 6 / 12 km either side), kept only if it is clean (or cleaner), Avoid-zone free and at most +60 % time / +40 km */
+  function tryDetour(from, dest, routes) {
+    var base = routes.filter(function (r) { return !r.blocked; }).sort(function (a, b) { return a.score.hits - b.score.hits || a.s - b.s; })[0];
+    if (!base) return Promise.resolve(routes);
+    var h = firstHitAlong(base); if (h == null) return Promise.resolve(routes);
+    var H = pointAt(base, h), brg = bearing(pointAt(base, Math.max(0, h - 300)), pointAt(base, Math.min(base.len, h + 300)));
+    var offs = [2500, -2500, 6000, -6000, 12000, -12000], i = 0, best = null;
+    st.detourTried = 0;
+    function step() {
+      if (i >= offs.length || (best && best.score.hits === 0)) return Promise.resolve();
+      var o = offs[i++], W = destPt(H, brg + (o > 0 ? 90 : -90), Math.abs(o)); st.detourTried++;
+      return routeVia(from, dest, W).then(function (rs) {
+        var r = rs && rs[0]; if (!r) return step();
+        prep(r); if (avoidHits(r.coords).length) return step();
+        scoreRoute(r);
+        if (r.s > base.s * 1.6 + 600 || r.m > base.m + 40000) return step();
+        if (r.score.hits < base.score.hits && (!best || r.score.hits < best.score.hits || (r.score.hits === best.score.hits && r.s < best.s))) best = r;
+        return step();
+      }, function () { return step(); });
+    }
+    return step().then(function () {
+      if (best) { best.detour = true; best.label = 'Detour'; best.note = (best.note ? best.note + ' · ' : '') + 'Bounded detour: +' + fmtT(Math.max(60, best.s - base.s)) + ', +' + fmtD(Math.max(0, best.m - base.m)) + ' to skip what you asked to avoid'; routes.push(best); }
+      return routes;
+    });
+  }
+  function rankRoutes(routes) {
+    routes.forEach(function (r, i) { r._i = i; });
+    routes.sort(function (a, b) {
+      var sa = a.score || { hits: 0, closures: 0 }, sb = b.score || { hits: 0, closures: 0 };
+      return (a.blocked ? 1 : 0) - (b.blocked ? 1 : 0) || sa.hits - sb.hits || (sa.closures ? 1 : 0) - (sb.closures ? 1 : 0) || a.s - b.s || a._i - b._i;
+    });
+    var clean = routes.some(function (r) { return !r.blocked && r.score && r.score.hits === 0; });
+    routes.forEach(function (r) { if (r.score) { r.score.noDetour = anyAvoid() && !clean && r.score.hits > 0; r.badge = badge(r.score); } });
+    return routes;
+  }
+  function prepDrive(routes, from) {
+    if (!routes || !routes.length || routes[0].kind !== 'road') return Promise.resolve(routes);
+    var L = LV(), need = [ensureCams()];
+    if (L) { need.push(L.ensureCams(), L.ensureTolls()); L.wakeEvents(); }
+    var note = routes.note;
+    return Promise.all(need).then(function () {
+      routes.forEach(function (r) { prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); scoreRoute(r); });
+      var clean = routes.some(function (r) { return !r.blocked && r.score.hits === 0; });
+      if (anyAvoid() && !clean && !routes[0].bike && navigator.onLine !== false) return tryDetour(from, st.dest, routes);
+      return routes;
+    }).then(function (rs) { rankRoutes(rs); rs.note = note; return rs; });
+  }
+  function avoidMsg(routes) {
+    if (!anyAvoid() || !routes.length || !routes[0].score) return '';
+    var A = avoidOn(), on = [A.tolls && 'tolls', A.mobile && 'mobile camera zones', A.fixed && 'fixed / point-to-point cameras', A.red && 'red-light cameras'].filter(Boolean).join(', ');
+    var b = routes.filter(function (r) { return !r.blocked; })[0];
+    return b ? (b.score.hits ? 'Avoiding ' + on + ': no option is fully clear, showing the fewest hits first. ' : 'Avoiding ' + on + ': cleanest route first' + (b.detour ? ' (bounded detour)' : '') + '. ') : '';
+  }
+  function onAvoidChange() {
+    if (st.nav.on) {
+      var n = st.nav;
+      if (n.route.kind === 'road' && navigator.onLine !== false) { var from = st.loc.fix ? st.loc.fix.c : pointAt(n.route, n.along || 0); reroute(from, 'avoid'); }
+      return;
+    }
+    if (st.dest && st.travel === 'drive' && (st.routes.length || st.tried)) directions();
+    else if (sheet && !sheet.hidden) renderSheet();
+  }
+  function onLiveEvents() {
+    if (st.routes.length && !st.nav.on) { st.routes.forEach(function (r) { if (r.kind === 'road' && r.score) { r.score.events = evNear(r); r.score.closures = r.score.events.filter(function (x) { return x.ev.closed; }).length; } }); if (sheet && !sheet.hidden) renderSheet(); }
+    if (!st.nav.on || st.nav.route.kind !== 'road') return;
+    var have = {}; (st.nav.hz || []).forEach(function (h) { if (h.key) have[h.key] = 1; });
+    evNear(st.nav.route).forEach(function (x) { var h = evHz(x); if (!have[h.key]) st.nav.hz.push(h); });
+    st.nav.hz.sort(function (a, b) { return a.along - b.along; });
+  }
+  function freeEvCheck(f) {
+    var L = LV(); if (!L || AL.mode === 'off') return;
+    var best = null;
+    L.events().forEach(function (ev) {
+      var d = dist(f.c, ev.c); if (d > 1500 || d < 1) return;
+      if (angDiff(bearing(f.c, ev.c), f.heading) > 30) return;
+      if (!best || d < best.d) best = { ev: ev, d: d };
+    });
+    if (best) { var h = evHz({ ev: best.ev, along: 0 }); notify('free-ev:' + best.ev.id, 'traffic', h.text + ' · ' + fmtD(best.d) + ' ahead on your heading', h.speech); }
   }
   var TRR_MSG = {
     no_data: 'No mapped tracks for this mode in this area.', off_network: 'The start or destination is more than 3 km from any mapped track for this mode.',
@@ -393,19 +631,21 @@
           throw new Error((navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road cycling routes need signal (online bicycle router). Try 🚵 MTB / Push Bike for on-device bush trails.' : 'Bicycle router unavailable (' + ((e && e.message) || e) + ').');
         })
       : mode === 'drive'
-      ? osrmRoutes(from, st.dest).catch(function (e) {
+      ? driveRoutes(from, st.dest).then(function (rs) { if (rs.note) note = rs.note; return prepDrive(rs, from); }).catch(function (e) {
           note = (navigator.onLine === false || /offline|abort|fetch|network/i.test(String(e && e.message))) ? 'Road routing needs signal, so these are on-device 4WD / track routes from the saved trail packs.' : 'Road router unavailable (' + ((e && e.message) || e) + '), so these are on-device 4WD / track routes.';
           return trailRoutes(from, st.dest, '4wd');
         })
       : trailRoutes(from, st.dest, mode);
     p.then(function (routes) {
       if (seq !== st.seq) return;
+      st.lastRanked = routes.map(function (r) { return { label: r.label, hits: r.score ? r.score.hits : null, badge: r.badge || null, s: Math.round(r.s) }; });
+      if (seq !== st.seq) return;
       routes.forEach(function (r) { prep(r); var h = avoidHits(r.coords); if (h.length) r.blocked = h.slice(0, 3).join(', '); });
       st.routes = routes; st.sel = 0;
       for (var i = 0; i < routes.length; i++) if (!routes[i].blocked) { st.sel = i; break; }
       st.computing = false;
       var ok = routes.filter(function (r) { return !r.blocked; }).length;
-      st.msg = (note ? note + ' ' : '') + (ok ? routes.length + ' route option' + (routes.length === 1 ? '' : 's') + '. Tap a card or a grey line to choose, then Start route.' : 'Every route found crosses an official Avoid zone, so none is offered. Move the pin outside the hatched area.');
+      st.msg = (note ? note + ' ' : '') + avoidMsg(routes) + (ok ? routes.length + ' route option' + (routes.length === 1 ? '' : 's') + '. Tap a card or a grey line to choose, then Start route.' : 'Every route found crosses an official Avoid zone, so none is offered. Move the pin outside the hatched area.');
       drawRoutes(); fitRoutes(); renderSheet();
       var sr = st.routes[st.sel];
       if (rs) rs.innerHTML = sr && !sr.blocked ? '<b>' + esc(fmtD(sr.m)) + '</b> (' + esc(sr.label) + ', ~' + esc(fmtT(sr.s)) + ') · Clear of Avoid zones. Check amber tenure before entering.' : 'Route refused (Avoid zone).';
@@ -451,6 +691,7 @@
         if (H.height - top - bottom < 140) bottom = Math.max(40, H.height - top - 140);
         pad = { top: top, bottom: bottom, left: 36, right: 72 };
       } else pad = { top: 80, bottom: 80, left: 80, right: 440 };
+      if (!st.nav.on && (Math.abs(m.getBearing()) > 0.5 || m.getPitch() > 0.5)) try { m.jumpTo({ bearing: 0, pitch: 0 }); } catch (_) {} /* 20261229a: route overview is north-up and flat */
       try { m.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: pad, maxZoom: 16, duration: 0 }); } catch (_) {}
     });
   }
@@ -478,13 +719,15 @@
   function matchCams(r) {
     prep(r);
     var pad = 0.004, bb = [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad], out = [];
-    (st.cams || []).concat(privateCams()).forEach(function (z) {
+    (st.cams || []).concat(privateCams()).concat(tmrPts(false)).forEach(function (z) {
       if (z.c[0] < bb[0] || z.c[0] > bb[2] || z.c[1] < bb[1] || z.c[1] > bb[3]) return;
-      var p = project(r, z.c); if (p.d > CAM_NEAR_M) return;
-      if (z.src === 'qps' && r.kind === 'road') { var nm = stepNameAt(r, p.along); if (nm && normRoad(nm) && normRoad(z.road) && normRoad(nm).indexOf(normRoad(z.road)) < 0 && normRoad(z.road).indexOf(normRoad(nm)) < 0 && p.d > 40) return; } // crosses the camera road, does not drive along it
+      var isT = z.src.indexOf('tmr-') === 0;
+      var p = project(r, z.c); if (p.d > (isT && z.exact ? 50 : CAM_NEAR_M)) return;
+      if ((z.src === 'qps' || (isT && !z.exact)) && r.kind === 'road') { var nm = stepNameAt(r, p.along); if (nm && normRoad(nm) && normRoad(z.road) && normRoad(nm).indexOf(normRoad(z.road)) < 0 && normRoad(z.road).indexOf(normRoad(nm)) < 0 && p.d > 40) return; } // crosses the camera road, does not drive along it
       if (out.some(function (o) { return Math.abs(o.along - p.along) < 120 && o.src === z.src; })) return;
       out.push({ z: z, src: z.src, road: z.road, suburb: z.suburb, along: p.along, off: Math.round(p.d), a0: p.along - CAM_HALF_M, a1: p.along + CAM_HALF_M });
     });
+    if (r.kind === 'road') p2pHits(r, bb).forEach(function (h) { out.push(h); });
     out.sort(function (a, b) { return a.along - b.along; });
     return out;
   }
@@ -504,14 +747,14 @@
     switch (s.type) {
       case 'depart': return 'Head ' + (s.mod ? s.mod + ' ' : '') + (s.name ? 'on ' + s.name : 'out');
       case 'arrive': return 'Arrive at your destination';
-      case 'turn': case 'end of road': return (s.mod === 'straight' ? 'Continue' : 'Turn ' + s.mod) + on;
+      case 'turn': case 'end of road': return (s.mod === 'straight' ? 'Continue' : s.mod === 'uturn' ? 'Make a U-turn' : 'Turn ' + s.mod) + on;
       case 'roundabout': case 'rotary': case 'roundabout turn': return 'At the roundabout take exit ' + (s.exit || 1) + on;
       case 'fork': return 'Keep ' + (s.mod || 'straight') + ' at the fork' + on;
       case 'merge': return 'Merge ' + (s.mod || '') + on;
       case 'on ramp': return 'Take the ramp' + on;
       case 'off ramp': return 'Take the exit' + on;
       case 'trail': return 'Follow ' + (s.name || 'the track') + (s.grade ? ' (' + s.grade + ')' : '');
-      default: return 'Continue' + on;
+      default: return (s.mod === 'uturn' ? 'Make a U-turn' : 'Continue') + on;
     }
   }
   function stepArrow(s) { if (!s) return '⬆'; if (s.type === 'arrive') return '🏁'; if (/roundabout|rotary/.test(s.type)) return '↻'; if (s.type === 'trail') return '🥾'; return ARROW[s.mod] || '⬆'; }
@@ -520,10 +763,14 @@
     hud = document.createElement('section'); hud.id = 'nav-go-hud'; hud.setAttribute('aria-label', 'Navigation'); hud.hidden = true;
     hud.innerHTML = '<div id="nav-go-camalert" class="ngh-cam" role="alert" hidden></div>' +
       '<div class="ngh-step"><span class="ngh-arrow" aria-hidden="true">⬆</span><div class="ngh-txt"><div class="ngh-dist"></div><div class="ngh-road"></div></div></div>' +
-      '<div class="ngh-bar"><div class="ngh-rem" aria-live="polite"></div><button type="button" id="nav-go-recentre" class="ngh-btn" hidden>◎ Recentre</button><button type="button" id="nav-go-stop" class="ngh-btn ngh-stop">✕ Stop</button></div>';
+      '<div class="ngh-bar"><div class="ngh-rem" aria-live="polite"></div><button type="button" id="nav-go-recentre" class="ngh-btn" hidden>◎ Recentre</button><button type="button" id="nav-go-stop" class="ngh-btn ngh-stop">✕ Stop</button></div>' +
+      '<div class="ngh-tools"><span class="ngh-spd" id="nav-go-speed" aria-label="Current speed"><b>—</b><small>km/h</small></span>' +
+      '<button type="button" class="ngh-btn ngh-alerts" id="nav-go-alerts" data-alerts-toggle="1"></button>' +
+      '<button type="button" class="ngh-btn ngh-view" id="nav-go-view" data-view-toggle="1"></button></div>';
     document.body.appendChild(hud);
     hud.querySelector('#nav-go-recentre').addEventListener('click', recentre);
     hud.querySelector('#nav-go-stop').addEventListener('click', stopNav);
+    renderAlertBtns();
     return hud;
   }
   function startNav() {
@@ -531,7 +778,8 @@
     prep(r);
     if (r.kind === 'road') r.steps.forEach(function (s) { if (s.along == null) s.along = project(r, s.loc).along; });
     else { var a = r.appr && r.appr.length && r.coords[0] === r.appr[0][0] ? dist(r.appr[0][0], r.appr[0][1]) : 0; r.steps.forEach(function (s) { s.along = s.alongHint + a; }); r.steps.push({ type: 'arrive', name: '', along: r.len }); }
-    st.nav = { on: true, follow: true, route: r, offCount: 0, lastReroute: 0, arrived: false, along: 0, remM: r.len, remS: r.s };
+    st.nav = { on: true, follow: true, route: r, offCount: 0, lastReroute: 0, arrived: false, along: 0, remM: r.len, remS: r.s, id: ++navIds, hz: [] };
+    buildHazards(r); weatherHazards(r);
     st.loc.follow = true; st.alert = null;
     document.body.classList.add('nav-navigating');
     if (sheet) sheet.hidden = true; document.body.classList.remove('nav-sheet-open');
@@ -541,7 +789,8 @@
     ensureCams().then(function () { if (!st.nav.on) return; r.camList = matchCams(r); r.cams = r.camList.length; st.routeCams = r.camList; drawCams(); navTick(); });
     if (st.loc.watchId == null) startWatch();
     watchdog();
-    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (l) { st.wake = l; }).catch(function () {}); } catch (_) {}
+    keepAwake(true); renderDrive(); publish(); if (window.gfNavLive) window.gfNavLive.wakeEvents();
+    notify('start:' + st.nav.id, 'turn', 'Navigation started: ' + fmtD(r.len) + ', about ' + fmtT(r.s) + '.', 'Starting route. ' + spokenD(r.len) + ' to go.');
     navTick();
   }
   function navTick() {
@@ -556,9 +805,11 @@
       st.alert = camAlert(n.along);
       if (n.follow) {
         var hd = (f.heading != null && f.speed > 1.5) ? f.heading : bearing(pointAt(r, Math.max(0, n.along - 5)), pointAt(r, n.along + 40));
-        m.easeTo({ center: f.c, bearing: hd, pitch: r.kind === 'road' ? 50 : 35, zoom: r.kind === 'road' ? 16.3 : 16.8, duration: 900 });
+        if (DV.view === '2d') m.easeTo({ center: f.c, bearing: 0, pitch: 0, zoom: r.kind === 'road' ? 16.3 : 16.8, duration: 900 });
+        else m.easeTo({ center: f.c, bearing: hd, pitch: r.kind === 'road' ? 55 : 40, zoom: r.kind === 'road' ? 16.3 : 16.8, duration: 900 });
       }
       drawCams();
+      navAlerts();
     }
     renderHud();
   }
@@ -571,6 +822,7 @@
     var c = a.c, ahead = a.ahead;
     var where = ahead > 15 ? fmtD(ahead) + ' ahead' : 'in the zone now';
     if (c.src === 'private') return '<b>📍 Private sighting — ' + esc(c.road) + ' · ' + esc(where) + '</b><div>Your own on-device log entry (never uploaded).</div>';
+    if (c.src && c.src.indexOf('tmr-') === 0) { var k = tmrInfo(c); return '<b>' + k.e + ' ' + esc(k.label) + ' — ' + esc(c.road) + (c.suburb ? ', ' + esc(c.suburb) : '') + ' · ' + esc(where) + '</b><div>Official TMR camera site' + (c.z && c.z.exact ? ' (at the intersection)' : ' (position approximate: TMR publishes road + suburb only)') + '</div><div class="ngh-cam-attr">State of Queensland (TMR) · CC BY 4.0' + (free ? ' · no route: camera ahead on your heading' : '') + '</div>'; }
     return '<b>📷 ' + esc(c.road) + (c.suburb ? ', ' + esc(c.suburb) : '') + ' · ' + esc(where) + '</b><div>' + esc(CAM_NOTICE) + '</div><div class="ngh-cam-attr">' + esc(CAM_ATTR) + (free ? ' · no route: zone ahead on your heading' : '') + '</div>';
   }
   function renderHud() {
@@ -583,19 +835,27 @@
     hud.querySelector('.ngh-road').textContent = n.arrived ? 'You have arrived at your destination' : (n.off > 80 && n.offCount >= 2 ? 'Off route — ' + (r.kind === 'road' && navigator.onLine !== false ? 'rerouting…' : 'head back to the blue line') : stepText(next));
     hud.querySelector('.ngh-rem').innerHTML = '<b>' + esc(fmtT(n.remS)) + '</b> · ' + esc(fmtD(n.remM)) + (arrive(n.remS) ? ' · arrive ' + esc(arrive(n.remS)) + ' AEST' : '');
     hud.querySelector('#nav-go-recentre').hidden = !!n.follow;
+    renderSpeed(hud.querySelector('#nav-go-speed')); renderAlertBtns();
     var ca = hud.querySelector('#nav-go-camalert');
-    if (st.alert) { ca.innerHTML = alertHtml(st.alert); ca.hidden = false; ca.dataset.src = st.alert.c.src; } else { ca.hidden = true; ca.innerHTML = ''; }
+    if (st.alert && AL.mode !== 'off') { ca.innerHTML = alertHtml(st.alert); ca.hidden = false; ca.dataset.src = st.alert.c.src; } else { ca.hidden = true; ca.innerHTML = ''; }
     publish();
   }
-  function reroute(from) {
-    var n = st.nav, seq = ++st.seq; n.lastReroute = Date.now(); n.offCount = 0;
-    osrmRoutes(from, st.dest, st.travel === 'roadbike').then(function (rs) {
+  function reroute(from, why) {
+    var n = st.nav, seq = ++st.seq; n.lastReroute = Date.now(); n.offCount = 0; n.rerouting = why || 'off';
+    var bike = st.travel === 'roadbike';
+    var p = bike ? osrmRoutes(from, st.dest, true) : driveRoutes(from, st.dest).then(function (rs) { return prepDrive(rs, from); });
+    p.then(function (rs) {
       if (seq !== st.seq || !st.nav.on) return;
-      var r = rs[0]; if (st.travel === 'roadbike') { r.bike = true; r.label = 'Fastest cycling route'; } prep(r); var h = avoidHits(r.coords); if (h.length) return;
+      var r = rs.filter(function (x) { return !x.blocked; })[0]; if (!r) { n.rerouting = null; return; }
+      if (bike) { r.bike = true; r.label = 'Fastest cycling route'; }
+      prep(r); if (avoidHits(r.coords).length) { n.rerouting = null; return; }
       r.steps.forEach(function (s) { s.along = project(r, s.loc).along; });
       st.routes = [r]; st.sel = 0; n.route = r; r.camList = matchCams(r); r.cams = r.camList.length; st.routeCams = r.camList;
-      drawRoutes(); drawCams(); navTick(); toast('Rerouted.', 'info', 'navgo');
-    }).catch(function () {});
+      n.rerouting = null; n.reroutes = (n.reroutes || 0) + 1; n.lastWhy = why || 'off';
+      buildHazards(r); drawRoutes(); drawCams(); navTick();
+      var msg = why === 'avoid' ? 'Route recalculated for your avoid settings: ' + (r.badge || 'clear') + ' · ' + fmtD(r.len) + ' to go.' : 'Rerouted: ' + fmtD(r.len) + ' to go.';
+      toast(msg, 'info', 'navgo'); notify('reroute:' + Date.now(), 'turn', msg, 'Route recalculated.');
+    }).catch(function () { n.rerouting = null; });
   }
   function recentre() {
     st.loc.follow = true;
@@ -604,25 +864,273 @@
   }
   function stopNav() {
     if (!st.nav.on) return;
-    st.nav = { on: false }; st.alert = null; st.loc.follow = false;
+    st.nav = { on: false }; st.alert = null; st.loc.follow = false; st.loc.drive = false;
     document.body.classList.remove('nav-navigating');
     if (hud) hud.hidden = true;
     hudCtrl();
-    try { if (st.wake) st.wake.release(); } catch (_) {} st.wake = null;
+    keepAwake(!!st.loc.drive && st.loc.watchId != null); hush(); hideAlertBar();
     var m = map(); m.easeTo({ pitch: 0, bearing: 0, duration: 500 });
     drawRoutes(); drawCams(); renderSheet(); setLocState(st.loc.fix ? 'located' : st.loc.state);
   }
   /* GPS follow without a route: alert on a candidate zone ahead on the current heading (no road section to highlight) */
   var freeBanner = null;
   function freeCamCheck() {
-    var f = st.loc.fix; if (!f || !st.loc.follow || st.nav.on) { if (freeBanner) freeBanner.hidden = true; return; }
+    var f = st.loc.fix; if (!f || !st.loc.follow || st.nav.on || AL.mode === 'off') { if (freeBanner) freeBanner.hidden = true; return; }
     if (!(f.speed > 4) || f.heading == null) { if (freeBanner) freeBanner.hidden = true; return; }
     ensureCams().then(function () {
       var best = null;
-      (st.cams || []).concat(privateCams()).forEach(function (z) { var d = dist(f.c, z.c); if (d > CAM_AHEAD_M || d < 1) return; if (angDiff(bearing(f.c, z.c), f.heading) > 35) return; if (!best || d < best.ahead) best = { c: { src: z.src, road: z.road, suburb: z.suburb }, ahead: d }; });
+      freeEvCheck(f);
+      (st.cams || []).concat(privateCams()).concat(tmrPts(true)).forEach(function (z) { var d = dist(f.c, z.c); if (d > CAM_AHEAD_M || d < 1) return; if (angDiff(bearing(f.c, z.c), f.heading) > 35) return; if (!best || d < best.ahead) best = { c: { src: z.src, road: z.road, suburb: z.suburb }, ahead: d }; });
       if (!freeBanner) { freeBanner = document.createElement('div'); freeBanner.id = 'nav-go-freecam'; freeBanner.className = 'ngh-cam'; freeBanner.setAttribute('role', 'alert'); document.body.appendChild(freeBanner); }
-      if (best) { freeBanner.innerHTML = alertHtml(best, true); freeBanner.hidden = false; } else freeBanner.hidden = true;
+      if (AL.mode === 'off' || st.nav.on) { freeBanner.hidden = true; return; }
+      if (best) { freeBanner.innerHTML = alertHtml(best, true); freeBanner.hidden = false; camNotify(best.c, best.ahead, 'free:' + best.c.road + ':' + (best.c.suburb || '')); } else freeBanner.hidden = true;
     });
+  }
+
+  /* ---------- 5. 20261229a: driving alerts (On / Silent / Off), voice + chime, drive view, live speed, keep-awake ---------- */
+  var ALERT_KEY = 'oao-alerts-mode', VIEW_KEY = 'oao-drive-view', navIds = 0;
+  function lsGet(k, d) { try { return localStorage.getItem(k) || d; } catch (_) { return d; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+  var ALERT_MODES = {
+    on: { icon: '🔔', label: 'Alerts On', title: 'Alerts On: banner + voice + chime. Tap for Silent.', next: 'silent' },
+    silent: { icon: '🔕', label: 'Silent', title: 'Alerts Silent: banner only, no voice or chime. Tap for Off.', next: 'off' },
+    off: { icon: '🚫', label: 'Alerts Off', title: 'Alerts Off: no alerts at all. Tap to turn On.', next: 'on' }
+  };
+  var AL = { mode: ALERT_MODES[lsGet(ALERT_KEY, 'on')] ? lsGet(ALERT_KEY, 'on') : 'on', log: [], said: {}, ctx: null, suppressed: 0 };
+  var DV = { view: lsGet(VIEW_KEY, '3d') === '2d' ? '2d' : '3d' };
+  var AW = { want: false, lock: null, native: false };
+  var alertBar = null, alertBarT = 0, drivePanel = null;
+  function spokenD(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' kilometres' : (m >= 100 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10)) + ' metres'; }
+  function hush() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (_) {} }
+  function chime(kind) {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      if (!AL.ctx) AL.ctx = new AC();
+      var c = AL.ctx; if (c.state === 'suspended' && c.resume) c.resume();
+      var t = c.currentTime, tones = kind === 'cam' ? [988, 1319] : kind === 'weather' ? [523, 659] : [740, 988];
+      tones.forEach(function (fq, i) {
+        var o = c.createOscillator(), g = c.createGain(), t0 = t + i * 0.2;
+        o.type = 'sine'; o.frequency.value = fq;
+        g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+        o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.36);
+      });
+      return true;
+    } catch (_) { return false; }
+  }
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+      var u = new SpeechSynthesisUtterance(String(text).replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, '').trim()); u.lang = 'en-AU'; u.rate = 1;
+      var vs = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      var v = (vs || []).filter(function (x) { return /en[-_]AU/i.test(x.lang); })[0] || (vs || []).filter(function (x) { return /^en/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch (_) { return false; }
+  }
+  function showAlertBar(kind, text) {
+    if (!alertBar) return;
+    alertBar.className = 'ngh-alertbar k-' + kind; alertBar.textContent = text; alertBar.hidden = false;
+    var top = 130;
+    if (st.nav.on && hud && !hud.hidden) top = hud.getBoundingClientRect().bottom + 6;
+    else if (freeBanner && !freeBanner.hidden) top = freeBanner.getBoundingClientRect().bottom + 6;
+    else { var tb = $('nav-topbar'); if (tb) top = tb.getBoundingClientRect().bottom + 8; }
+    alertBar.style.top = Math.round(top) + 'px';
+    clearTimeout(alertBarT); alertBarT = setTimeout(hideAlertBar, kind === 'turn' ? 6000 : 9000);
+  }
+  function hideAlertBar() { clearTimeout(alertBarT); if (alertBar) alertBar.hidden = true; }
+  /* one alert: Off = nothing at all; Silent = banner only; On = banner + chime (not for turn callouts) + voice */
+  function notify(key, kind, text, speech) {
+    if (AL.mode === 'off') { AL.suppressed++; return null; }
+    var now = Date.now(); if (AL.said[key] && now - AL.said[key] < 180000) return null; AL.said[key] = now;
+    var rec = { key: key, kind: kind, text: text, t: now, mode: AL.mode, chimed: false, spoken: false };
+    if (AL.mode === 'on') { if (kind !== 'turn') rec.chimed = chime(kind); rec.spoken = speak(speech || text); }
+    showAlertBar(kind, text);
+    AL.log.push(rec); if (AL.log.length > 40) AL.log.shift();
+    publish();
+    return rec;
+  }
+  function camNotify(c, ahead, key) {
+    var where = ahead > 15 ? fmtD(ahead) + ' ahead' : 'in the zone now';
+    if (c.src === 'private') return notify(key, 'cam', '📍 Your private camera sighting: ' + c.road + ' · ' + where, 'Your saved camera sighting ' + (ahead > 15 ? 'in ' + spokenD(ahead) : 'here') + '.');
+    if (c.src && c.src.indexOf('tmr-') === 0) { var k = tmrInfo(c); return notify(key, 'cam', k.e + ' ' + k.label + ': ' + c.road + (c.suburb ? ', ' + c.suburb : '') + ' · ' + where + ' (TMR · CC BY 4.0)', k.speech + (ahead > 15 ? ' in ' + spokenD(ahead) : ' here') + (c.road ? ', ' + c.road : '') + '. Check your speed.'); }
+    return notify(key, 'cam', '📷 Speed camera zone: ' + c.road + (c.suburb ? ', ' + c.suburb : '') + ' · ' + where + ' — approved candidate zone, not a live deployment (QPS · CC BY 4.0)',
+      'Speed camera zone ' + (ahead > 15 ? 'in ' + spokenD(ahead) : 'here') + (c.road ? ', ' + c.road : '') + '. Check your speed.');
+  }
+  function nextStep(n) {
+    var r = n.route;
+    for (var i = 0; i < r.steps.length; i++) { var s = r.steps[i]; if (s.type === 'depart' && i === 0 && n.along > 30) continue; if (s.along > n.along + 8 || s.type === 'arrive') return s; }
+    return null;
+  }
+  function navAlerts() {
+    var n = st.nav; if (!n.on || !st.loc.fix) return;
+    var r = n.route;
+    if (n.arrived) { notify('arrive:' + n.id, 'turn', '🏁 You have arrived at your destination.', 'You have arrived at your destination.'); return; }
+    var nx = nextStep(n);
+    if (nx && nx.type !== 'depart' && nx.type !== 'arrive') {
+      var i = r.steps.indexOf(nx), d = nx.along - n.along, far = r.kind === 'road' ? 500 : 150, near = r.kind === 'road' ? 90 : 35;
+      if (d <= near) notify('turn:' + n.id + ':' + i + ':n', 'turn', stepArrow(nx) + ' ' + stepText(nx), stepText(nx));
+      else if (d <= far && d > near + 20) notify('turn:' + n.id + ':' + i + ':f', 'turn', stepArrow(nx) + ' In ' + fmtD(d) + ': ' + stepText(nx), 'In ' + spokenD(d) + ', ' + stepText(nx));
+    }
+    if (st.alert) camNotify(st.alert.c, st.alert.ahead, 'cam:' + n.id + ':' + Math.round(st.alert.c.along));
+    var win = r.kind === 'road' ? 800 : 250;
+    (n.hz || []).forEach(function (h, k) {
+      var a = h.along - n.along;
+      if (h.done || a > win || a < -60) return;
+      h.done = true; notify('hz:' + n.id + ':' + (h.key || k) + ':' + h.kind, h.kind, h.text + (a > 30 ? ' (' + fmtD(a) + ' ahead)' : ''), h.speech);
+    });
+  }
+  function featCoords(f) { var cs = []; (function walk(x) { if (typeof x[0] === 'number') cs.push(x); else x.forEach(walk); })(f.geometry.coordinates); return cs; }
+  /* hazards along the active route: Avoid zones close to it (a route never crosses one), tagged 4WD / unsealed / hard
+     sections, protected-area entry (amber tenure) and severe forecast weather */
+  function buildHazards(r) {
+    var hz = [];
+    var A = (window.__navState || {}).avoidData;
+    if (A && A.features) {
+      prep(r); var pad = 0.006, bb = [r.bb[0] - pad, r.bb[1] - pad, r.bb[2] + pad, r.bb[3] + pad];
+      A.features.forEach(function (f) {
+        if (!f.geometry) return;
+        var cs = featCoords(f); if (!f._bb) f._bb = bbox(cs); if (!bbHit(f._bb, bb)) return;
+        var step = Math.max(1, Math.floor(cs.length / 120)), best = null;
+        for (var i = 0; i < cs.length; i += step) { var p = project(r, cs[i]); if (p.d < 400 && (!best || p.d < best.d)) best = p; }
+        if (!best) return;
+        var pr = f.properties || {}, nm = pr.name || pr.NAME || pr.label || 'official Avoid zone';
+        hz.push({ kind: 'hazard', along: Math.max(0, best.along - 250), text: '⛔ Avoid zone ' + Math.round(best.d) + ' m from the route: ' + nm + '. Stay on the route, do not enter.', speech: 'Caution. Avoid zone near the route. Do not enter.' });
+      });
+    }
+    if (r.kind === 'road') evNear(r).forEach(function (x) { hz.push(evHz(x)); });
+    var prevG = '', prevPark = false, unsealed = false;
+    (r.steps || []).forEach(function (s) {
+      if (r.kind === 'trail') {
+        if (s.type !== 'trail') return;
+        var g = s.grade || '', hard = /Difficult|Extreme|Hard/.test(g);
+        if ((r.mode === '4wd' || r.mode === 'bike') && !unsealed) { unsealed = true; hz.push({ kind: 'surface', along: s.along || 0, text: '🚙 Unsealed track: ' + (s.name || 'track') + '. 4WD / high clearance, check track conditions.', speech: 'Unsealed track ahead. High clearance recommended.' }); }
+        if (hard && g !== prevG) hz.push({ kind: 'surface', along: s.along || 0, text: '⚠️ ' + g + ' section: ' + (s.name || 'track') + (r.mode === '4wd' ? '. Low range, high clearance, walk it first if unsure.' : '. Take it slowly.'), speech: g + ' section ahead.' });
+        prevG = g;
+        if (s.park && !prevPark) hz.push({ kind: 'tenure', along: s.along || 0, text: '🟧 Entering protected land' + (typeof s.park === 'string' ? ': ' + s.park : '') + '. Observe and identify only, no specimen removal.', speech: 'Entering protected land. Observe and identify only.' });
+        prevPark = !!s.park;
+      } else if (/\b(track|fire trail|fire road|4wd|forestry road)\b/i.test(s.name || '')) {
+        hz.push({ kind: 'surface', along: s.along || 0, text: '🚙 ' + s.name + ': mapped as a track, may be unsealed. Check clearance and conditions.', speech: 'Track ahead, may be unsealed.' });
+      }
+    });
+    hz.sort(function (a, b) { return a.along - b.along; });
+    st.nav.hz = hz;
+  }
+  function weatherHazards(r) {
+    if (navigator.onLine === false) return;
+    var id = st.nav.id, pts = [pointAt(r, r.len / 2), r.coords[r.coords.length - 1]];
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + pts.map(function (p) { return p[1].toFixed(3); }).join(',') + '&longitude=' + pts.map(function (p) { return p[0].toFixed(3); }).join(',') + '&current=weather_code,wind_gusts_10m,precipitation&timezone=Australia%2FBrisbane';
+    fetch(url).then(function (x) { return x.ok ? x.json() : null; }).then(function (j) {
+      if (!j || !st.nav.on || st.nav.id !== id) return;
+      (Array.isArray(j) ? j : [j]).forEach(function (w, k) {
+        var c = (w && w.current) || {}, code = c.weather_code, g = c.wind_gusts_10m;
+        var what = code >= 95 ? 'Thunderstorm' : ([65, 67, 75, 82, 86].indexOf(code) >= 0 ? 'Heavy rain' : null);
+        if (!what && g >= 60) what = 'Damaging wind gusts ' + Math.round(g) + ' km/h';
+        if (!what) return;
+        st.nav.hz.push({ kind: 'weather', along: k === 0 ? Math.max(0, r.len / 2 - 2000) : Math.max(0, r.len - 3000), text: '🌩️ ' + what + ' now ' + (k ? 'at your destination' : 'mid-route') + '. Open-Meteo model (CC BY 4.0), not an official BoM warning: drive to conditions.', speech: what + ' along your route. Drive to conditions.' });
+      });
+      st.nav.hz.sort(function (a, b) { return a.along - b.along; }); publish();
+    }).catch(function () {});
+  }
+  function followCam(c, first) {
+    var m = map(), f = st.loc.fix, z = m.getZoom();
+    if (DV.view === '3d' && f && f.heading != null && f.speed > 1.5) m.easeTo({ center: c, bearing: f.heading, pitch: 55, zoom: first ? Math.max(z, 16) : z, duration: 800 });
+    else if (DV.view === '2d' && (Math.abs(m.getBearing()) > 0.5 || m.getPitch() > 0.5)) m.easeTo({ center: c, bearing: 0, pitch: 0, zoom: first ? Math.max(z, 15) : z, duration: 600 });
+    else m.easeTo({ center: c, zoom: first ? Math.max(z, 15) : z, duration: first ? 700 : 500 });
+  }
+  function setView(v) {
+    if (v !== '2d' && v !== '3d') return;
+    DV.view = v; lsSet(VIEW_KEY, v);
+    var m = map();
+    if (st.nav.on) navTick();
+    else if (st.loc.follow && st.loc.fix) followCam(st.loc.fix.c, false);
+    else if (v === '2d' && m) m.easeTo({ bearing: 0, pitch: 0, duration: 400 });
+    renderAlertBtns(); publish();
+  }
+  function keepAwake(on) {
+    AW.want = !!on;
+    try { if (window.OAOAndroid && window.OAOAndroid.keepScreenOn) { window.OAOAndroid.keepScreenOn(!!on); AW.native = !!on; } } catch (_) {}
+    if (on) {
+      if (!AW.lock && navigator.wakeLock && document.visibilityState === 'visible') {
+        try { navigator.wakeLock.request('screen').then(function (l) {
+          if (!AW.want) { l.release(); return; }
+          AW.lock = l; st.wake = l;
+          if (l.addEventListener) l.addEventListener('release', function () { if (AW.lock === l) { AW.lock = null; st.wake = null; } publish(); });
+          publish();
+        }).catch(function () {}); } catch (_) {}
+      }
+    } else { try { if (AW.lock) AW.lock.release(); } catch (_) {} AW.lock = null; st.wake = null; }
+    publish();
+  }
+  function renderSpeed(el) {
+    if (!el) return;
+    var f = st.loc.fix, v = f && f.speed != null && isFinite(f.speed) ? Math.round(f.speed * 3.6) : null;
+    el.innerHTML = '<b>' + (v == null ? '—' : v) + '</b><small>km/h</small>';
+    el.setAttribute('aria-label', v == null ? 'Speed: waiting for GPS' : 'Speed ' + v + ' kilometres per hour (GPS)');
+  }
+  function renderAlertBtns() {
+    var A = ALERT_MODES[AL.mode];
+    document.querySelectorAll('[data-alerts-toggle]').forEach(function (b) { b.textContent = A.icon + ' ' + A.label; b.title = A.title; b.dataset.mode = AL.mode; b.setAttribute('aria-label', A.title); });
+    document.querySelectorAll('[data-alerts-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.alertsSet === AL.mode)); });
+    document.querySelectorAll('[data-view-toggle]').forEach(function (b) { b.textContent = DV.view === '3d' ? '🧭 3D' : '🗺️ 2D'; b.title = DV.view === '3d' ? 'Heading-up 3D driving view. Tap for 2D north-up.' : '2D north-up view. Tap for heading-up 3D driving view.'; b.dataset.view = DV.view; });
+  }
+  function cycleAlerts() { setAlertMode(ALERT_MODES[AL.mode].next); }
+  function setAlertMode(m) {
+    if (!ALERT_MODES[m]) return;
+    AL.mode = m; lsSet(ALERT_KEY, m);
+    if (m !== 'on') hush();
+    if (m === 'off') { hideAlertBar(); if (freeBanner) freeBanner.hidden = true; }
+    renderAlertBtns(); renderHud(); if (m !== 'off') freeCamCheck();
+    toast(ALERT_MODES[m].title.split('.')[0] + '.', 'info', 'navgo-alerts');
+    publish();
+  }
+  function renderDrive() {
+    if (!drivePanel) return;
+    var show = !!st.loc.drive && !st.nav.on && st.loc.watchId != null;
+    drivePanel.hidden = !show; document.body.classList.toggle('nav-driving', show);
+    if (!show) return;
+    renderSpeed(drivePanel.querySelector('.ngh-spd'));
+    drivePanel.querySelector('#nav-go-drive-recentre').hidden = !!st.loc.follow;
+    var ft = $('nav-footer'); drivePanel.style.bottom = Math.round((ft ? ft.getBoundingClientRect().height : 44) + 12) + 'px';
+  }
+  function endDrive() {
+    st.loc.drive = false; st.loc.follow = false; keepAwake(false); hush(); hideAlertBar();
+    if (freeBanner) freeBanner.hidden = true;
+    var m = map(); if (m) m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
+    setLocState(st.loc.fix ? 'located' : st.loc.state); renderDrive();
+  }
+  function initAlertsUi() {
+    alertBar = document.createElement('div'); alertBar.id = 'nav-go-alertbar'; alertBar.className = 'ngh-alertbar'; alertBar.setAttribute('role', 'status'); alertBar.setAttribute('aria-live', 'assertive'); alertBar.hidden = true;
+    alertBar.addEventListener('click', hideAlertBar);
+    document.body.appendChild(alertBar);
+    drivePanel = document.createElement('div'); drivePanel.id = 'nav-go-drive'; drivePanel.setAttribute('aria-label', 'Driving'); drivePanel.hidden = true;
+    drivePanel.innerHTML = '<span class="ngh-spd" aria-label="Current speed"><b>—</b><small>km/h</small></span>' +
+      '<button type="button" class="ngh-btn ngh-alerts" data-alerts-toggle="1"></button>' +
+      '<button type="button" class="ngh-btn ngh-view" data-view-toggle="1"></button>' +
+      '<button type="button" class="ngh-btn" id="nav-go-drive-recentre" hidden>◎ Recentre</button>' +
+      '<button type="button" class="ngh-btn ngh-stop" id="nav-go-drive-end" title="Stop following my location">✕</button>';
+    document.body.appendChild(drivePanel);
+    drivePanel.querySelector('#nav-go-drive-recentre').addEventListener('click', recentre);
+    drivePanel.querySelector('#nav-go-drive-end').addEventListener('click', endDrive);
+    var ls = $('nav-loc-search'), sec = ls && ls.closest('.nav-sec');
+    if (sec && !$('nav-alerts-sec')) {
+      var d = document.createElement('div'); d.className = 'nav-sec'; d.id = 'nav-alerts-sec';
+      d.innerHTML = '<h2>Driving Alerts &amp; Notifications</h2>' +
+        '<div class="nav-alerts-seg" role="group" aria-label="Driving alerts"><button type="button" data-alerts-set="on">🔔 On</button><button type="button" data-alerts-set="silent">🔕 Silent</button><button type="button" data-alerts-set="off">🚫 Off</button></div>' +
+        '<p class="nav-small">On = banner + spoken voice + chime · Silent = banner only · Off = no alerts. Also one tap on the 🔔 button while driving. Saved on this phone.</p>' +
+        '<p class="nav-small">Alerts: turn callouts, QPS approved mobile speed camera &amp; camera-trailer <b>candidate zones</b> (QLD Open Data, CC BY 4.0; never live deployments) and your private sightings, Avoid zones near the route, tagged 4WD / unsealed / hard track sections, protected-land entry and severe forecast weather (Open-Meteo, CC BY 4.0, not BoM warnings). ' +
+        'TMR fixed, red-light, combined and point-to-point camera sites (191, qld.gov.au table, CC BY 4.0) alert too: TMR lists them by road and suburb only, so each pin is geocoded and labelled exact-intersection or approximate. QLDTraffic live events (CC BY 4.0) alert on approach. Voice uses the phone\'s own speech engine; nothing is uploaded.</p>';
+      sec.parentNode.insertBefore(d, sec.nextSibling);
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest && e.target.closest('[data-alerts-toggle],[data-alerts-set],[data-view-toggle]'); if (!t) return;
+      if (t.dataset.alertsToggle) cycleAlerts();
+      else if (t.dataset.alertsSet) setAlertMode(t.dataset.alertsSet);
+      else if (t.dataset.viewToggle) setView(DV.view === '3d' ? '2d' : '3d');
+    });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && AW.want && !AW.lock) keepAwake(true); });
+    try { if (window.speechSynthesis && window.speechSynthesis.getVoices) window.speechSynthesis.getVoices(); } catch (_) {}
+    renderAlertBtns();
   }
 
   /* ---------- public test / integration hooks ---------- */
@@ -630,11 +1138,18 @@
     var n = st.nav;
     window.__navGo = {
       sheet: !!(sheet && !sheet.hidden), dest: st.dest, travel: st.travel, computing: st.computing, msg: st.msg, sel: st.sel,
-      routes: st.routes.map(function (r) { return { label: r.label, kind: r.kind, km: Math.round(r.m) / 1000, min: Math.round(r.s / 60), vertices: r.coords.length, blocked: r.blocked || null, cams: r.cams || 0 }; }),
+      routes: st.routes.map(function (r) { var sc = r.score; return { label: r.label, kind: r.kind, km: Math.round(r.m) / 1000, min: Math.round(r.s / 60), vertices: r.coords.length, blocked: r.blocked || null, cams: r.cams || 0,
+        badge: r.badge || null, hits: sc ? sc.hits : null, tolls: sc ? sc.tolls.map(function (t) { return t.name; }) : [], by: sc ? { mobile: sc.mobile, fixed: sc.fixed, p2p: sc.p2p, red: sc.red } : null, events: sc ? sc.events.length : 0, provider: r.provider || (r.kind === 'road' ? 'osrm' : 'device'), detour: !!r.detour, traffic: r.traffic || 0 }; }),
+      avoid: window.gfNavLive ? window.gfNavLive.avoid() : null, ranked: st.lastRanked || null,
       loc: { state: st.loc.state, follow: st.loc.follow, fix: st.loc.fix ? { c: st.loc.fix.c, acc: st.loc.fix.acc, heading: st.loc.fix.heading } : null, outside: st.loc.outside, watching: st.loc.watchId != null },
-      nav: n.on ? { on: true, follow: n.follow, remM: Math.round(n.remM), remS: Math.round(n.remS), along: Math.round(n.along || 0), arrived: n.arrived, step: hud ? hud.querySelector('.ngh-road').textContent : '' } : { on: false },
+      nav: n.on ? { on: true, reroutes: n.reroutes || 0, lastWhy: n.lastWhy || null, rerouting: n.rerouting || null, provider: n.route.provider || 'osrm', badge: n.route.badge || null, follow: n.follow, remM: Math.round(n.remM), remS: Math.round(n.remS), along: Math.round(n.along || 0), arrived: n.arrived, step: hud ? hud.querySelector('.ngh-road').textContent : '' } : { on: false },
       alert: st.alert ? { road: st.alert.c.road, src: st.alert.c.src, ahead: Math.round(st.alert.ahead) } : null,
-      routeCams: st.routeCams.map(function (c) { return { road: c.road, src: c.src, along: Math.round(c.along), off: c.off }; })
+      routeCams: st.routeCams.map(function (c) { return { road: c.road, src: c.src, along: Math.round(c.along), off: c.off }; }),
+      alerts: { mode: AL.mode, count: AL.log.length, last: AL.log.slice(-8).map(function (a) { return { kind: a.kind, text: a.text, chimed: a.chimed, spoken: a.spoken, mode: a.mode }; }), suppressed: AL.suppressed, banner: !!(alertBar && !alertBar.hidden) },
+      view: DV.view, speedKmh: st.loc.fix && st.loc.fix.speed != null ? Math.round(st.loc.fix.speed * 3.6) : null, drive: !!st.loc.drive,
+      awake: { want: !!AW.want, lock: !!AW.lock, native: !!AW.native },
+      hazards: n.on ? (n.hz || []).map(function (h) { return { kind: h.kind, along: Math.round(h.along), text: h.text, done: !!h.done }; }) : [],
+      camera: (function () { var m = map(); return m ? { bearing: Math.round(m.getBearing()), pitch: Math.round(m.getPitch()) } : null; })()
     };
   }
   window.gfNavGo = {
@@ -645,7 +1160,9 @@
     info: function () { publish(); return window.__navGo; },
     /* automated checks feed positions here (same path as a real GPS fix) */
     simulateFix: function (lon, lat, acc, heading, speed) { onFix({ coords: { longitude: lon, latitude: lat, accuracy: acc == null ? 8 : acc, heading: heading == null ? null : heading, speed: speed == null ? null : speed }, timestamp: Date.now() }); },
-    routeCoords: function () { var r = st.nav.on ? st.nav.route : st.routes[st.sel]; return r ? r.coords : null; }, CAM_NOTICE: CAM_NOTICE
+    routeCoords: function () { var r = st.nav.on ? st.nav.route : st.routes[st.sel]; return r ? r.coords : null; }, CAM_NOTICE: CAM_NOTICE,
+    scoreRoute: scoreRoute, driveRoutes: driveRoutes, onAvoidChange: onAvoidChange,
+    setAlertMode: setAlertMode, alertMode: function () { return AL.mode; }, cycleAlerts: cycleAlerts, setView: setView, notify: notify, keepAwake: keepAwake
   };
 
   /* ---------- UI wiring ---------- */
@@ -704,6 +1221,10 @@
     }, true);
     setLocState('off');
     if (window.gfTrails && window.gfTrails.setIndex) window.gfTrails.setIndex(TRAIL_INDEX);
+    initAlertsUi();
+    document.addEventListener('oao-avoid-change', onAvoidChange);
+    document.addEventListener('oao-live-events', onLiveEvents);
+    document.addEventListener('oao-tt-change', function () { if (st.dest && st.travel === 'drive' && st.routes.length && !st.nav.on) directions(); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

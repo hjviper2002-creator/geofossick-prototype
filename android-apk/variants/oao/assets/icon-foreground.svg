@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs><clipPath id="c"><circle cx="54" cy="54" r="27"/></clipPath></defs>
+  <circle cx="54" cy="54" r="27" fill="#0B3B36"/>
+  <g clip-path="url(#c)">
+    <path d="M22 72 L40 51 L48 59 L61 41 L88 72 Z" fill="#6FBF73"/>
+    <path d="M61 41 L67.5 50 L64 48.5 L61 52 L57.5 48.5 L54.5 50.5 Z" fill="#F4F1DE"/>
+    <path d="M40 51 L44 55.5 L41.5 55 L39.5 57 L37 55.5 Z" fill="#F4F1DE"/>
+    <path d="M22 70 Q40 64 54 69 T88 67 V90 H22 Z" fill="#2B8C6E"/>
+    <path d="M22 76 Q42 71 56 76 T88 74 V90 H22 Z" fill="#1E6F59"/>
+  </g>
+  <circle cx="54" cy="54" r="29" fill="none" stroke="#F4F1DE" stroke-width="3.4"/>
+  <g stroke="#F4F1DE" stroke-width="3" stroke-linecap="round">
+    <line x1="54" y1="19" x2="54" y2="24.5"/><line x1="54" y1="83.5" x2="54" y2="89"/><line x1="19" y1="54" x2="24.5" y2="54"/><line x1="83.5" y1="54" x2="89" y2="54"/>
+  </g>
+  <g transform="rotate(35 54 54)">
+    <path d="M54 29 L59.5 54 L48.5 54 Z" fill="#FF7A3D"/>
+    <path d="M54 79 L59.5 54 L48.5 54 Z" fill="#F4F1DE"/>
+    <circle cx="54" cy="54" r="3.2" fill="#0B3B36" stroke="#F4F1DE" stroke-width="1.6"/>
+  </g>
+</svg>

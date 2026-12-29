@@ -1,6 +1,9 @@
-# Builds the signed, sideloadable GeoFossick Android APK (Capacitor wrapper in android-apk/)
-# and publishes it to GitHub Releases. GitHub Pages files at the repo root are never modified.
-name: Build GeoFossick Android APK
+# Builds the signed, sideloadable Android APKs from the Capacitor wrapper in android-apk/ and publishes both to one
+# GitHub Release (v<suite version>):
+#   GeoFossick-<version>.apk          au.com.geofossick.app           all four suite apps (GeoFossick, Outdoor Adventure Oz, Find Log, 3D Weather)
+#   OutdoorAdventureOz-<version>.apk  au.com.outdooradventureoz.app   Outdoor Adventure Oz only, standalone, starts at nav.html
+# Both install side by side. GitHub Pages files at the repo root are never modified (the build only copies them).
+name: Build Android APKs (GeoFossick + Outdoor Adventure Oz)
 
 on:
   workflow_dispatch:
@@ -17,10 +20,30 @@ concurrency:
 
 jobs:
   build:
+    name: Build ${{ matrix.label }} APK
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: geofossick
+            file: GeoFossick
+            pkg: au.com.geofossick.app
+            label: GeoFossick
+            copy: scripts/copy-web.mjs
+          - app: oao
+            file: OutdoorAdventureOz
+            pkg: au.com.outdooradventureoz.app
+            label: Outdoor Adventure Oz
+            copy: scripts/copy-web-oao.mjs
     defaults:
       run:
         working-directory: android-apk
+    env:
+      APP: ${{ matrix.app }}
+      APP_FILE: ${{ matrix.file }}
+      APP_PKG: ${{ matrix.pkg }}
+      APP_LABEL: ${{ matrix.label }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -51,8 +74,12 @@ jobs:
       - name: Install Capacitor dependencies
         run: npm ci
 
-      - name: Bundle web suite into the APK web dir
-        run: node scripts/copy-web.mjs
+      - name: Apply the app variant (Outdoor Adventure Oz only)
+        if: matrix.app != 'geofossick'
+        run: node scripts/apply-variant.mjs "$APP"
+
+      - name: Bundle the web app into the APK web dir
+        run: node ${{ matrix.copy }} && cat www-bundle.json
 
       - name: Set app version from the web suite version
         run: node scripts/set-version.mjs && cat version.env >> "$GITHUB_ENV"
@@ -77,80 +104,129 @@ jobs:
           GF_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Verify signature, manifest and size
+      - name: Verify signature, manifest, icon and bundle
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/35.0.0"
           APK="android/app/build/outputs/apk/release/app-release.apk"
-          OUT="GeoFossick-${VERSION_NAME}.apk"
-          cp "$APK" "$OUT"
-          echo "== apksigner verify =="
+          OUT="${APP_FILE}-${VERSION_NAME}.apk"
+          mkdir -p out && cp "$APK" "out/$OUT"
+          cd out
+          echo "== apksigner verify --verbose =="
           "$BT/apksigner" verify --verbose --print-certs "$OUT" | tee apksigner.txt
-          grep -q "Verifies" apksigner.txt
+          grep -q "^Verifies" apksigner.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" apksigner.txt
           echo "== aapt2 dump badging =="
           "$BT/aapt2" dump badging "$OUT" | grep -Ev "^application-label-|^uses-implied-feature" | tee badging.txt
-          grep -q "package: name='au.com.geofossick.app' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'" badging.txt
+          grep -q "package: name='${APP_PKG}' versionCode='${VERSION_CODE}' versionName='${VERSION_NAME}'" badging.txt
           grep -q "minSdkVersion:'26'" badging.txt
           grep -q "targetSdkVersion:'35'" badging.txt
           for p in INTERNET ACCESS_NETWORK_STATE ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do
             grep -q "uses-permission: name='android.permission.${p}'" badging.txt
           done
-          grep -q "application-label:'GeoFossick'" badging.txt
-          grep -q "launchable-activity: name='au.com.geofossick.app.MainActivity'" badging.txt
+          grep -q "application-label:'${APP_LABEL}'" badging.txt
+          grep -q "launchable-activity: name='${APP_PKG}.MainActivity'" badging.txt
+          grep -qE "^application: label='${APP_LABEL}' icon='res/[^']+'" badging.txt
           echo "== manifest flags =="
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT" | grep -E "hardwareAccelerated|usesCleartextTraffic" | tee manifest-flags.txt
           grep -q "hardwareAccelerated.*=true" manifest-flags.txt
           grep -q "usesCleartextTraffic.*=false" manifest-flags.txt
           echo "== launcher icon =="
-          grep -E "^application:" badging.txt
-          unzip -l "$OUT" | grep -E "ic_launcher" || true
-          echo "== bundled web apps =="
-          for f in index.html nav.html log.html weather.html sw.js findlog.js personal.js navsight.js; do
-            unzip -l "$OUT" "assets/public/$f" | grep -q "$f" && echo "bundled: $f"
+          unzip -l "$OUT" | grep -E "ic_launcher" | tee icons.txt
+          grep -q "ic_launcher_foreground.png" icons.txt
+          echo "== keep-screen-on bridge (FLAG_KEEP_SCREEN_ON) =="
+          unzip -p "$OUT" 'classes*.dex' > all.dex
+          N=$(grep -a -c "OAOAndroid" all.dex || true); echo "OAOAndroid bridge refs: $N"; [ "$N" -ge 1 ]
+          grep -a -q "KeepAwakePlugin" all.dex && echo "KeepAwakePlugin present"
+          rm -f all.dex
+          echo "== bundled web app =="
+          unzip -l "$OUT" | awk '{print $4}' | grep '^assets/public/' | sed 's#^assets/public/##' > bundled.txt
+          echo "bundled web files: $(grep -vc '/$' bundled.txt)"
+          for f in nav.html nav.js navgo.js navwhere.js navlive.js navsight.js trails.js attr.js photos.js avoid.js sw.js core/rules.js core/trail_router.js vendor/maplibre-gl.js data/nav-seq/where_index.json data/nav-seq/cameras/qld_speed_camera_zones.json data/nav-qld/index.json data/nav-qld/tmr_fixed_cameras.geojson data/nav-qld/tmr_webcams.geojson data/nav-qld/toll_roads_seq.geojson data/avoid/avoid.geojson; do
+            if grep -qx "$f" bundled.txt; then echo "bundled: $f"; elif [ "$APP" = "oao" ]; then echo "::error::$f missing from the standalone APK"; exit 1; else echo "not bundled: $f"; fi
           done
-          echo "bundled web files: $(unzip -l "$OUT" | grep -c 'assets/public/')"
-          BYTES=$(stat -c %s "$OUT")
+          grep -q '^data/nav-qld/ride/' bundled.txt
+          grep -q '^data/trails/' bundled.txt
+          unzip -p "$OUT" assets/capacitor.config.json | tee cap-config.json; echo
+          if [ "$APP" = "oao" ]; then
+            grep -q '"appStartPath": *"/nav.html"' cap-config.json
+            for f in log.html weather.html findlog.js log.js weather.js app.js personal.js; do
+              if grep -qx "$f" bundled.txt; then echo "::error::$f must not be in the standalone Outdoor Adventure Oz APK"; exit 1; fi
+            done
+            for d in data/vegstress/ data/canopy/ data/grid/ data/heritage/ data/lidar; do
+              if grep -q "^$d" bundled.txt; then echo "::error::GeoFossick-only dataset $d must not be in the standalone APK"; exit 1; fi
+            done
+            grep -qx oao-standalone.js bundled.txt
+            unzip -p "$OUT" assets/public/nav.html | grep -q 'oao-standalone.js'
+            echo "standalone: launches /nav.html; no Find Log / 3D Weather / GeoFossick shells or geology datasets bundled"
+          else
+            for f in index.html log.html weather.html findlog.js personal.js; do grep -qx "$f" bundled.txt && echo "bundled: $f"; done
+          fi
+          BYTES=$(stat -c %s "$OUT"); SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
+          SIGNER=$(grep -E 'Signer #1 certificate SHA-256' apksigner.txt | sed 's/.*digest: //')
           echo "APK size: $BYTES bytes ($(awk "BEGIN{printf \"%.2f\", $BYTES/1048576}") MiB, $(awk "BEGIN{printf \"%.2f\", $BYTES/1000000}") MB)"
-          sha256sum "$OUT"
+          echo "SHA-256: $SHA"
+          printf 'name=%s\nbytes=%s\nsha256=%s\nsigner=%s\npkg=%s\nlabel=%s\nversionName=%s\nversionCode=%s\nfiles=%s\n' "$OUT" "$BYTES" "$SHA" "$SIGNER" "$APP_PKG" "$APP_LABEL" "$VERSION_NAME" "$VERSION_CODE" "$(grep -vc '/$' bundled.txt)" > "meta-${APP}.txt"
+          cat "meta-${APP}.txt"
 
-      - name: Publish GitHub Release
+      - name: Upload APK + verification logs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.app }}
+          path: |
+            android-apk/out/${{ matrix.file }}-${{ env.VERSION_NAME }}.apk
+            android-apk/out/meta-${{ matrix.app }}.txt
+          if-no-files-found: error
+
+  publish:
+    name: Publish both APKs to GitHub Releases
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download both APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG="v${VERSION_NAME}"
-          OUT="GeoFossick-${VERSION_NAME}.apk"
-          SHA=$(sha256sum "$OUT" | cut -d' ' -f1)
-          BYTES=$(stat -c %s "$OUT")
+          cd dist
+          ls -la
+          get() { grep "^$2=" "meta-$1.txt" | cut -d= -f2-; }
+          VER=$(get geofossick versionName); [ "$VER" = "$(get oao versionName)" ]
+          TAG="v${VER}"
+          GF=$(get geofossick name); OAO=$(get oao name)
           PAGES="https://hjviper2002-creator.github.io/geofossick-prototype"
-          cat > release-notes.raw <<NOTES
-          Signed, sideloadable Android APK of the GeoFossick suite (GeoFossick, Outdoor Adventure Oz, Find Log, GeoFossick 3D Weather), version ${VERSION_NAME}.
-
-          - Package: \`au.com.geofossick.app\`, versionName \`${VERSION_NAME}\`, versionCode \`${VERSION_CODE}\`
-          - Android 8.0 (API 26) or newer, target SDK 35
-          - Size: $(awk "BEGIN{printf \"%.1f\", $BYTES/1048576}") MiB
-          - SHA-256: \`${SHA}\`
-          - Signature: $(grep -E 'Signer #1 certificate SHA-256' apksigner.txt | sed 's/.*digest: //')
-
-          **Bundled offline:** all four apps, core/, vendor/ and the lightweight + statewide data (SEQ and Queensland Outdoor Adventure Oz tiles, trails, hotspot grid, heritage, mineral occurrences, vegetation-stress overview images, and more).
-          **Downloaded on demand from GitHub Pages and then cached on the phone:** vegetation-stress baseline tiles (data/vegstress/baseline/tiles) and Tree Canopy Height tiles (data/canopy/12-14). 1 m ELVIS LiDAR corridor packs are fetched on demand as in the web app.
-
-          **Install on the Red Magic 12 Pro:** open the release page on the phone, tap \`${OUT}\`, allow "Install unknown apps" for your browser or Files app once, then tap Install.
-
-          Web apps: [GeoFossick](${PAGES}/index.html?v=${VERSION_NAME}) · [Outdoor Adventure Oz](${PAGES}/nav.html?v=${VERSION_NAME}) · [Find Log](${PAGES}/log.html?v=${VERSION_NAME}) · [3D Weather](${PAGES}/weather.html?v=${VERSION_NAME})
-          NOTES
-          sed 's/^          //' release-notes.raw > release-notes.md
+          mib() { awk "BEGIN{printf \"%.1f\", $1/1048576}"; }
+          {
+            echo "Two signed, sideloadable Android apps, version ${VER}. They install side by side."
+            echo
+            echo "### Outdoor Adventure Oz (standalone) - \`${OAO}\`"
+            echo "- Package \`$(get oao pkg)\`, versionName \`${VER}\`, versionCode \`$(get oao versionCode)\`, Android 8.0+ (API 26), target SDK 35"
+            echo "- Size $(mib "$(get oao bytes)") MiB, SHA-256 \`$(get oao sha256)\`"
+            echo "- Opens straight into Outdoor Adventure Oz: Where to? search, turn-by-turn follow-me with live speed, screen kept on while driving, spoken turn + speed camera zone alerts with an On / Silent / Off toggle, QLDTraffic live events + TMR webcams, all 191 TMR fixed / red-light / point-to-point camera sites, route avoidance (tolls, mobile, fixed, red-light) and optional TomTom live traffic with your own free key"
+            echo "- Bundled offline ($(get oao files) files): the app, shared core and vendor libraries, SEQ outdoor bundle, statewide Queensland tiles (incl. riding modes), graded trail packs for the on-device router, Avoid zones, NSW border tenure / POI and the offline place index. GeoFossick geology, vegetation-stress, canopy and hotspot datasets are not included."
+            echo
+            echo "### GeoFossick suite - \`${GF}\`"
+            echo "- Package \`$(get geofossick pkg)\`, versionName \`${VER}\`, versionCode \`$(get geofossick versionCode)\`"
+            echo "- Size $(mib "$(get geofossick bytes)") MiB, SHA-256 \`$(get geofossick sha256)\`"
+            echo "- All four apps (GeoFossick, Outdoor Adventure Oz, Find Log, 3D Weather). Vegetation-stress baseline tiles and Tree Canopy Height tiles download on demand from GitHub Pages and stay cached on the phone."
+            echo
+            echo "Signing certificate SHA-256: \`$(get oao signer)\`"
+            echo
+            echo "**Install on the Red Magic 12 Pro:** open this page on the phone, tap the APK, allow \"Install unknown apps\" for your browser or Files app once, then tap Install."
+            echo
+            echo "Web apps: [GeoFossick](${PAGES}/index.html?v=${VER}) · [Outdoor Adventure Oz](${PAGES}/nav.html?v=${VER}) · [Find Log](${PAGES}/log.html?v=${VER}) · [3D Weather](${PAGES}/weather.html?v=${VER})"
+          } > release-notes.md
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$OUT" --repo "$GITHUB_REPOSITORY" --clobber
-            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "GeoFossick ${VERSION_NAME} (Android APK)" --notes-file release-notes.md
+            gh release upload "$TAG" "$GF" "$OAO" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "GeoFossick + Outdoor Adventure Oz ${VER} (Android APKs)" --notes-file release-notes.md
           else
-            gh release create "$TAG" "$OUT" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GeoFossick ${VERSION_NAME} (Android APK)" --notes-file release-notes.md
+            gh release create "$TAG" "$GF" "$OAO" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "GeoFossick + Outdoor Adventure Oz ${VER} (Android APKs)" --notes-file release-notes.md
           fi
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | "\(.name) \(.size) bytes \(.url)")'
-
-      - name: Upload APK as workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: GeoFossick-${{ env.VERSION_NAME }}-apk
-          path: android-apk/GeoFossick-${{ env.VERSION_NAME }}.apk
-          if-no-files-found: error

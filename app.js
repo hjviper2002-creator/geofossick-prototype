@@ -219,14 +219,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261229c'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261229d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261229c'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261229d'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -339,7 +339,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261229c');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261229d');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     /* 20261228d: expansion grid (data/grid/t_*.json, 14 SEQ LGAs + Stanthorpe) joins the core cells for the visible 1 degree tiles; LRU-evicted, no polling */
     if (window.gfGrid) {
@@ -497,7 +497,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261229c').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261229d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -593,7 +593,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261229c'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261229d'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

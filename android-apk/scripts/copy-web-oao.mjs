@@ -14,7 +14,7 @@ const PAGES = 'https://hjviper2002-creator.github.io/geofossick-prototype/';
 
 // App shell + the scripts nav.html loads (statically or lazily, e.g. avoid.js), the shared core and vendor libraries.
 const TOP_FILES = new Set(['nav.html', 'sw.js', 'icon.svg', 'manifest-nav.json', 'attr.js', 'avoid.js', 'nav.js', 'navgo.js', 'navsight.js',
-  'navwhere.js', 'navlive.js', 'photos.js', 'trails.js']);
+  'navwhere.js', 'navroute.js', 'navlive.js', 'photos.js', 'trails.js']);
 // Outdoor Adventure Oz datasets: SEQ bundle + statewide QLD tiles (incl. ride tiles), graded trail packs used by the
 // on-device router, NSW border tenure / POI, official Avoid zones, SEQ LGA outlines. GeoFossick-only geology,
 // vegetation-stress, canopy, hotspot-grid, LiDAR and heritage data are NOT bundled.

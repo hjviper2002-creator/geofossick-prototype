@@ -1,9 +1,9 @@
-/* GeoFossick on-device 1 m LiDAR worker (v=20261229c). Decodes a cached QldDem LERC chunk (vendor/LercDecode.min.js = global Lerc, Esri, Apache-2.0) and computes,
+/* GeoFossick on-device 1 m LiDAR worker (v=20261229d). Decodes a cached QldDem LERC chunk (vendor/LercDecode.min.js = global Lerc, Esri, Apache-2.0) and computes,
    on the phone: hillshade (az 315, alt 45), slope (degrees) and micro-relief (LRM = z - gaussian 10 m) with the GeoFossick depression
    detector (same thresholds as scripts/build_lidar_backfill.py): LRM < -0.4 m, opening, 4-250 m2, elongation <= 2.2,
    score = min(1,depth/2)*.45 + circ*.25 + min(1,max(0,rim)/.5)*.2 + (.1 if 6<=area<=80), keep >= .45.
    Nothing is fetched here: the main thread hands over bytes already in Cache Storage. No pre-baked hillshade or slope is ever stored. */
-importScripts('../vendor/LercDecode.min.js?v=20261229c');
+importScripts('../vendor/LercDecode.min.js?v=20261229d');
 var R = 20037508.342789244;
 function inv(x, y) { return [x / R * 180, 180 / Math.PI * (2 * Math.atan(Math.exp(y / 6378137)) - Math.PI / 2)]; }
 function gauss1(src, dst, W, H, sig, horiz) {

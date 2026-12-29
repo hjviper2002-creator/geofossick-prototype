@@ -1,7 +1,7 @@
-/* Independent Queensland offline download regions. v=20261229c */
+/* Independent Queensland offline download regions. v=20261229d */
 (function(G){
 'use strict';
-const V='20261229c',CACHE='gf-downloads-v1',META='gf-downloads-meta-v1',KEY='gf.downloads.v1',BUDGET=5368709120;
+const V='20261229d',CACHE='gf-downloads-v1',META='gf-downloads-meta-v1',KEY='gf.downloads.v1',BUDGET=5368709120;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mb=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1000)+' KB';

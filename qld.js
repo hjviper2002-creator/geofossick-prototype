@@ -1,7 +1,7 @@
-/* GeoFossick statewide Queensland layers (v=20261229c). Viewport loading only; no polling. */
+/* GeoFossick statewide Queensland layers (v=20261229d). Viewport loading only; no polling. */
 (function(G){
 'use strict';
-const V='20261229c',map=G.map;
+const V='20261229d',map=G.map;
 if(!map)return;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

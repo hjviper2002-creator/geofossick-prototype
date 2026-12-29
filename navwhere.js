@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229c). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229d). Loaded by nav.html ONLY.
    Always-visible search at the top of the map, Google Maps / Waze style:
    - Offline, instantly while typing: coordinates (Decimal Degrees, DMS, DDM via core/search.js parseCoords), the bundled
      Outdoor Adventure Oz place index (waterholes, waterfalls, lookouts, camps, day-use areas, boat ramps, fuel, crags,
@@ -9,7 +9,7 @@
    from the live GPS position (navgo.js). Recent destinations stay on this phone only (localStorage). */
 (function () {
   'use strict';
-  var V = '20261229c';
+  var V = '20261229d';
   var IDX = 'data/nav-seq/where_index.json';
   var PHOTON = 'https://photon.komoot.io/api/';
   var RECENT_KEY = 'oao-where-recent';
@@ -74,17 +74,41 @@
       });
     });
   }
-  function online(q) {
-    var Ls = L();
-    if (navigator.onLine === false || !Ls || !Ls.searchAddress) return Promise.resolve({ results: [], offline: true });
+  /* 20261229d: online answers are ranked by distance from the user (GPS, else the map centre), not by the geocoder's global
+     prominence: '28 Dawn Street' typed near Palmwoods used to jump to Melbourne (Photon's top hit) and route 1,885 km.
+     Nominatim (AU) and Photon run in parallel; if the house number is not mapped anywhere near, the street itself is used. */
+  function here() { var g = window.__navGo, f = g && g.loc && g.loc.fix; return f && f.c ? f.c : centre(); }
+  function km(a, b) { var kx = 111.32 * Math.cos((a[1] + b[1]) / 2 * Math.PI / 180); return Math.hypot((b[0] - a[0]) * kx, (b[1] - a[1]) * 110.574); }
+  function nominatim(q) {
+    var Ls = L(); if (!Ls || !Ls.searchAddress) return Promise.reject(new Error('no geocoder'));
     var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, 8000);
     if (ctl) geoCtl.push(ctl);
-    var nom = Ls.searchAddress(q, { signal: ctl ? ctl.signal : undefined }).then(function (x) { clearTimeout(to); return x; }, function (e) { clearTimeout(to); throw e; });
-    return nom.then(function (res) {
-      var rs = (res.results || []).filter(function (x) { return x.source === 'nominatim'; }).map(function (x) { return { kind: 'addr', label: x.label, sub: '📍 OpenStreetMap Nominatim (ODbL 1.0)', lat: x.lat, lon: x.lon, src: 'nominatim' }; });
-      if (rs.length) return { results: rs };
-      return photon(q).then(function (p) { return { results: p }; }, function () { return { results: [], offline: !!res.offline }; });
-    }, function () { return photon(q).then(function (p) { return { results: p }; }, function () { return { results: [], offline: true }; }); });
+    return Ls.searchAddress(q, { signal: ctl ? ctl.signal : undefined }).then(function (res) {
+      clearTimeout(to);
+      return (res.results || []).filter(function (x) { return x.source === 'nominatim'; }).map(function (x) { return { kind: 'addr', label: x.label, sub: '📍 OpenStreetMap Nominatim (ODbL 1.0)', lat: x.lat, lon: x.lon, src: 'nominatim' }; });
+    }, function (e) { clearTimeout(to); throw e; });
+  }
+  function both(q) {
+    var n = nominatim(q).then(function (r) { return r; }, function () { return null; }), ph = photon(q).then(function (r) { return r; }, function () { return null; });
+    return Promise.all([n, ph]).then(function (x) {
+      var c = here(), rs = merge((x[0] || []).concat(x[1] || []), []);
+      rs.forEach(function (r) { r.km = km(c, [Number(r.lon), Number(r.lat)]); });
+      rs.sort(function (a, b) { return a.km - b.km; });
+      return { results: rs, failed: !x[0] && !x[1] };
+    });
+  }
+  function online(q) {
+    if (navigator.onLine === false || !L() || !L().searchAddress) return Promise.resolve({ results: [], offline: true });
+    var HN = /^\s*\d+[a-z]?(\/\d+)?\s+/i;
+    return both(q).then(function (o) {
+      if (!HN.test(q) || (o.results[0] && o.results[0].km <= 150)) return { results: o.results, offline: o.failed };
+      var street = q.replace(HN, '');
+      return both(street).then(function (o2) {
+        var near = o2.results.filter(function (r) { return r.km <= 150 && (!o.results[0] || r.km < o.results[0].km); });
+        near.forEach(function (r) { r.sub = (r.sub || '') + ' · house number not mapped: street shown'; });
+        return { results: near.concat(o.results).slice(0, 10), offline: o.failed && o2.failed };
+      });
+    });
   }
   function merge(a, b) {
     var out = []; a.concat(b).forEach(function (r) { if (!isFinite(r.lat) || !isFinite(r.lon)) return; if (out.some(function (o) { return Math.abs(o.lat - r.lat) < 0.0005 && Math.abs(o.lon - r.lon) < 0.0005; })) return; out.push(r); });

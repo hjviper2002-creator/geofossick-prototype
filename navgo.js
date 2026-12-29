@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261229b). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261229c). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -18,7 +18,7 @@
    forecast weather. One-tap Alerts toggle: On (banner + voice + chime) / Silent (banner only) / Off (no alerts). */
 (function () {
   'use strict';
-  var V = '20261229b';
+  var V = '20261229c';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -1286,7 +1286,13 @@
     };
   }
   window.gfNavGo = {
-    VERSION: V, locate: locate, recentre: recentre, longPressAt: longPressAt, openDest: openDest, close: closeSheet, directions: directions,
+    VERSION: V, locate: locate, recentre: recentre,
+    showLinkedPin: function () {
+      if (st.nav.on) stopNav();
+      if (st.loc.drive) endDrive();
+      st.loc.follow = false;
+      if (st.dest) closeSheet();
+    }, longPressAt: longPressAt, openDest: openDest, close: closeSheet, directions: directions,
     setTravel: function (t) { if (TRAVEL[t]) { st.travel = t; renderSheet(); } }, select: select, start: startNav, stop: stopNav, setStart: setStart, ensureCams: ensureCams,
     planBetween: function (a, b, label) { setStart(a, 'Route start ' + a[1].toFixed(5) + ', ' + a[0].toFixed(5)); openDest(b, label || null); directions(); },
     routeTo: function (c, label) { openDest(c, label || null); directions(); },

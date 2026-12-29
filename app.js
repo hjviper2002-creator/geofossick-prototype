@@ -9,6 +9,16 @@ const REGIONS = [
   ['Stanthorpe / Granite Belt', [151.93, -28.65], 10.5],
   ['SE Queensland (all)',       [152.5, -27.3], 7],
   ['Tenterfield / NSW corridor', [152.0, -28.93], 10.5], /* 20261216d: about 50 km south of Stanthorpe into NSW */
+  ["Queensland (all)", [145.6, -22.0], 4.3],
+  ["Cairns / Far North", [145.7, -16.88], 10],
+  ["Atherton Tablelands", [145.48, -17.27], 10.5],
+  ["Cape York / Weipa", [142.0, -12.6], 10],
+  ["Charters Towers", [146.26, -20.08], 10.5],
+  ["Anakie / Rubyvale gemfields", [147.74, -23.55], 10.5],
+  ["Longreach", [144.25, -23.44], 10],
+  ["Mount Isa", [139.49, -20.73], 10.5],
+  ["Normanton / Gulf", [141.08, -17.67], 10],
+  ["Rockhampton", [150.51, -23.38], 10],
 ];
 const ATTR_QLD = '© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0';
 /* 20261227a: QLD/NSW government credits are shown by the region-aware credits line (setGov), not per source */
@@ -64,8 +74,8 @@ const OVERLAYS = [
   { id: 're', name: 'Forest Type & Trees (QLD Regional Ecosystems)', kind: 'export', opacity: .5, minzoom: 12.5, noIdentify: true,
     url: arcExport('https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Biota/RegionalEcosystemMapping/MapServer', '7'), svc: 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Biota/RegionalEcosystemMapping/MapServer', idLayers: '2',
     attr: 'Regional ecosystems and broad vegetation groups (c) State of Queensland (Queensland Herbarium), CC BY 4.0' },
-  { id: 'hotspot', name: 'Ranked hotspots', kind: 'hot', hk: 'hotspot', on: true, attr: 'GeoFossick ranked hotspot model (inferred, prototype data)' },
-  { id: 'unworked', name: 'Unworked ground', kind: 'hot', hk: 'unworked', on: true, attr: 'GeoFossick unworked-ground model (inferred, prototype data)' },
+  { id: 'hotspot', name: 'Ranked hotspots (estimates)', kind: 'hot', hk: 'hotspot', on: true, attr: 'GeoFossick ranked hotspot model (inferred, prototype data)' },
+  { id: 'unworked', name: 'Unworked ground (estimates)', kind: 'hot', hk: 'unworked', on: true, attr: 'GeoFossick unworked-ground model (inferred, prototype data)' },
   { id: 'roads', name: 'Roads', kind: 'tile', tileSize: 256, opacity: .85, on: true, url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', attr: 'Esri, HERE, Garmin, (c) OpenStreetMap contributors' },
   { id: 'bh', name: 'GSQ mineral boreholes', kind: 'query', minzoom: 9,
     url: QG + 'GeoscientificInformation/Boreholes/MapServer/6', fields: '*',
@@ -209,14 +219,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261229b'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261229c'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261229b'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261229c'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -249,7 +259,7 @@ const HOT_BY_ID = {};
 const hesc = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hlist = v => { if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = [v]; } } return Array.isArray(v) ? v : (v ? [v] : []); };
 const CONF_COL = { HIGH: '#ff4d4d', MEDIUM: '#ffb000' };
-const CONF_TXT = { HIGH: 'High confidence', MEDIUM: 'Medium confidence' };
+const CONF_TXT = { HIGH: 'High model confidence (estimate)', MEDIUM: 'Medium model confidence (estimate)' };
 function hotLegend() {
   const d = document.createElement('div'); d.id = 'hot-legend';
   d.innerHTML = '<b>Hotspot colour key</b>' + [['#ff4d4d', 'Red', 'high-confidence hotspot'], ['#ffb000', 'Amber', 'medium-confidence hotspot'], ['#d6d6d6', 'Grey', 'low-confidence hotspot'], ['#00e0c6', 'Teal', 'unworked ground: similar geology and signals to productive ground, but no recorded workings']]
@@ -260,7 +270,7 @@ function hotHtml(p) { return '<div class="gf-item">' + hotHtml0(p) + (window.gfE
 // 20261228d lava-flow connectivity (data/lavaflow_connectivity.json): why a flow or creek cell is (or is not) lifted, with source, licence and data_as_of
 function lavaLine(p, s) {
   if (!p.lava_group_id && !(s && s.via)) return '';
-  const head = p.lava_group_id ? 'Lava: ' + hesc(p.lava_group_id) + ' in ' + hesc(p.lava_field) + ' (field grouping inferred; textbook potential, not recorded here). ' : '';
+  const head = p.lava_group_id ? 'Lava: ' + hesc(p.lava_group_id) + (p.lava_field ? ' in ' + hesc(p.lava_field) : '') + ' (field grouping inferred; textbook potential, not recorded here). ' : '';
   if (!s || !s.text) return '<p class="hs-note hs-lava">' + head + '</p>';
   const d = s.delta ? ' <b>+' + s.delta + '</b>' + (s.via ? ' via ' + hesc(s.via) + (s.from_gid ? ' from ' + hesc(s.from_gid) : '') : '') : (s.tenure_guard ? ' (no lift: protected tenure, observe and identify only)' : '');
   return '<p class="hs-note hs-lava" data-lava-via="' + hesc(s.via || '') + '">' + head + 'Connectivity: ' + hesc(s.text) + d + '<br><small class="hs-src">Source: ' + hlist(s.src).map(hesc).join('; ') + ' · Licence: ' + hesc(s.licence || 'CC BY 4.0') + ' · data_as_of ' + hesc(s.data_as_of || '') + ' (MinOcc to July 2020, <span class="gf-stale">stale</span>)</small></p>';
@@ -271,23 +281,46 @@ function vegSig(p) { const J = x => { if (typeof x === 'string') { try { return 
 function vegSig0(p) { let v = p.veg_signal; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } } if (!v || !v.covered) return '';
   return '<p class="hs-note hs-veg">Vegetation stress (weak biogeochemical indicator): ' + (v.delta ? '+' + v.delta + ' from ' + v.n + ' zone' + (v.n === 1 ? '' : 's') + (v.st ? ' (' + hesc(v.st) + ')' : '') + ', ' + v.ha + ' ha; ' + hesc(v.text) : hesc(v.text)) + '. Sentinel-2 scene ' + hesc(v.scene) + ((Date.now() - new Date(v.scene + 'T00:00:00Z').getTime()) / 864e5 > 60 ? ' <span class="gf-stale">⚠ STALE: older than 60 days</span>' : '') + '.</p>'; }
 function hotHtml0(p) {
-  const conf = p.confidence, ct = CONF_TXT[conf] || 'Low confidence', cc = CONF_COL[conf] || '#9a9a9a';
+  const gix = window.gfGrid && gfGrid.indexSync(), sm = gix && gix.meta && gix.meta.sources || {};
+  const sourceNames = hlist(p.src).map(k => sm[k] ? sm[k].name : k);
+  const truth = '<div class="hs-note" data-estimate="1"><b>Estimate:</b> model prediction, not a recorded find. Scores and confidence are model rankings, not measured probabilities.</div>' +
+    (p.access_rule ? '<div class="gf-protect" role="note" data-nodismiss="1" style="border-left:4px solid #d97b00;padding:4px"><b>' + hesc(hlist(p.tenure_verbatim).join('; ') || hlist(p.legal).join('; ')) + '</b><br>' + hesc(p.access_rule) + '</div>' : '') +
+    (p.legal_detail ? '<details class="small"><summary>Land tenure details</summary>' + hlist(p.legal_detail).map(hesc).join('<br>') + '</details>' : '') +
+    (p.confidence_note ? '<div class="small">' + hesc(p.confidence_note) + '</div>' : '') +
+    (p.geology_source ? '<div class="small">Geology input: ' + hesc(p.geology_source) + '</div>' : '') +
+    ((p.source || p.data_as_of) ? '<div class="small">Source: ' + hesc(p.source || sourceNames.join('; ')) + (p.source && sourceNames.length ? ' (' + hesc(sourceNames.join('; ')) + ')' : '') + ' · Licence: ' + hesc(p.licence || 'see source details') + ' · Data as of: ' + hesc(p.data_as_of || '') + '</div>' : '');
+  return truth + hotHtmlBase(p);
+}
+function hotHtmlBase(p) {
+  const conf = p.confidence, ct = CONF_TXT[conf] || 'Low model confidence (estimate)', cc = CONF_COL[conf] || '#9a9a9a';
   const badge = '<span class="hs-badge" style="background:' + cc + '">' + ct + '</span>';
   const kv = rows => '<dl>' + rows.filter(r => r[1] != null && r[1] !== '').map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
   const li = a => '<ul>' + a.map(x => '<li>' + hesc(x) + '</li>').join('') + '</ul>';
   if (p.kind === 'hotspot') {
     const strm = (p.stream ? hesc(p.stream) : 'unnamed watercourse') + (p.stream_order != null ? ' (order ' + p.stream_order + (p.stream_perenniality ? ', ' + hesc(p.stream_perenniality) : '') + ')' : '');
-    return '<h3>Ranked hotspot</h3>' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
+    return '<h3>Ranked hotspot (estimate)</h3>' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
       kv([['Score', p.score], ['Cell', hesc(p.id)], ['Stream', strm], ['Slope / elevation', (p.slope_deg ?? '?') + '° / ' + (p.elev_m ?? '?') + ' m'], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
       '<div class="hs-k">Why it ranked (reasoning signals)</div>' + li(hlist(p.indicators)) + vegSig(p) + (p.cap_note ? '<p class="hs-note">' + hesc(p.cap_note) + '</p>' : '');
   }
-  return '<h3>Unworked ground</h3><span class="hs-badge" style="background:#00b8a2">Teal – unworked</span> ' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
+  return '<h3>Unworked ground (estimate)</h3><span class="hs-badge" style="background:#00b8a2">Teal – unworked</span> ' + badge + '<div class="hs-mat">Likely material: <b>' + hesc(p.material) + '</b></div>' +
     kv([['Similarity', p.similarity], ['Cell', hesc(p.id)], ['Analogue (productive ground)', hesc(p.analogue)], ['Legal workability', hesc(hlist(p.legal).join(' · '))]]) +
     '<div class="hs-k">Why it was flagged (reasoning chain)</div>' + li(hlist(p.chain));
 }
 let hotSheet = null;
 function closeHot() { if (hotSheet) hotSheet.style.display = 'none'; }
 function openHot(props) {
+  if (window.gfGrid && props.some(p => p && p.grid && (p.summary || !p.kind || (p.legal === undefined)))) {
+    Promise.all(props.map(p => {
+      if (!p || !p.grid || p.legal !== undefined) return p;
+      return gfGrid.tile(p.tile || (gfGrid.indexSync().cells.find(r => r[0] === p.id) || [])[7]).then(d => {
+        const f = d.hot.features.find(f => f.properties.id === p.id); return f ? f.properties : p;
+      }).catch(() => p);
+    })).then(openHotNow);
+    return;
+  }
+  return openHotNow(props);
+}
+function openHotNow(props) {
   if (!hotSheet) { hotSheet = document.createElement('div'); hotSheet.id = 'hot-sheet'; document.body.appendChild(hotSheet); }
   hotSheet.innerHTML = '<button type="button" class="x" aria-label="Close hotspot info">&times;</button><div class="hbody">' + props.map(hotHtml).join('<hr>') + '<div class="small">Model-inferred lead, not a recorded find. Mapped ground does not mean permission to fossick: check tenure, landholder and legal workability.</div></div>';
   hotSheet.querySelector('.x').onclick = closeHot; hotSheet.querySelector('.hbody').scrollTop = 0; hotSheet.style.display = 'block';
@@ -306,11 +339,16 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261229b');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261229c');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     /* 20261228d: expansion grid (data/grid/t_*.json, 14 SEQ LGAs + Stanthorpe) joins the core cells for the visible 1 degree tiles; LRU-evicted, no polling */
     if (window.gfGrid) {
-      gfGrid.onChange(fs => { fs.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; }); const all = { type: 'FeatureCollection', features: gj.features.concat(fs) };
+      gfGrid.onChange(fs => { const keep = new Set(gj.features.map(f => f.properties.id)); fs.forEach(f => keep.add(f.properties.id)); const gi = gfGrid.indexSync(), compact = new Map((gi ? gi.cells : []).map(r => [r[0], r]));
+        for (const id of Object.keys(HOT_BY_ID)) if (!keep.has(id)) {
+          const r = compact.get(id);
+          if (r && window.__gfListActive) { const p = { id: r[0], kind: r[1] === 'h' ? 'hotspot' : 'unworked', material: r[2], confidence: r[3], name: r[9] || '', district: r[10] || '', grid: 1, tile: r[7], summary: true }; if (r[1] === 'h') p.score = r[4]; else p.similarity = r[4]; HOT_BY_ID[id] = p; }
+          else delete HOT_BY_ID[id];
+        } fs.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; }); const all = { type: 'FeatureCollection', features: gj.features.concat(fs) };
         OVERLAYS.filter(o => o.kind === 'hot').forEach(o => { map.getSource('ov-' + o.id).setData(all); o.count = all.features.filter(f => f.properties.kind === o.hk).length; const d = document.querySelector('#dot-' + o.id); if (d) d.title = o.count + ' cells loaded'; });
         window.__gridLoaded = gfGrid.loaded(); });
       map.on('moveend', () => gfGrid.viewport(map)); setTimeout(() => gfGrid.viewport(map), 0);
@@ -410,7 +448,7 @@ function activeMineHtml(p) {
     + '<div class="gf-protect gf-private" role="note" data-nodismiss="1">⛔ <b>Active work site: no entry, no fossicking, no trespass.</b> Blasting, haul trucks, pits and unstable faces. NOT a historic or abandoned mine: ask the operator, never enter.</div>'
     + '<div class="small"><b>' + hesc(st) + '</b>' + (p.c ? ' · ' + hesc(p.c) : '') + (loc ? '<br>' + hesc(loc) : '') + '</div>'
     + (more.length ? '<details class="small"><summary>More details</summary><table class="small">' + more.map(r => '<tr><td>' + hesc(r[0]) + '</td><td>' + hesc(String(r[1])) + '</td></tr>').join('') + '</table></details>' : '')
-    + '<div class="gf-loc-attr small">Source: GSQ MinOcc, © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '.</div></div>';
+    + '<div class="gf-loc-attr small">Source: GSQ MinOcc, © State of Queensland, CC BY 4.0. Data as of ' + hesc(m.data_as_of || '2026-12-28') + '. <b>Stale source records: newest GSQ update May 2020.</b> Current operating status may have changed; do not enter.</div></div>';
 }
 /* 20261228b: the press-and-hold / tap info popup scrolls inside itself and the map pans so the whole popup is on screen (it could run 900 px past the bottom of a phone) */
 function fitInfoPopup(pop) {
@@ -443,6 +481,7 @@ async function showInfo(e) {
       const d = await fetchJSON(u); (d.results || []).slice(0, 2).forEach(r => hits.push(`<div class="gf-item"><b>${o.name} – ${r.layerName}</b>${fmt(r.attributes)}${window.gfSrc ? gfSrc(o.id) : ''}</div>`));
     } catch (err) { console.warn('identify', o.id, err.message); }
   }
+  if (window.gfQld) { try { const qi = await window.gfQld.info(e); hits.unshift(...qi); } catch (err) { console.warn('statewide info', err); } }
   let vegH = ''; if (vegP) { vegH = await vegP; } /* 20261228d: Trees here sits near the top of the popup (under any no-entry notice) */
   if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
   infoPopup?.remove();
@@ -458,7 +497,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261229b').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261229c').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -554,7 +593,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261229b'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261229c'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

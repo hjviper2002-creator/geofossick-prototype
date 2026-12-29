@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261229b).
+/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261229c).
    Used by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Coordinate parsing (Decimal Degrees, DMS, DDM): 100% offline, instant.
    - Address / place search: user-triggered on Submit/Enter ONLY (zero background polling or keystroke spam),
@@ -264,7 +264,10 @@
       var m = getMap();
       if (!m || !validBounds(res.lat, res.lon)) return;
       dismissMarker();
-      m.flyTo({ center: [res.lon, res.lat], zoom: (typeof res.zoom === 'number' && isFinite(res.zoom)) ? res.zoom : Math.max(m.getZoom(), 14), duration: 700 });
+      var targetZoom = (typeof res.zoom === 'number' && isFinite(res.zoom)) ? res.zoom : Math.max(m.getZoom(), 14);
+      /* A coordinate link opens directly on its pin: the popup's auto-pan would otherwise interrupt the flight. */
+      if (res.source === 'deeplink') m.jumpTo({ center: [res.lon, res.lat], zoom: targetZoom, bearing: 0, pitch: 0 });
+      else m.flyTo({ center: [res.lon, res.lat], zoom: targetZoom, duration: 700 });
 
       var attrHtml = res.source === 'nominatim' && R
         ? R.formatAttribution(NOMINATIM_ATTR)
@@ -276,6 +279,7 @@
       popDiv.innerHTML =
         '<b>' + esc(res.label) + '</b>' +
         '<div class="gf-loc-coords">' + esc(res.formatted) + '<br><small>' + esc(res.dms || formatDmsPair(res.lat, res.lon)) + '</small></div>' +
+        (res.permission ? "<div class='gf-loc-permission' style='color:#a85f00;font-weight:700;margin-top:6px'>Landholder's or leaseholder's permission needed</div>" : '') +
         '<div class="gf-loc-pop-acts">' +
           (opts.showRouteHere ? '<button type="button" class="gf-loc-act-route">Route here</button>' : '') +
           '<button type="button" class="gf-loc-act-dismiss">Dismiss marker</button>' +
@@ -354,18 +358,112 @@
   /* 20261228a: ?lat=&lng=&z=&label= deep links (index.html and nav.html) -> a selectResult() result */
   function deepLinkResult(d) {
     if (!d || !validBounds(d.lat, d.lon)) return null;
-    return { lat: d.lat, lon: d.lon, zoom: d.zoom, format: 'LINK', formatted: formatCoords(d.lat, d.lon), dms: formatDmsPair(d.lat, d.lon),
+    var r = { lat: d.lat, lon: d.lon, zoom: d.zoom, format: 'LINK', formatted: formatCoords(d.lat, d.lon), dms: formatDmsPair(d.lat, d.lon),
       label: d.label ? String(d.label) : 'Linked location (' + formatCoords(d.lat, d.lon) + ')', source: 'deeplink' };
+    if (d.permission) r.permission = true;
+    return r;
   }
   function readDeepLink(search) {
     var q = new URLSearchParams(search == null ? location.search : search);
     var lat = parseFloat(q.get('lat')), lon = parseFloat(q.get('lng') || q.get('lon') || q.get('long')), z = parseFloat(q.get('z') || q.get('zoom'));
     if (!isFinite(lat) || !isFinite(lon) || !validBounds(lat, lon)) return null;
-    return { lat: lat, lon: lon, zoom: isFinite(z) ? Math.max(3, Math.min(19, z)) : 14, label: (q.get('label') || '').slice(0, 80) };
+    var d = { lat: lat, lon: lon, zoom: isFinite(z) ? Math.max(3, Math.min(19, z)) : 14, label: (q.get('label') || '').slice(0, 80) };
+    if (q.get('access') === 'permission') d.permission = true;
+    return d;
+  }
+
+  /* 20261229c: Android app links, delivered by @capacitor/app on cold and warm starts. */
+  function parseAppUrl(raw) {
+    if (typeof raw !== 'string' || raw.length > 4096) return null;
+    var u;
+    try { u = new URL(raw); } catch (_) { return null; }
+    if (u.username || u.password || u.port) return null;
+    var page = null;
+    if ((u.protocol === 'geofossick:' || u.protocol === 'outdooradventureoz:') && u.hostname === 'pin' && (u.pathname === '' || u.pathname === '/')) {
+      page = u.protocol === 'outdooradventureoz:' ? 'nav.html' : 'index.html';
+    } else if (u.protocol === 'https:' && u.hostname === 'hjviper2002-creator.github.io') {
+      if (u.pathname === '/geofossick-prototype/index.html') page = 'index.html';
+      else if (u.pathname === '/geofossick-prototype/nav.html') page = 'nav.html';
+    }
+    if (!page) return null;
+    var q = u.searchParams, numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+    var lon = q.get('lng') || q.get('lon') || q.get('long');
+    if (!numeric.test(q.get('lat') || '') || !numeric.test(lon || '')) return null;
+    var d = readDeepLink(u.search);
+    if (!d) return null;
+    if ((page === 'nav.html' || G.__OAO_STANDALONE) && (d.lat < -45 || d.lat > -9 || d.lon < 112 || d.lon > 155)) return null;
+    return { page: page, data: d };
+  }
+
+  function initNativeLinks() {
+    var cap = G.Capacitor;
+    if (!cap || typeof document === 'undefined') return;
+    try { if (typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) return; } catch (_) { return; }
+    var app = cap.Plugins && cap.Plugins.App;
+    if (!app || typeof app.addListener !== 'function' || typeof app.getLaunchUrl !== 'function') return;
+    var here = location.pathname.split('/').pop() || 'index.html';
+    if (!/^(index|nav|log|weather)\.html$/.test(here)) return;
+    var KEY = 'gf-native-launch-consumed', seq = 0, warm = false, memoryConsumed = false;
+
+    function consumed() {
+      try { return memoryConsumed || sessionStorage.getItem(KEY) === '1'; } catch (_) { return memoryConsumed; }
+    }
+    function consume() {
+      memoryConsumed = true;
+      try { sessionStorage.setItem(KEY, '1'); } catch (_) {}
+    }
+    function open(raw) {
+      var link = parseAppUrl(raw);
+      if (!link) return;
+      var mine = ++seq, target = G.__OAO_STANDALONE ? 'nav.html' : link.page, nav = target === 'nav.html';
+      var r = deepLinkResult(link.data);
+      if (!r) return;
+      if (here !== target) {
+        var q = new URLSearchParams({ lat: String(r.lat), lng: String(r.lon), z: String(r.zoom) });
+        if (link.data.label) q.set('label', link.data.label);
+        if (link.data.permission) q.set('access', 'permission');
+        location.assign(target + '?' + q.toString());
+        return;
+      }
+      (function apply(n) {
+        if (mine !== seq) return;
+        var ctl = nav ? G.__navLocSearch : G.__gfLocSearch;
+        var ready = nav ? G.__navReady : (G.__ready && G.__hubsReady);
+        if ((!ctl || !ready) && n < 300) { setTimeout(function () { apply(n + 1); }, 100); return; }
+        if (!ctl) return;
+        if (!nav) {
+          if (location.hash !== '#map') {
+            history.replaceState(null, '', location.pathname + location.search + '#map');
+            G.dispatchEvent(new HashChangeEvent('hashchange'));
+          }
+          if (typeof G.closePanel === 'function') G.closePanel();
+          var me = document.getElementById('map');
+          if (me && me.scrollIntoView) me.scrollIntoView({ block: 'start' });
+          ctl.selectResult(r);
+          G.__gfDeepLink = link.data; G.__gfDeepLinkPinned = r;
+        } else {
+          if (G.gfNavGo && typeof G.gfNavGo.showLinkedPin === 'function') G.gfNavGo.showLinkedPin();
+          ctl.selectResult(r);
+          G.__navDeepLink = link.data;
+          G.__navDeepLinkPinned = { lat: r.lat, lon: r.lon, zoom: r.zoom, label: link.data.label };
+        }
+      })(0);
+    }
+    try {
+      app.addListener('appUrlOpen', function (e) {
+        if (e && e.url) { warm = true; consume(); open(e.url); }
+      });
+    } catch (_) {}
+    Promise.resolve().then(function () { return app.getLaunchUrl(); }).then(function (launch) {
+      var done = consumed();
+      consume();
+      if (!done && !warm && launch && launch.url) open(launch.url);
+    }).catch(function () {});
   }
 
   var locApi = {
-    VERSION: (R && R.VERSION) || '20261229b',
+    parseAppUrl: parseAppUrl,
+    VERSION: (R && R.VERSION) || '20261229c',
     deepLinkResult: deepLinkResult,
     readDeepLink: readDeepLink,
     NOMINATIM_ATTR: NOMINATIM_ATTR,
@@ -377,6 +475,7 @@
     mount: mount
   };
   G.gfLocSearch = locApi;
+  initNativeLinks();
   if (!G.gfSearch) G.gfSearch = locApi;
   else Object.assign(G.gfSearch, locApi);
 })(typeof window !== 'undefined' ? window : globalThis);

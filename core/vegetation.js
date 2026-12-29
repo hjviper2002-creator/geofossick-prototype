@@ -1,4 +1,4 @@
-/* GeoFossick Tree Canopy Height + Forest Type & Trees (QLD Regional Ecosystems) (v=20261229b)
+/* GeoFossick Tree Canopy Height + Forest Type & Trees (QLD Regional Ecosystems) (v=20261229c)
    CANOPY: data/canopy/{z}/{x}/{y}.png (z12-14) built by scripts/build_canopy_height.py from the High Resolution Canopy Height Maps by
    WRI and Meta (alsgedi_global_v6_float, 1.2 m, CC BY 4.0, source imagery (c) Maxar). Palette index = canopy top height in whole metres,
    so heights are read straight back from the pixel on the phone (no server, no network beyond the same-origin tile).
@@ -10,7 +10,7 @@
    No polling: nothing loads until a layer is switched on or a spot is pressed. */
 (function (G) {
   'use strict';
-  var V = '20261229b';
+  var V = '20261229c';
   var RE_SVC = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Biota/RegionalEcosystemMapping/MapServer';
   var TERR = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
   var CAN_BOUNDS = [151.85, -28.75, 153.00, -26.10];

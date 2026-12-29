@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261229b).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261229c).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261229b';
+  var V = '20261229c';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -102,6 +102,7 @@
   var dlLat = parseFloat(params.get('lat')), dlLon = parseFloat(params.get('lng') || params.get('lon') || params.get('long'));
   var dlZoom = parseFloat(params.get('z') || params.get('zoom'));
   var deepLink = (isFinite(dlLat) && isFinite(dlLon) && dlLat >= -45 && dlLat <= -9 && dlLon >= 112 && dlLon <= 155) ? { lat: dlLat, lon: dlLon, zoom: isFinite(dlZoom) ? Math.max(3, Math.min(19, dlZoom)) : 14, label: (params.get('label') || '').slice(0, 80) } : null;
+  if (deepLink && params.get('access') === 'permission') deepLink.permission = true;
   window.__navDeepLink = deepLink;
   var startLat = deepLink ? deepLink.lat : -26.69;
   var startLon = deepLink ? deepLink.lon : 152.96;

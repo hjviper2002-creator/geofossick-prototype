@@ -1,13 +1,13 @@
-/* GeoFossick hotspot LIST side panel (v=20261229b).
+/* GeoFossick hotspot LIST side panel (v=20261229c).
    Lists all ranked hotspot + unworked cells grouped by area (areaOf reused from search.js via window.gfAreaOf).
    Labels come from data/hotspot_list.json (built by scripts/build_list_labels.py from names in the data). Offline: bundled data only.
    Uses app.js globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hesc) and search.js globals (gfSearch, gfAreaOf, gfAreas). */
 (function () {
-  const V = '20261229b';
+  const V = '20261229c';
   const esc = s => (typeof hesc === 'function' ? hesc(s) : String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])));
   const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['other', 'Other (surrounding areas)']];
+  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['seq', 'South East Queensland (other)'], ['widebay', 'Wide Bay & Burnett'], ['darling', 'Darling Downs & South West (approximate)'], ['central', 'Central Queensland & Mackay (approximate)'], ['north', 'North & Far North Queensland (approximate)'], ['nw', 'North West & Gulf (approximate)'], ['other', 'Other areas']];
   function areaOf(lon, lat) {
     if (typeof window.gfAreaOf === 'function') return window.gfAreaOf(lon, lat);
     if (window.gfNSW && window.gfNSW.inCorridor([lon, lat])) return 'nsw'; /* 20261216d: NSW side via the Tenterfield LGA polygon */
@@ -66,7 +66,7 @@
   async function loadCentres() {
     const gj = await fetch('data/hotspots.geojson?v=' + V).then(r => r.json());
     gj.features.forEach(f => { const r = f.geometry.coordinates[0], n = r.length - 1; let x = 0, y = 0; r.slice(0, n).forEach(q => { x += q[0]; y += q[1]; }); centres[f.properties.id] = [x / n, y / n]; HOT_BY_ID[f.properties.id] = HOT_BY_ID[f.properties.id] || f.properties; });
-    if (window.gfGrid) { try { await gfGrid.index(); gfGrid.rows().forEach(x => { centres[x.p.id] = x.c; HOT_BY_ID[x.p.id] = HOT_BY_ID[x.p.id] || x.p; }); } catch (e) { console.warn('grid list', e.message); } }
+    window.__gfListActive = true; if (window.gfGrid) { try { await gfGrid.index(); gfGrid.rows().forEach(x => { centres[x.p.id] = x.c; HOT_BY_ID[x.p.id] = HOT_BY_ID[x.p.id] || x.p; }); } catch (e) { console.warn('grid list', e.message); } }
   }
   function rank() {
     const all = Object.keys(centres).map(id => ({ id, p: HOT_BY_ID[id], c: centres[id] })).filter(x => x.p);
@@ -86,12 +86,15 @@
     const p = x.p, lab = LABELS[x.id] ? LABELS[x.id].name : (p.name || x.id);
     const m = mats ? (mats.has(p.material) ? ' lp-match' : ' lp-nomatch') : '';
     const val = x.hot ? 'Score ' + (p.score != null ? Number(p.score).toFixed(3) : '?') : 'Similarity ' + (p.similarity != null ? Number(p.similarity).toFixed(2) : '?');
-    const conf = x.hot ? ({ HIGH: 'High', MEDIUM: 'Medium' }[p.confidence] || 'Low') + ' confidence' : 'Unworked ground';
+    const conf = x.hot ? ({ HIGH: 'High', MEDIUM: 'Medium' }[p.confidence] || 'Low') + ' model confidence (estimate)' : 'Unworked ground';
     return '<button type="button" class="lp-e' + m + (x.hot ? '' : ' lp-unw') + '" data-id="' + esc(x.id) + '">' +
       '<span class="lp-rk">#' + x.rank + '</span><i class="lp-sw" style="background:' + swatch(p) + '" title="' + conf + '"></i>' +
       '<span class="lp-t"><span class="lp-n">' + esc(lab) + ' · ' + esc(p.material) + (mats && mats.has(p.material) ? ' <em class="lp-m">✓ search match</em>' : '') + '</span>' +
       '<span class="lp-s">' + (x.hot ? '' : 'Unworked · ') + esc(conf === 'Unworked ground' ? '' : conf + ' · ') + val + ' · overall #' + x.overall + (x.hot ? ' of hotspots' : ' of unworked') + '</span></span></button>';
   }
+  const listLimits = {};
+  function listLimit(k, t) { return listLimits[k + ':' + t] || 100; }
+  function moreButton(k, t, n) { return '<button type="button" class="lp-more" data-list-more="' + esc(k + ':' + t) + '">Show more (' + listLimit(k, t) + ' of ' + n + ' shown)</button>'; }
   function render() {
     if (!panel) return;
     panel.querySelectorAll('.lp-chips button').forEach(b => { const on = b.dataset.f === filter; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -99,7 +102,7 @@
     if (!cells.length) { body.innerHTML = '<div class="small">Loading hotspot data…</div>'; return; }
     const mats = searchMats();
     const scroll = body.scrollTop;
-    let html = '';
+    let html = '<div class="small">All listed hotspots and unworked cells are estimates. Each area initially shows its highest-ranked entries; use Show more to see the rest.</div>';
     if (mats) html += '<div class="lp-srch small">Search active: <b>' + esc(searchLabel()) + '</b>. Matching entries are marked ✓.</div>';
     const nh = cells.filter(x => x.hot).length, nu = cells.length - nh;
     html += '<div class="lp-tot small">' + nh + ' ranked hotspots · ' + nu + ' unworked cells. Rank is within each area (hotspots by score, unworked by similarity).</div>';
@@ -110,12 +113,13 @@
       const st = lsGet('gf-list-grp-' + k); const isOpen = st === null ? true : st === '1';
       const cnt = (filter !== 'unworked' ? hs.length + ' hotspot' + (hs.length === 1 ? '' : 's') : '') + (filter === 'all' ? ' · ' : '') + (filter !== 'hotspot' ? us.length + ' unworked' : '');
       html += '<details class="lp-g" data-g="' + k + '"' + (isOpen ? ' open' : '') + '><summary>' + esc(n) + ' <span>' + cnt + '</span></summary>' +
-        hs.map(x => entry(x, mats)).join('') + (hs.length && us.length ? '<div class="lp-sep small">Unworked ground</div>' : '') + us.map(x => entry(x, mats)).join('') +
+        hs.slice(0, listLimit(k, 'h')).map(x => entry(x, mats)).join('') + (hs.length > listLimit(k, 'h') ? moreButton(k, 'h', hs.length) : '') + (hs.length && us.length ? '<div class="lp-sep small">Unworked ground</div>' : '') + us.slice(0, listLimit(k, 'u')).map(x => entry(x, mats)).join('') + (us.length > listLimit(k, 'u') ? moreButton(k, 'u', us.length) : '') +
         (g.length ? '' : '<div class="small lp-none">None in this filter.</div>') + '</details>';
     });
     body.innerHTML = html + (window.gfSrc ? gfSrc(['hotspot', 'unworked']) : ''); body.scrollTop = scroll;
     body.querySelectorAll('details.lp-g').forEach(d => d.addEventListener('toggle', () => lsSet('gf-list-grp-' + d.dataset.g, d.open ? '1' : '0')));
     body.querySelectorAll('.lp-e').forEach(b => b.addEventListener('click', () => go(b.dataset.id)));
+    body.querySelectorAll('[data-list-more]').forEach(b => b.addEventListener('click', () => { const key = b.dataset.listMore; listLimits[key] = (listLimits[key] || 100) + 100; render(); }));
   }
 
   // ---------- hints / navigation ----------

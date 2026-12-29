@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261229b). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20261229c). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261229b', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20261229c', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -220,8 +220,8 @@ var SECS=[['hot','1','Predicted hotspots',secHot,function(){return 'model run 20
   ['geo','2','Geology',secGeo,function(){return 'GSQ '+liveAsOf('geo');}],
   ['occ','3a','Mineral occurrences (MinOcc)',secOcc,function(){return stale('GSQ newest update '+MINOCC_NEWEST+', stale');},function(){return last.occ.length;}],
   ['hyd','3b','Creeks (no depth or flow data)',secHydro,function(){return liveAsOf('hydro');}],
-  ['ten','3c','Tenure and Avoid',function(){return secAvoid()+secTenure();},function(){return 'Avoid bundle 2026-12-12 · tenure '+liveAsOf('parks');}],
-  ['mines','3d','Abandoned mines and shafts',secMines,function(){return 'AMP bundle 2026-12-11';},function(){return last.mines.amp.length+last.mines.lid.length;}],
+  ['ten','3c','Tenure and Avoid',function(){return secAvoid()+secTenure();},function(){return 'Avoid bundle 2026-12-12; Queensland additions 2026-12-29 · tenure '+liveAsOf('parks');}],
+  ['mines','3d','Abandoned mines and shafts',secMines,function(){return 'AMP bundle 2026-12-11; Queensland additions 2026-12-29';},function(){return last.mines.amp.length+last.mines.lid.length;}],
   ['lid','3e','LiDAR and terrain',secLidar,function(){return 'LiDAR 2015, footprints 2026-12-11';}],
   ['finds','3f','Your finds nearby',secFinds,function(){return 'your log on this phone';},function(){return last.finds?last.finds.length:null;}],
   ['fos','3g','Fossils (recorded and predicted)',secFos,function(){return 'GSQ, PBDB, GBIF records bundled 2026-12-16';},function(){return last.ex?fosAll().length:null;}],
@@ -239,7 +239,7 @@ function renderNow(){if(!panel||!last)return false;var R=last,A=R.area,body=pane
   if(!body.querySelector('.ar-verdict')){body.innerHTML='<div class="ar-verdict" role="status"></div><div class="ar-sum"></div><div class="ar-sheet" hidden></div>'+SECS.map(function(s){return (s[0]==='occ'?'<h3 class="ar-h3">3 Associated information</h3>':'')+'<details class="ar-sec" data-sec="'+s[0]+'"'+(openSecs[s[0]]?' open':'')+(s[6]&&!s[6]()?' hidden':'')+'><summary></summary><div class="ar-sb"></div></details>';}).join('');
     body.querySelectorAll('details.ar-sec').forEach(function(d){d.addEventListener('toggle',function(){openSecs[d.dataset.sec]=d.open;renderSec(d);});});}
   body.querySelector('.ar-verdict').textContent=verdict();
-  body.querySelector('.ar-sum').innerHTML=(A.kind==='drawn'?'Drawn area ('+(A.ring.length-1)+' corners)':'Map on screen')+' · '+(A.km2<10?r1(A.km2):Math.round(A.km2))+' km² · '+(navigator.onLine?'online':stale('offline: bundled and saved data only'))+(flatNote?' · '+esc(flatNote):'')+(window.__areaWorker?' · worked out off the main thread':'');
+  body.querySelector('.ar-sum').innerHTML=(A.kind==='drawn'?'Drawn area ('+(A.ring.length-1)+' corners)':'Map on screen')+' · '+(A.km2<10?r1(A.km2):Math.round(A.km2))+' km² · '+(navigator.onLine?'online':stale('offline: bundled and saved data only'))+(flatNote?' · '+esc(flatNote):'')+(window.__areaWorker?' · worked out off the main thread':'')+((R.qldMissing||0)+((R.ex&&R.ex.statewide&&R.ex.statewide.missing)||0)?'<div class="hb-warn" role="note"><b>Partial results:</b> some data tiles were not loaded because the area is too large or the data are unavailable. Draw a smaller area or reconnect. Missing records do not mean absence.</div>':'');
   body.querySelectorAll('details.ar-sec').forEach(function(d){d.querySelector('summary').innerHTML=head(SECS.find(function(x){return x[0]===d.dataset.sec;}));});window.__areaRendered=(window.__areaRendered||0)+1;return true;}
 /* item 8: data updates are coalesced into one animation frame, and at most one open section body is rebuilt per frame,
    so the map keeps drawing while results arrive */
@@ -291,7 +291,7 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
   return pre.then(function(note){if(my!==seq)return;flatNote=note;if(!A)A=screenArea();shown={};
     return Promise.all([readFinds().catch(function(){return null;}),lith().catch(function(){return null;})]).then(function(x){var F=x[0];
       return core('compute',A,{finds:F||[],optIn:optIn(),nearKm:NEAR_KM}).then(function(c){if(my!==seq)return;
-        last={area:A,at:Date.now(),hot:c.hot,unworked:c.unworked,occ:c.occ,mines:c.mines,avoid:c.avoid,lidar:c.lidar,cellT:c.cellT,finds:F===null?null:c.finds,adj:c.adj,useAdj:!!c.adj,adjBy:{},areaMinerals:c.areaMinerals||[],hotMinerals:c.hotMinerals||{},totalConfirmedQld:c.totalConfirmedQld||261,minFilter:null,minShowAll:false,terrain:A.km2>MAX_ONLINE_KM2?'big':undefined,on:{}};
+        last={qldMissing:c.qldMissing||0,area:A,at:Date.now(),hot:c.hot,unworked:c.unworked,occ:c.occ,mines:c.mines,avoid:c.avoid,lidar:c.lidar,cellT:c.cellT,finds:F===null?null:c.finds,adj:c.adj,useAdj:!!c.adj,adjBy:{},areaMinerals:c.areaMinerals||[],hotMinerals:c.hotMinerals||{},totalConfirmedQld:c.totalConfirmedQld||261,minFilter:null,minShowAll:false,terrain:A.km2>MAX_ONLINE_KM2?'big':undefined,on:{}};
         (c.adj||[]).forEach(function(a){last.adjBy[a.id]=a;});var R=last;window.gfArea.last=R;outline(A);render('all');
         var tp=R.terrain===undefined?core('terrain',A,window.GF_DEM_1M||null).then(function(t){if(R!==last)return;R.terrain=t;render(['lid']);},function(){if(R!==last)return;R.terrain=null;render(['lid']);}):Promise.resolve();
         var keys=['geo','struct','hydro','parks','mten','dcdb'],small=A.km2<=MAX_ONLINE_KM2;
@@ -304,7 +304,7 @@ function search(A){ensurePanel();open();var my=++seq;SEL=null;if(window.gfPins)g
         return Promise.all([tp,op,mp]).then(flushed).then(function(){pinsFlush();if(R===last)window.__areaDone=R.at;return R;});});});
   }).catch(function(e){panel.querySelector('.ar-body').innerHTML='<div class="hb-warn">Could not rate this area ('+esc(e&&e.message||e)+').</div>';});}
 
-/* ===================== v=20261229b: map-first display ===================== */
+/* ===================== v=20261229c: map-first display ===================== */
 var PIN_N=30,FOS_N=20,VEG_N=15,MAX_GEOM_KM2=400,VEG_LIVE_KM2=150,SEL=null;
 var QLD_RULES='https://www.qld.gov.au/recreation/activities/areas-facilities/fossicking/rules/responsibilities';
 function areamap(){return window.gfPins?Promise.resolve():script('areamap.js?v='+V);}

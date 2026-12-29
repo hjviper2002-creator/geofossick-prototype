@@ -1,5 +1,5 @@
 /* GeoFossick — DrillResults-inspired 3D Deep-Dive Mode, Interactive Cross-Section Slice
-   & 3D Weather Aesthetic (v=20261229b).
+   & 3D Weather Aesthetic (v=20261229c).
    - Preserves the 2D Survey Sheet map as default; 3D Deep-Dive opens on demand.
    - 60 fps hardware-accelerated MapLibre GL terrain + lightweight canvas cross-section & wind streamlines.
    - Zero background polling: weather fetches only when user toggles 3D Weather or clicks Refresh.
@@ -7,7 +7,7 @@
 (function (G) {
   'use strict';
 
-  var VERSION = '20261229b';
+  var VERSION = '20261229c';
   var state = {
     active: false,
     orbiting: false,
@@ -64,6 +64,7 @@
       fetchJsonSafe('data/veins.geojson' + q)
     ]).then(function (res) {
       state.datasets = {
+        coreHotspots: (res[2] && res[2].features) || [],
         boreholes: (res[0] && res[0].features) || [],
         minocc: (res[1] && res[1].features) || [],
         hotspots: ((res[2] && res[2].features) || []).concat(window.gfGrid ? window.gfGrid.features() : []),
@@ -262,11 +263,11 @@
       var depth = Number(p.total_depth_driller || p.total_depth_logger || 0);
       pushPt(c, 'borehole',
         p.bore_name || ('Borehole ' + (p.bore_no || p.borehole_pid || '')),
-        (p.bore_type || 'Borehole') + (depth ? ' · ' + depth + ' m TD' : '') + (p.held ? ' · ' + p.held : ''),
+        (p.bore_type || 'Borehole') + (depth ? ' · ' + depth + ' m TD' : ' · depth not recorded (drawn length is schematic)') + (p.held ? ' · ' + p.held : ''),
         depth || 85,
         'GSQ Boreholes MapServer (State of Queensland)',
         'CC BY 4.0',
-        ds.bhAsOf,
+        p.statewide3d ? '2026-12-29' : ds.bhAsOf,
         p.qdex_data_link || 'https://www.data.qld.gov.au/dataset/queensland-borehole-series'
       );
     });
@@ -279,7 +280,7 @@
         45,
         'GSQ Mineral Occurrences (MinOcc, State of Queensland)',
         'CC BY 4.0',
-        '2026-12-11',
+        p.statewide3d ? '2026-12-29 (stale: newest records July 2020)' : '2026-12-11',
         'https://www.data.qld.gov.au/dataset/queensland-coal-petroleum-mineral-occurrence-series'
       );
     });
@@ -288,11 +289,11 @@
       var c = featureCentroid(f), p = f.properties || {};
       pushPt(c, 'hotspot',
         (p.material || 'Hotspot') + ' (' + (p.id || '') + ')',
-        'Confidence: ' + (p.confidence || '—') + ' · Score ' + (p.score != null ? Number(p.score).toFixed(2) : '—') + (p.stream ? ' · ' + p.stream : ''),
+        'Estimate · model confidence: ' + (p.confidence || '—') + ' · Score ' + (p.score != null ? Number(p.score).toFixed(2) : '—') + (p.stream ? ' · ' + p.stream : ''),
         25,
         'GeoFossick Composite Hotspot Model (GSQ geology + MinOcc + terrain)',
         'Derived product · Inputs CC BY 4.0',
-        '2026-12-20',
+        p.data_as_of || '2026-12-20',
         ''
       );
     });
@@ -574,7 +575,7 @@
     var meta = document.getElementById('gf-sl-meta');
     if (meta) {
       meta.textContent = 'Azimuth ' + String(state.azimuth).padStart(3, '0') + '° · ' +
-        state.spanKm.toFixed(1) + ' km · ' + state.projected.length + ' intercept' + (state.projected.length === 1 ? '' : 's');
+        state.spanKm.toFixed(1) + ' km · ' + state.projected.length + ' mapped feature' + (state.projected.length === 1 ? '' : 's') + ' · Schematic cross-section: hotspots are estimates; depths are unknown for surface mineral records and hotspots.' + (state.datasets && state.datasets.statewideMissing ? ' Some statewide data could not be loaded.' : '');
     }
     var chips = document.getElementById('gf-sl-chips');
     if (chips) {
@@ -923,7 +924,41 @@
     m.easeTo({ center: c, zoom: targetZoom, pitch: state.tiltHigh ? 74 : 62, bearing: -26, duration: 750 });
 
     ensureDatasets().then(function (ds) {
-      if (!state.active) return;
+      if (!window.gfQld) return ds;
+      var bb = [c[0] - 0.12, c[1] - 0.10, c[0] + 0.12, c[1] + 0.10];
+      if (!ds.base) ds.base = { boreholes: ds.boreholes, minocc: ds.minocc, hotspots: ds.coreHotspots || [], veins: ds.veins };
+      return window.gfQld.query(['boreholes','boreholes_core','minocc','veins'], bb).then(function (q) {
+        var grid = window.gfGrid ? window.gfGrid.loadBBox(bb) : Promise.resolve([]);
+        return grid.then(function (ts) {
+          if (state.center !== c) return ds;
+          var base = ds.base;
+          function merge(original, added, key) {
+            var out = original.slice(), seen = new Set(original.map(key));
+            added.forEach(function (f) { var k = key(f); if (!seen.has(k)) { seen.add(k); out.push(f); } });
+            return out;
+          }
+          var mark = function (fs) { return (fs || []).map(function (f) { return { type: f.type, geometry: f.geometry, properties: Object.assign({}, f.properties, { statewide3d: true }) }; }); };
+          var pt = function (f) { return f.geometry.type + ':' + (f.geometry.type === 'Point' ? f.geometry.coordinates.map(function (v) { return Number(v).toFixed(4); }).join(',') : JSON.stringify(f.geometry.coordinates[0])); };
+          ds.boreholes = merge(base.boreholes, mark((q.boreholes || []).concat(q.boreholes_core || [])), function (f) { return f.properties.bore_no != null ? String(f.properties.bore_no) : pt(f); });
+          ds.minocc = merge(base.minocc, mark(q.minocc), function (f) { return f.properties.site_no != null ? String(f.properties.site_no) : pt(f); });
+          var vs = [];
+          mark(q.veins).forEach(function (f) {
+            var g = f.geometry, lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+            lines.forEach(function (l) { vs.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: l }, properties: Object.assign({}, f.properties, { kind: 'mapped', desc: f.properties.id_desc || 'Dyke or vein' }) }); });
+          });
+          ds.veins = merge(base.veins, vs, pt);
+          var hs = []; ts.forEach(function (t) { hs = hs.concat(t.hot.features); });
+          ds.hotspots = merge(base.hotspots, hs, function (f) { return String(f.properties.id); });
+          ds.statewideMissing = false;
+          return ds;
+        });
+      }).catch(function (e) {
+        console.warn('3D statewide data', e);
+        ds.statewideMissing = true;
+        return ds;
+      });
+    }).then(function (ds) {
+      if (!state.active || state.center !== c) return;
       var nearby = collectNearbyIntercepts(ds, c, 8.0);
       install3DLayers(nearby);
       toggleSlice(true);

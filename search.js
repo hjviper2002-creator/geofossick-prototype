@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261229b';
+  const V = '20261229c';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -50,15 +50,25 @@
   ];
   const PRIMARY = {}; GROUPS.forEach(g => g.items.forEach(i => { if (!PRIMARY[i]) PRIMARY[i] = g; }));
   // approximate area boxes (lon/lat) for grouping results
-  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['other', 'Other (surrounding areas)']];
+  const AREAS = [['sc', 'Sunshine Coast'], ['gym', 'Gympie'], ['mary', 'Mary Valley'], ['stan', 'Stanthorpe / Granite Belt'], ['nsw', 'Tenterfield / NSW corridor'], ['seq', 'South East Queensland (other)'], ['widebay', 'Wide Bay & Burnett'], ['darling', 'Darling Downs & South West (approximate)'], ['central', 'Central Queensland & Mackay (approximate)'], ['north', 'North & Far North Queensland (approximate)'], ['nw', 'North West & Gulf (approximate)'], ['other', 'Other areas']];
   function areaOf(lon, lat) {
-    if (window.gfNSW && window.gfNSW.inCorridor([lon, lat])) return 'nsw'; /* 20261216d: NSW side via the Tenterfield LGA polygon */
-    if (lat <= -28.95) return 'nsw'; /* fallback: approximate border latitude near Wallangarra */
-    if (lat <= -28.2) return 'stan';
-    if (lat >= -26.33 && lat <= -25.9 && lon >= 152.4 && lon < 152.85) return 'gym';
-    if (lat < -26.33 && lat >= -26.68 && lon >= 152.4 && lon < 152.82) return 'mary';
-    if (lat <= -26.25 && lat >= -27.0 && lon >= 152.82 && lon <= 153.25) return 'sc';
-    return 'other';
+    if (window.gfNSW && window.gfNSW.inCorridor([lon, lat])) return 'nsw';
+    if (lon >= 151.4 && lat <= -25.9) {
+      if (lat <= -28.95) return 'nsw';
+      if (lat <= -28.2 && lon <= 152.7) return 'stan';
+      if (lat >= -26.33 && lat <= -25.9 && lon >= 152.4 && lon < 152.85) return 'gym';
+      if (lat < -26.33 && lat >= -26.68 && lon >= 152.4 && lon < 152.82) return 'mary';
+      if (lat <= -26.25 && lat >= -27.0 && lon >= 152.82 && lon <= 153.25) return 'sc';
+      if (lon >= 152.2 && lat < -26.33) return 'seq';
+    }
+    if (lon < 137.9 || lon > 153.7 || lat < -29.2 || lat > -9) return 'other';
+    if (lat < -28.95) return lon >= 151 ? 'nsw' : 'other';
+    if (lon < 143.5 && lat > -23) return 'nw';
+    if (lat > -20) return 'north';
+    if (lon >= 150.3 && lat < -24.3 && lat >= -27 && !(lon < 151.4 && lat < -26.5)) return 'widebay';
+    if (lat >= -26.0) return 'central';
+    if (lon >= 152.2) return 'seq';
+    return 'darling';
   }
   const km = (a, b) => { const R = 6371, t = Math.PI / 180, dl = (b[1] - a[1]) * t, dn = (b[0] - a[0]) * t; const x = Math.sin(dl / 2) ** 2 + Math.cos(a[1] * t) * Math.cos(b[1] * t) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
   const $ = id => document.getElementById(id);
@@ -83,7 +93,7 @@
     for (const i in ITEMS) { const e = mk(i, ITEMS[i].label, 'item', [i], PRIMARY[i]); if (e.occ.length + e.cells.length) ENTRIES.push(e); }
   }
   const byId = id => ENTRIES.find(e => e.id === id) || QLD_ENTRIES.find(e => e.id === id);
-  const sub = (e, bb) => e.kind === 'qld' ? (e.qld.group + (e.qld.status === 'unconfirmed' ? ' · unconfirmed in QLD' : e.qld.status === 'lower_confidence' ? ' · lower confidence' : (() => { const vc = viewCounts(e, bb); const tot = vc.occ + vc.cells; return tot ? ' · ' + tot + ' in current view' : (e.occ.length + e.cells.length ? ' · ' + (e.occ.length + e.cells.length) + ' in SEQ data' : ' · elsewhere in QLD'); })()) + (e.qld.top50_rank ? ' · Top-50 #' + e.qld.top50_rank : '')) : e.kind === 'bore' ? 'GSQ borehole ' + e.p.bore_no + ' · ' + String(e.p.bore_type || '').toLowerCase() + (e.p.total_depth_driller != null ? ' · ' + e.p.total_depth_driller + ' m' : '') : (e.kind === 'group' ? 'crystal group · ' : (e.group ? e.group.label + ' · ' : '')) + [e.occ.length ? e.occ.length + ' recorded' : '', e.hot ? e.hot + ' hotspots' : '', e.unw ? e.unw + ' unworked' : ''].filter(Boolean).join(', ');
+  const sub = (e, bb) => e.kind === 'qld' ? (e.qld.group + (e.qld.status === 'unconfirmed' ? ' · unconfirmed in QLD' : e.qld.status === 'lower_confidence' ? ' · lower confidence' : (() => { const vc = viewCounts(e, bb); const tot = vc.occ + vc.cells; return tot ? ' · ' + tot + ' in current view' : (e.occ.length + e.cells.length ? ' · ' + (e.occ.length + e.cells.length) + ' in loaded data' : ' · elsewhere in QLD'); })()) + (e.qld.top50_rank ? ' · Top-50 #' + e.qld.top50_rank : '')) : e.kind === 'bore' ? 'GSQ borehole ' + e.p.bore_no + ' · ' + String(e.p.bore_type || '').toLowerCase() + (e.p.total_depth_driller != null ? ' · ' + e.p.total_depth_driller + ' m' : '') : (e.kind === 'group' ? 'crystal group · ' : (e.group ? e.group.label + ' · ' : '')) + [e.occ.length ? e.occ.length + ' recorded' : '', e.hot ? e.hot + ' hotspots' : '', e.unw ? e.unw + ' unworked' : ''].filter(Boolean).join(', ');
   const title = e => e.kind === 'group' ? e.label + ' (crystal group)' : e.label + (e.group ? ' (' + e.group.label + ')' : '');
 
   /* ---------- UI ---------- */
@@ -117,7 +127,7 @@
       list = localInView.concat(qldInView);
       const fallback = !list.length;
       if (fallback) list = ENTRIES.filter(e => e.kind === 'group').concat(ENTRIES.filter(e => e.kind === 'item'));
-      hdr = '<div class="srch-reg-bar"><span>' + (fallback ? 'No recorded minerals in current view — showing SEQ dataset' : 'In current map view (' + list.length + ' mineral' + (list.length === 1 ? '' : 's') + ')') + '</span><button type="button" class="srch-reg-btn" data-reg="all">All ' + QLD_ENTRIES.length + ' QLD</button></div>';
+      hdr = '<div class="srch-reg-bar"><span>' + (fallback ? 'No recorded minerals in current view — showing available minerals' : 'In current map view (' + list.length + ' mineral' + (list.length === 1 ? '' : 's') + ')') + '</span><button type="button" class="srch-reg-btn" data-reg="all">All ' + QLD_ENTRIES.length + ' QLD</button></div>';
     }
     box.innerHTML = hdr + (list.length ? list.map(e => `<button type="button" class="ac${e.kind === 'group' ? ' acg' : ''}${e.qld && e.qld.status === 'unconfirmed' ? ' ac-warn' : ''}" data-id="${e.id}"><span>${hesc(e.label)}${e.qld && e.qld.status === 'unconfirmed' ? ' (unconfirmed in QLD)' : ''}</span><small>${hesc(sub(e, bb))}</small></button>`).join('') : '<div class="small" style="padding:6px">No mineral in the QLD catalogue matches “' + hesc(q) + '”.</div>');
     box.style.display = 'block';
@@ -214,7 +224,12 @@
       map.setPaintProperty('ov-' + k + '-line', 'line-opacity', ['case', m, 1, .25]);
     });
     if (map.getLayer('ov-minocc')) { const o = S ? (only ? 0 : .25) : 1; map.setPaintProperty('ov-minocc', 'circle-opacity', o); map.setPaintProperty('ov-minocc', 'circle-stroke-opacity', o); }
-    map.getSource('srch-occ').setData({ type: 'FeatureCollection', features: S ? S.occ : [] });
+    const sbb = viewBB(); let shown = S ? S.occ : [];
+    if (S && window.gfQldSearch) {
+      if (sbb) shown = shown.filter(f => ptInBB(f.geometry.coordinates, sbb));
+      if (shown.length > 5000) shown = shown.slice(0, 5000);
+    }
+    map.getSource('srch-occ').setData({ type: 'FeatureCollection', features: shown });
   }
   function renderStatusBox() {
     const a = $('srchActive');
@@ -234,7 +249,7 @@
         ? '<div class="srch-reg-note">Excluded from predictive scoring — unconfirmed in Queensland.</div>'
         : inV > 0
           ? `<div class="srch-reg-note srch-reg-hit">${vc.occ} recorded occurrence${vc.occ === 1 ? '' : 's'} &amp; ${vc.cells} hotspot cell${vc.cells === 1 ? '' : 's'} in current map view</div>`
-          : `<div class="srch-reg-note">Not recorded in current map view (${S.occ.length} recorded &amp; ${S.hot + S.unw} cells elsewhere in loaded SEQ data)</div>`;
+          : `<div class="srch-reg-note">Not recorded in current map view (${S.occ.length} recorded &amp; ${S.hot + S.unw} cells elsewhere in loaded data)</div>`;
       const acts = [];
       if (S.occ.length) acts.push('<button type="button" data-act="flyocc">Fly to nearest recorded</button>');
       else if (S.cells.length) acts.push('<button type="button" data-act="flycell">Fly to nearest hotspot</button>');
@@ -248,8 +263,8 @@
         '</div>' + hints.join('');
       a.style.display = 'block';
       a.querySelectorAll('button[data-on]').forEach(b => b.onclick = () => { const cb = $('dot-' + b.dataset.on).parentElement.querySelector('input[type=checkbox]'); if (!cb.checked) cb.click(); });
-      const fo = a.querySelector('button[data-act=flyocc]'); if (fo) fo.onclick = () => goOcc(S.occ[0].properties.site_no);
-      const fc = a.querySelector('button[data-act=flycell]'); if (fc) fc.onclick = () => goCell(S.cells[0].p.id);
+      const fo = a.querySelector('button[data-act=flyocc]'); if (fo) fo.onclick = () => { const c = map.getCenter(), cc = [c.lng, c.lat]; let best = S.occ[0], bd = Infinity; for (const f of S.occ) { const d = km(cc, f.geometry.coordinates); if (d < bd) { bd = d; best = f; } } goOcc(best.properties.site_no); };
+      const fc = a.querySelector('button[data-act=flycell]'); if (fc) fc.onclick = () => { const c = map.getCenter(), cc = [c.lng, c.lat]; let best = S.cells[0], bd = Infinity; for (const f of S.cells) { const d = km(cc, f.c); if (d < bd) { bd = d; best = f; } } goCell(best.p.id); };
       const fa = a.querySelector('button[data-act=area]'); if (fa) fa.onclick = () => { collapseMenuOnPhone(); gfArea.search(); };
     } else {
       a.innerHTML = `<div class="srch-sum"><b>${hesc(title(S))}</b><br>${S.occ.length} recorded occurrences · ${S.hot} ranked hotspots · ${S.unw} unworked cells</div>` + hints.join('');
@@ -266,10 +281,11 @@
       const g = groups[k]; if (!g.occ.length && !g.cells.length) return '';
       const cells = g.cells.slice().sort((a, b) => (b.p.kind === 'hotspot') - (a.p.kind === 'hotspot') || (b.p.score || b.p.similarity || 0) - (a.p.score || a.p.similarity || 0));
       const occ = g.occ.slice().sort((a, b) => (a.properties.occur_name || '').localeCompare(b.properties.occur_name || ''));
-      const ci = cells.map(c => `<button type="button" class="res res-cell" data-cell="${c.p.id}"><i class="rs" style="background:${c.p.kind === 'unworked' ? '#00e0c6' : ({ HIGH: '#ff4d4d', MEDIUM: '#ffb000' }[c.p.confidence] || '#d6d6d6')}"></i>${c.p.kind === 'unworked' ? 'Unworked ground' : 'Hotspot (' + (c.p.confidence || 'LOW').toLowerCase() + ')'} · ${hesc(c.p.material)}${c.p.score != null ? ' · score ' + c.p.score : ''}</button>`).join('');
-      const oi = occ.map((f, i) => `<button type="button" class="res res-occ${i >= 12 ? ' more' : ''}" data-occ="${f.properties.site_no}"><i class="rs rs-dot"></i>${hesc(f.properties.occur_name || 'Unnamed')} · ${hesc((f.properties.main_commodity || '').toLowerCase())}${f.properties.mine_status ? ' · ' + hesc(f.properties.mine_status.toLowerCase()) : ''}</button>`).join('');
-      return `<div class="res-area" data-area="${k}"><div class="res-h">${n} <span>${g.occ.length} recorded · ${g.cells.filter(c => c.p.kind === 'hotspot').length} hotspots · ${g.cells.filter(c => c.p.kind === 'unworked').length} unworked</span></div>${ci}${oi}${occ.length > 12 ? `<button type="button" class="res-more">Show all ${occ.length}</button>` : ''}</div>`;
+      const ci = cells.slice(0, 200).map(c => `<button type="button" class="res res-cell" data-cell="${c.p.id}"><i class="rs" style="background:${c.p.kind === 'unworked' ? '#00e0c6' : ({ HIGH: '#ff4d4d', MEDIUM: '#ffb000' }[c.p.confidence] || '#d6d6d6')}"></i>${c.p.kind === 'unworked' ? 'Unworked ground' : 'Hotspot (' + (c.p.confidence || 'LOW').toLowerCase() + ')'} · ${hesc(c.p.material)}${c.p.score != null ? ' · score ' + c.p.score : ''}</button>`).join('');
+      const oi = occ.slice(0, 300).map((f, i) => `<button type="button" class="res res-occ${i >= 12 ? ' more' : ''}" data-occ="${f.properties.site_no}"><i class="rs rs-dot"></i>${hesc(f.properties.occur_name || 'Unnamed')} · ${hesc((f.properties.main_commodity || '').toLowerCase())}${f.properties.mine_status ? ' · ' + hesc(f.properties.mine_status.toLowerCase()) : ''}</button>`).join('');
+      return `<div class="res-area" data-area="${k}"><div class="res-h">${n} <span>${g.occ.length} recorded · ${g.cells.filter(c => c.p.kind === 'hotspot').length} hotspots · ${g.cells.filter(c => c.p.kind === 'unworked').length} unworked</span></div>${ci}${oi}${occ.length > 12 ? `<button type="button" class="res-more">Show ${Math.min(occ.length, 300)} of ${occ.length}</button>` : ''}</div>`;
     }).join('') + (window.gfSrc ? gfSrc(['minocc_local', 'hotspot', 'unworked']) : '') || '<div class="small">No results.</div>';
+    L.insertAdjacentHTML('beforeend', '<div class="small">' + (window.gfQldSearch ? 'Statewide GSQ MinOcc. Source: Queensland Government · Licence: CC BY 4.0 · Data as of: 2026-12-29. <b>Stale: newest mineral occurrence records July 2020.</b> ' : 'Statewide search data is not loaded; only the existing local occurrences are shown. ') + 'Hotspots and unworked cells are estimates. Lists show up to 200 cells and 300 occurrences per area; totals include all matches.</div>');
     L.querySelectorAll('.res-more').forEach(b => b.onclick = () => { b.parentElement.classList.add('all'); b.remove(); });
     L.querySelectorAll('.res-cell').forEach(b => b.onclick = () => goCell(b.dataset.cell));
     L.querySelectorAll('.res-occ').forEach(b => b.onclick = () => goOcc(+b.dataset.occ));
@@ -283,7 +299,7 @@
   function occHtml(p) {
     const names = codesOf(p).map(c => CODES[c] || c).join(', ');
     const rows = [['Main commodity', p.main_commodity], ['All commodities', names], ['Status', p.mine_status], ['Type', p.site_type], ['Workings', p.work_extent], ['Deposit size', p.deposit_size], ['Locality', p.site_locality], ['Location accuracy', p.loc_accuracy != null ? p.loc_accuracy + ' m' : '']];
-    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">Local copy: ${hesc(p.src)}. A record is not permission to fossick.</div>${window.gfSrc ? gfSrc('minocc_local') : ''}`;
+    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">${p.statewide ? 'Source: Queensland Government GSQ MinOcc · Licence: CC BY 4.0 · Data as of: ' + hesc(p.data_as_of) + '. <b>Stale: newest records July 2020.</b>' : 'Local copy: ' + hesc(p.src) + '.'} A record is not permission to fossick.</div>${p.statewide ? '' : (window.gfSrc ? gfSrc('minocc_local') : '')}`;
   }
   function goOcc(sn) {
     const f = OCC.find(x => x.properties.site_no === sn); if (!f) return; collapseMenuOnPhone();
@@ -293,7 +309,7 @@
   function select(id) {
     const e = byId(id); if (!e) return;
     if (e.kind === 'bore') return goBore(e);
-    S = e; $('srchInput').value = e.kind === 'group' ? e.label : e.label; hideAuto();
+    S = e; $('srchInput').value = e.kind === 'group' ? e.label : e.label; hideAuto(); loadStatewideSearch();
     applyMap(); renderStatusBox(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh();
   }
   function clear() { S = null; $('srchInput').value = ''; hideAuto(); occPopup?.remove(); applyMap(); renderStatusBox(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh(); }
@@ -313,14 +329,14 @@
     if (c) {
       const near = S.occ.map(f => [km(c.c, f.geometry.coordinates), f.properties]).filter(x => x[0] <= 2).sort((a, b) => a[0] - b[0]);
       if (p.cap_note) reasons.push(hesc(p.cap_note));
-      reasons.push(near.length ? `${near.length} recorded occurrence${near.length > 1 ? 's' : ''} of ${hesc(S.label)} within 2 km in the local GSQ MinOcc copy (nearest: ${hesc(near[0][1].occur_name || 'unnamed')}, ${near[0][0].toFixed(1)} km)` : `No recorded occurrence of ${hesc(S.label)} within 2 km in the local GSQ MinOcc copy`);
+      reasons.push(near.length ? `${near.length} recorded occurrence${near.length > 1 ? 's' : ''} of ${hesc(S.label)} within 2 km in the loaded GSQ MinOcc data (nearest: ${hesc(near[0][1].occur_name || 'unnamed')}, ${near[0][0].toFixed(1)} km)` : `No recorded occurrence of ${hesc(S.label)} within 2 km in the loaded GSQ MinOcc data`);
     }
     return `<div class="hs-k hs-match-k">Matches your search: ${hesc(title(S))}</div><div class="hs-match">This cell's material (<b>${hesc(p.material)}</b>) is in your search. Evidence for this cell (its own model signals and the local records):<ul>${reasons.map(r => '<li>' + r + '</li>').join('')}</ul></div>`;
   };
   window.gfSearchKey = add => {
     if (!S) return;
     const only = $('srchOnly').checked;
-    add('srch', 'Search: ' + title(S), [[KS.dot('#ffd400'), `Matching recorded occurrence (${S.occ.length}), from the local GSQ MinOcc copy`],
+    add('srch', 'Search: ' + title(S), [[KS.dot('#ffd400'), `Matching recorded occurrence (${S.occ.length}), from the loaded GSQ MinOcc data`],
       [KS.fill('#ff4d4d', '#ff4d4d', .6), `Matching cells: full colour, thick outline (${S.hot} hotspots, ${S.unw} unworked)`],
       [KS.fill('#ff4d4d', '#ff4d4d40', .06), only ? 'Non-matching cells hidden' : 'Faded: cells that do not match']], 'Clear the search with × in the layer menu.');
   };
@@ -328,6 +344,43 @@
   window.gfAreaOf = areaOf; window.gfAreas = AREAS;
   window.gfSearch = { select, clear, get state() { return S ? { id: S.id, label: S.label, kind: S.kind, occ: S.occ.length, hot: S.hot, unw: S.unw, mats: [...S.mats], qld: S.qld || null } : null; }, entries: () => ENTRIES.map(e => ({ id: e.id, label: e.label, occ: e.occ.length, hot: e.hot, unw: e.unw })), qldEntries: () => QLD_ENTRIES.map(e => ({ id: e.id, label: e.label, group: e.qld.group, status: e.qld.status, occ: e.occ.length, hot: e.hot })), inView: () => { const bb = viewBB(); return QLD_ENTRIES.filter(e => e.qld.status !== 'unconfirmed' && (() => { const v = viewCounts(e, bb); return v.occ + v.cells > 0; })()).map(e => e.label); } };
 
+  let statewidePromise = null;
+  function loadStatewideSearch() {
+    if (statewidePromise) return statewidePromise;
+    statewidePromise = fetch('data/qld/search-minocc.json.gz?v=' + V).then(r => {
+      if (!r.ok) throw new Error('statewide search HTTP ' + r.status);
+      return r.arrayBuffer();
+    }).then(async b => {
+      const u = new Uint8Array(b);
+      const d = u[0] === 31 && u[1] === 139 ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json() : JSON.parse(new TextDecoder().decode(b));
+      const seen = new Set(OCC.map(f => String(f.properties.site_no)));
+      d.rows.forEach(r => {
+        const p = {}; d.fields.forEach((k, i) => { if (r[i + 2] != null) p[k] = r[i + 2]; });
+        const key = String(p.site_no);
+        if (seen.has(key)) return;
+        seen.add(key);
+        p._area = areaOf(r[0], r[1]); p.src = 'GSQ MinOcc'; p.statewide = true; p.data_as_of = d.meta.data_as_of;
+        OCC.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [r[0], r[1]] }, properties: p });
+      });
+      window.gfQldSearch = true;
+      const bores = ENTRIES.filter(e => e.kind === 'bore');
+      build(); ENTRIES = ENTRIES.concat(bores);
+      if (QLD_CAT) addQldCatalog(QLD_CAT);
+      if (S) { S = byId(S.id) || S; applyMap(); renderStatusBox(); renderHotLine(); }
+      if ($('srchAuto').style.display !== 'none' && document.activeElement === $('srchInput')) renderAuto($('srchInput').value);
+    }).catch(e => { statewidePromise = null; console.warn('statewide search', e.message); });
+    return statewidePromise;
+  }
+  function initStatewideSearch() {
+    ['focus', 'input'].forEach(ev => $('srchInput').addEventListener(ev, loadStatewideSearch));
+    $('srchBrowse').addEventListener('click', loadStatewideSearch);
+    map.on('moveend', () => {
+      if (!S || !window.gfQldSearch || !map.getSource('srch-occ')) return;
+      const bb = viewBB();
+      map.getSource('srch-occ').setData({ type: 'FeatureCollection', features: S.occ.filter(f => ptInBB(f.geometry.coordinates, bb)).slice(0, 5000) });
+    });
+    window.gfSearch.loadStatewide = loadStatewideSearch;
+  }
   async function start() {
     const [occ, hot, codes, qld] = await Promise.all(['data/minocc_local.geojson?v=' + V, 'data/hotspots.geojson?v=' + V, 'data/commodity_codes.json', 'data/qld_minerals.json?v=' + V].map(u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null)));
     CODES = codes.codes || {};
@@ -350,7 +403,7 @@
     $('srchClear').onclick = clear;
     $('srchOnly').onchange = () => { if (S) { applyMap(); renderHotLine(); if (typeof keyRefresh === 'function') keyRefresh(); } };
     document.addEventListener('click', ev => { if (!ev.target.closest('#srch')) hideAuto(); });
-    renderStatusBox(); window.__srchReady = true;
+    renderStatusBox(); initStatewideSearch(); window.__srchReady = true;
   }
   (function wait() { if (window.__ready) start().catch(e => console.error('search', e)); else setTimeout(wait, 100); })();
 })();

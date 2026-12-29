@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229b). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229c). Loaded by nav.html ONLY.
    Always-visible search at the top of the map, Google Maps / Waze style:
    - Offline, instantly while typing: coordinates (Decimal Degrees, DMS, DDM via core/search.js parseCoords), the bundled
      Outdoor Adventure Oz place index (waterholes, waterfalls, lookouts, camps, day-use areas, boat ramps, fuel, crags,
@@ -9,7 +9,7 @@
    from the live GPS position (navgo.js). Recent destinations stay on this phone only (localStorage). */
 (function () {
   'use strict';
-  var V = '20261229b';
+  var V = '20261229c';
   var IDX = 'data/nav-seq/where_index.json';
   var PHOTON = 'https://photon.komoot.io/api/';
   var RECENT_KEY = 'oao-where-recent';

@@ -29,6 +29,11 @@ gs = must(gs, /applicationId "au\.com\.geofossick\.app"/, 'applicationId "' + v.
 fs.writeFileSync(g, gs);
 
 const main = path.join(root, 'android/app/src/main');
+const manifestPath = path.join(main, 'AndroidManifest.xml');
+let manifest = fs.readFileSync(manifestPath, 'utf8');
+manifest = must(manifest, /android:scheme="geofossick"/, 'android:scheme="outdooradventureoz"', 'custom link scheme');
+manifest = must(manifest, /android:path="\/geofossick-prototype\/index\.html"/, 'android:path="/geofossick-prototype/nav.html"', 'HTTPS link path');
+fs.writeFileSync(manifestPath, manifest);
 const src = path.join(main, 'java/au/com/geofossick/app');
 const dst = path.join(main, 'java', ...v.id.split('.'));
 fs.mkdirSync(dst, { recursive: true });

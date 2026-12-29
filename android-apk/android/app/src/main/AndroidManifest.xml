@@ -25,6 +25,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Unverified web links: this GitHub project site cannot host /.well-known/assetlinks.json.
+                 Android therefore lets the user choose the browser or the installed app. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="geofossick" android:host="pin" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="hjviper2002-creator.github.io" android:path="/geofossick-prototype/index.html" />
+            </intent-filter>
+
         </activity>
 
         <provider

@@ -1,10 +1,10 @@
-/* GeoFossick Favourite lists (v=20261229b). Personal and display only: saved spots never feed scores or the composite probability surfaces.
+/* GeoFossick Favourite lists (v=20261229c). Personal and display only: saved spots never feed scores or the composite probability surfaces.
    Stored on this phone in IndexedDB 'fossick-personal' (stores favlists and favspots, via personal.js), next to the find log and saved searches; works offline.
    Each spot keeps a snapshot (name, type, coordinates, score, source ids, data-as-of) from the moment it was saved, and is flagged if the source has changed since.
    Opening a list plots its spots with the same numbered pins (areamap.js), fits the map, and keeps a synced list with tap-to-sheet. No network code, no polling. */
 (function(){
 'use strict';
-var V='20261229b',panel=null,cur=null,SEL=null,confirmDel=null;
+var V='20261229c',panel=null,cur=null,SEL=null,confirmDel=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function script(s){return new Promise(function(ok,no){var e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=function(){no(new Error('could not load '+s));};document.head.appendChild(e);});}
 function P(){return window.gfPersonal?Promise.resolve(window.gfPersonal):script('personal.js?v='+V).then(function(){return window.gfPersonal;});}
@@ -44,7 +44,7 @@ function home(){confirmDel=null;return lists().then(function(L){var h='<div clas
       '<button type="button" class="ar-act fv-del" data-f="del" data-id="'+esc(l.list_id)+'">Delete</button></div></li>';}).join('')+'</ol>':'<p class="ar-none">No lists yet.</p>';
   h+='<div class="fv-new"><label for="fv-nm">New list</label><input id="fv-nm" type="text" maxlength="60" placeholder="e.g. fossils"><button type="button" class="ar-act" data-f="create">Create</button></div></div>';show(h);window.__favHome=L.length;});}
 function HB(){try{return typeof HOT_BY_ID!=='undefined'?HOT_BY_ID:null;}catch(e){return null;}}
-function changed(s){var sn=s.snap,why=null;if(/^h:/.test(sn.id)&&HB()){var h=HB()[sn.id.slice(2)];if(h&&sn.score!=null&&h.score!==sn.score)why='model score now '+h.score+' (was '+sn.score+')';if(!h)why='this model cell is no longer in the data';}
+function changed(s){var sn=s.snap,why=null;if(/^h:/.test(sn.id)&&HB()){var h=HB()[sn.id.slice(2)];if(h&&sn.score!=null&&h.score!==sn.score)why='model score now '+h.score+' (was '+sn.score+')';if(!h){var gi=window.gfGrid&&gfGrid.indexSync();if(!gi||!gi.cells.some(function(r){return r[0]===sn.id.slice(2);}))why='this model cell is no longer in the data';}}
   if(!why&&window.GF_SRC&&sn.src){(sn.src||[]).forEach(function(id){var x=GF_SRC[id];if(x&&x.asof&&new Date(x.asof+'T00:00:00').getTime()>s.saved_at)why='source "'+x.n+'" updated '+x.asof+' since you saved';});}return why;}
 function order(L,S){var it=L.spot_ids.map(function(id,i){return {s:S[id],i:i};}).filter(function(x){return x.s;});var sc=it.filter(function(x){return x.s.snap.score!=null;}).sort(function(a,b){return b.s.snap.score-a.s.snap.score||a.i-b.i;}),un=it.filter(function(x){return x.s.snap.score==null;});return sc.concat(un).map(function(x){return x.s;});}
 function legal(sn){var lg=sn.legal||(HB()&&/^h:/.test(sn.id)&&HB()[sn.id.slice(2)]?HB()[sn.id.slice(2)].legal:null);if(!lg||!lg.length)return '<div class="ar-unk">Tenure not saved with this spot. Check the land manager before going in; protected land is observe and identify only.</div>';

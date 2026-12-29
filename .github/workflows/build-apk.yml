@@ -131,6 +131,21 @@ jobs:
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT" | grep -E "hardwareAccelerated|usesCleartextTraffic" | tee manifest-flags.txt
           grep -q "hardwareAccelerated.*=true" manifest-flags.txt
           grep -q "usesCleartextTraffic.*=false" manifest-flags.txt
+          echo "== app links =="
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT" > manifest-full.txt
+          if [ "$APP" = "oao" ]; then LINK_SCHEME=outdooradventureoz; LINK_PAGE=nav.html; else LINK_SCHEME=geofossick; LINK_PAGE=index.html; fi
+          grep -F "$LINK_SCHEME" manifest-full.txt
+          grep -F 'hjviper2002-creator.github.io' manifest-full.txt
+          grep -F "/geofossick-prototype/$LINK_PAGE" manifest-full.txt
+          grep -F 'android.intent.action.VIEW' manifest-full.txt
+          grep -F 'android.intent.category.BROWSABLE' manifest-full.txt
+          if grep -q 'autoVerify' manifest-full.txt; then echo "::error::unexpected autoVerify on an unverified host"; exit 1; fi
+          unzip -l "$OUT" assets/public/core/search.js | grep -F 'assets/public/core/search.js'
+          unzip -p "$OUT" assets/capacitor.plugins.json | grep -F 'com.capacitorjs.plugins.app.AppPlugin'
+          unzip -p "$OUT" assets/public/core/search.js > search-bundled.js
+          grep -F 'appUrlOpen' search-bundled.js
+          grep -F 'getLaunchUrl' search-bundled.js
+          rm -f search-bundled.js manifest-full.txt
           echo "== launcher icon =="
           # release builds shorten resource paths (res/XX.png), so read the resource table instead of zip names
           "$BT/aapt2" dump resources "$OUT" | grep -E "mipmap/ic_launcher" | tee icons.txt || true

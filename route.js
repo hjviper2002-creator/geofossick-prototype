@@ -1,8 +1,8 @@
-/* GeoFossick route planner v1 (v=20261229b). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
+/* GeoFossick route planner v1 (v=20261229c). Spec: specs/ROUTE_PLANNER.md R-1..R-4.
    No account, no network except fetching the bundled access_points.json. Start fix stays on the phone. */
 (function(){
 'use strict';
-var V='20261229b';
+var V='20261229c';
 var MAX_WAYPOINTS_PER_LINK=3;            // mobile Google Maps: 3 waypoints + destination per link
 var ROAD_FACTOR=1.4, SPEED_KMH=60;       // estimate only; road routing is left to Google
 var GPS_TIMEOUT_MS=15000;
@@ -68,7 +68,13 @@ function addCellStop(p){var d=day();if(d.stops.some(function(s){return s.cellId=
   var s={id:uid(),cellId:p.id,kind:p.kind,name:(p.kind==='unworked'?'Unworked: ':'')+(p.material?String(p.material).charAt(0).toUpperCase()+String(p.material).slice(1):'Site')+(p.stream?' · '+p.stream:'')+' ('+p.id+')',lat:c?c[1]:null,lon:c?c[0]:null};
   if(a&&!a.fallback)s.access={lat:a.lat,lon:a.lon,name:a.name,highway:a.highway,dist_m:a.dist_m};
   if(s.lat==null&&a){s.lat=a.lat;s.lon=a.lon;}
-  d.stops.push(s);save();return true;}
+  d.stops.push(s);save();
+  if(!s.access&&String(p.id).indexOf('q-')===0&&window.gfGrid){
+   gfGrid.cell(p.id).then(function(c){var a=c&&c.access;if(a&&!a.fallback&&a.lat!=null&&a.lon!=null){
+     s.access={lat:a.lat,lon:a.lon,name:a.name,highway:a.highway,dist_m:a.dist_m,source:'OpenStreetMap',licence:'ODbL 1.0',data_as_of:a.data_as_of};save();if(isOpen())render();
+   }}).catch(function(e){console.warn('route access',e);});
+  }
+  return true;}
 function addPointStop(lat,lon){var d=day();d.stops.push({id:uid(),kind:'pin',name:'Dropped pin '+(d.stops.length+1),lat:lat,lon:lon});save();}
 /* ---- privacy notice before first hand-off ---- */
 function handoff(href,ev){if(ls(LS_ACK,false))return true;if(ev)ev.preventDefault();

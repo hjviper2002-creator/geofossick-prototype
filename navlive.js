@@ -9,7 +9,7 @@
    - TomTom: Bring-your-own free key kept in localStorage only; zero TomTom requests while the key is empty. */
 (function () {
   'use strict';
-  var V = '20261229b';
+  var V = '20261229c';
   /* public open-data key TMR publishes for the QLDTraffic API (https://qldtraffic.qld.gov.au/more/Developers.html) */
   var QT_KEY = '3e83add325cbb69ac4d8e5bf433d770b';
   var EVENTS_URLS = ['https://api.qldtraffic.qld.gov.au/v2/events?apikey=' + QT_KEY, 'https://data.qldtraffic.qld.gov.au/events_v2.geojson'];

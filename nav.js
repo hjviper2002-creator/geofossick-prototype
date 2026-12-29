@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261229d).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261230a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261229d';
+  var V = '20261230a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -1138,7 +1138,10 @@
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
   // 20261227a: on phones the options drawer starts collapsed so the map and top bar are clear
-  if (window.innerWidth <= 640) setDrawerOpen(false);
+  // 20261230a P1-3: nav.html now ships the drawer collapsed (it can never cover Where to? / Go while scripts load on a weak signal);
+  // wider screens open it here. navboot.js handled Menu / × until now.
+  window.__navDrawerReady = true;
+  setDrawerOpen(!drawer.classList.contains('collapsed') || (window.innerWidth > 640 && !drawer.classList.contains('nav-user-closed')));
 
   function setCheckboxLayer(group, on) {
     var chk = document.querySelector('#nav-drawer input[data-layer="' + group + '"]');
@@ -1343,6 +1346,8 @@
     window.__navModeFeedback = window.__navModeFeedback || {};
     (function wait() {
       if (!activeModes[mode]) return;
+      /* 20261230a P2-4: no "No walking tracks in this view" while a route sheet (e.g. a walk route) is open */
+      if (document.body.classList.contains('nav-sheet-open')) return;
       var pending = groups.some(function (g) { return seqLoaded[g] === 'loading'; });
       if (pending && Date.now() - t0 < 20000) { setTimeout(wait, 300); return; }
       map.once('idle', function () {
@@ -1353,7 +1358,7 @@
         if (mode === 'mtb' || mode === 'bike') ['gf-trails-base', 'gf-trails-graded'].forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none' && lyrs.indexOf(l) < 0) lyrs.push(l); });
         if (mode === 'mtb' && map.getLayer('lyr-ride-mtb') && map.getLayoutProperty('lyr-ride-mtb', 'visibility') !== 'none') lyrs.push('lyr-ride-mtb');
         if (mode === 'roadbike') ['lyr-ride-road'].forEach(function (l) { if (map.getLayer(l) && map.getLayoutProperty(l, 'visibility') !== 'none') lyrs.push(l); });
-        if (!lyrs.length) return;
+        if (!lyrs.length || document.body.classList.contains('nav-sheet-open')) return;
         var n = map.queryRenderedFeatures({ layers: lyrs }).length;
         var res = { n: n, nearest: null };
         if (!n) {
@@ -1753,7 +1758,8 @@
     var hubsSlot = document.getElementById('nav-seq-hubs');
     var packsNote = document.getElementById('nav-seq-packs-note');
     if (packsNote && packsDoc && packsDoc.new_packs) {
-      var names = packsDoc.new_packs.map(function (p) { return p.id + ' (' + p.tracks + ' tracks)'; }).join(', ');
+      /* 20261230a P3-2: track counts live under counts.{walk,4wd,bike}.tracks */
+      var names = packsDoc.new_packs.map(function (p) { var c = p.counts || {}, n = ['walk', '4wd', 'bike'].reduce(function (a, k) { return a + ((c[k] && c[k].tracks) || 0); }, 0); return (p.name || p.id) + (n ? ' (' + n.toLocaleString('en-AU') + ' tracks)' : ''); }).join(', ');
       packsNote.textContent = 'Isolated SEQ trail packs ready on demand: ' + names + '.';
     }
     if (hubsSlot && hubsDoc && Array.isArray(hubsDoc.hubs)) {
@@ -1848,7 +1854,11 @@
       else { packStatusEl.textContent = (s.have ? 'Partly saved: ' + s.have + '/' + n + ' files · ' : 'Not downloaded · ') + mb(s.m.total_bytes) + ' total.'; packStatusEl.className = 'nav-small'; if (packBtn) packBtn.textContent = 'Download SEQ outdoor pack (' + mb(s.m.total_bytes) + ')'; }
     });
   }
+  /* 20261230a M-5: ask the browser to keep the offline packs (navigator.storage.persist) before saving them */
+  function askPersist() { try { if (navigator.storage && navigator.storage.persist) return navigator.storage.persisted().then(function (p) { return p || navigator.storage.persist(); }).then(function (p) { window.__navPersist = !!p; return p; }).catch(function () { return false; }); } catch (_) {} return Promise.resolve(false); }
+  window.navAskPersist = askPersist;
   function downloadSeqPack() {
+    askPersist();
     if (!window.caches) { if (E && E.toast) E.toast('This browser cannot store offline packs.', { kind: 'error', id: 'seqpack' }); return Promise.resolve(false); }
     if (navigator.onLine === false) { if (E && E.toast) E.toast('Offline — connect to download the SEQ outdoor pack.', { kind: 'error', id: 'seqpack' }); return Promise.resolve(false); }
     if (packBtn) packBtn.disabled = true;
@@ -1907,6 +1917,7 @@
   });
   window.navQldPacks = { render: renderQldPacks, download: function (rid) { return downloadQldRegion(rid); } };
   function downloadQldRegion(rid) {
+    askPersist();
     var btn = document.querySelector('.nav-qld-pack-btn[data-region="' + rid + '"]'); if (btn) btn.disabled = true;
     var st = btn && btn.parentNode.querySelector('.nav-qld-pack-st');
     return window.gfQldTiles.downloadRegion(rid, function (n, t) { if (st) st.textContent = 'Downloading… ' + n + '/' + t + ' files'; }).then(function (res) {
@@ -1917,6 +1928,96 @@
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.nav-qld-pack-btn'); if (b) downloadQldRegion(b.dataset.region); });
   if (packBtn) packBtn.addEventListener('click', downloadSeqPack);
   renderPackStatus();
+  /* ===== 20261230a P1-4: offline basemap. Zoomed-in tiles the phone never viewed online used to come up blank even with the SEQ
+     pack. Now: (1) Queensland topographic tiles saved on this phone (GeoFossick region downloads, or "Save basemap for this view"
+     below, all in the shared gf-downloads-v1 cache inside the 5 GB budget) are drawn under the map whenever the phone is offline,
+     enlarged past the highest saved zoom instead of blank; (2) a note says honestly when the basemap is not downloaded at this zoom. */
+  var TOPO_URL = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/Basemaps/QldMap_Topo/MapServer/tile/{z}/{y}/{x}';
+  var OFFB = { n: 0, maxZ: -1, at: 0 };
+  function scanTopo() {
+    if (!window.caches) return Promise.resolve(OFFB);
+    if (OFFB.at && Date.now() - OFFB.at < 60000) return Promise.resolve(OFFB);
+    return caches.open('gf-downloads-v1').then(function (c) { return c.keys(); }).then(function (ks) {
+      var n = 0, mz = -1; ks.forEach(function (rq) { var m = /QldMap_Topo\/MapServer\/tile\/(\d+)\//.exec(rq.url); if (m) { n++; if (+m[1] > mz) mz = +m[1]; } });
+      OFFB.n = n; OFFB.maxZ = mz; OFFB.at = Date.now(); return OFFB;
+    }).catch(function () { return OFFB; });
+  }
+  function offNoteEl() {
+    var el = document.getElementById('nav-offbase-note');
+    if (!el) { el = document.createElement('div'); el.id = 'nav-offbase-note'; el.setAttribute('role', 'status'); el.hidden = true; document.body.appendChild(el); }
+    return el;
+  }
+  function renderOffNote() {
+    var el = offNoteEl(), off = navigator.onLine === false, z = map.getZoom(), t = '';
+    if (off) {
+      if (!OFFB.n) t = '📴 Basemap not downloaded: offline, only map areas you viewed online are saved, so other zoomed-in areas stay blank. While online, use Menu ▸ Offline ▸ "Save basemap for this view".';
+      else if (z > OFFB.maxZ + 0.5) t = '📴 Basemap not downloaded at this zoom: showing the saved topographic map (to zoom ' + OFFB.maxZ + ') enlarged, with less detail.';
+    }
+    el.textContent = t; el.hidden = !t;
+    window.__navOffBase = { offline: off, saved: OFFB.n, maxZ: OFFB.maxZ, zoom: Math.round(z * 10) / 10, note: t };
+  }
+  function applyOfflineBase() {
+    var off = navigator.onLine === false;
+    if (!off) { if (map.getLayer('base-offline-topo')) map.setLayoutProperty('base-offline-topo', 'visibility', 'none'); renderOffNote(); return Promise.resolve(); }
+    OFFB.at = 0;
+    return scanTopo().then(function () {
+      if (OFFB.n && !map.getSource('base-offline-topo')) {
+        var ls = (map.getStyle().layers || []), first = ls.filter(function (l) { return l.id !== 'bg'; })[0];
+        map.addSource('base-offline-topo', { type: 'raster', tiles: [TOPO_URL], tileSize: 256, maxzoom: Math.max(4, OFFB.maxZ), attribution: 'Queensland topographic basemap (saved on this phone), State of Queensland, CC BY 4.0' });
+        map.addLayer({ id: 'base-offline-topo', type: 'raster', source: 'base-offline-topo' }, first ? first.id : undefined);
+      }
+      if (map.getLayer('base-offline-topo')) map.setLayoutProperty('base-offline-topo', 'visibility', 'visible');
+      renderOffNote();
+    });
+  }
+  window.addEventListener('offline', function () { applyOfflineBase(); });
+  window.addEventListener('online', function () { applyOfflineBase(); });
+  map.on('zoomend', renderOffNote);
+  if (map.loaded()) applyOfflineBase(); else map.once('load', function () { applyOfflineBase(); });
+  /* "Save basemap for this view": QLD topographic tiles for the area on screen (zoom 8 to 15), capped at 2,500 tiles, checked against the 5 GB budget */
+  function tilesForView(z0, z1, cap) {
+    var b = map.getBounds(), out = [];
+    function tx(lon, z) { return Math.floor((lon + 180) / 360 * Math.pow(2, z)); }
+    function ty(lat, z) { var r = lat * Math.PI / 180; return Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z)); }
+    for (var z = z0; z <= z1; z++) {
+      var x0 = tx(Math.max(137.9, b.getWest()), z), x1 = tx(Math.min(153.6, b.getEast()), z), y0 = ty(Math.min(-9, b.getNorth()), z), y1 = ty(Math.max(-29.2, b.getSouth()), z);
+      for (var x = x0; x <= x1; x++) for (var y = y0; y <= y1; y++) { out.push(TOPO_URL.replace('{z}', z).replace('{y}', y).replace('{x}', x)); if (out.length > cap) return null; }
+    }
+    return out;
+  }
+  function saveViewBasemap() {
+    var st = document.getElementById('nav-basemap-st'), btn = document.getElementById('nav-basemap-dl');
+    if (navigator.onLine === false) { if (st) st.textContent = 'Offline: connect to save the basemap.'; return Promise.resolve(false); }
+    var z1 = Math.min(15, Math.ceil(map.getZoom()) + 2), list = null;
+    while (z1 >= 10 && !(list = tilesForView(8, z1, 2500))) z1--;
+    if (!list) { if (st) st.textContent = 'This view is too large: zoom in to an area you plan to visit, then try again.'; return Promise.resolve(false); }
+    askPersist(); if (btn) btn.disabled = true;
+    var est = list.length * 20000;
+    return (navigator.storage && navigator.storage.estimate ? navigator.storage.estimate() : Promise.resolve({ usage: 0 })).then(function (e) {
+      if ((e.usage || 0) + est > 5368709120) throw new Error('that would exceed the 5 GB offline budget');
+      return caches.open('gf-downloads-v1');
+    }).then(function (c) {
+      var i = 0, ok = 0, bad = 0, bytes = 0;
+      function next() {
+        if (i >= list.length) return Promise.resolve();
+        var u = list[i++];
+        return c.match(u).then(function (hit) {
+          if (hit) { ok++; return; }
+          return fetch(u, { mode: 'cors', cache: 'no-store' }).then(function (r) {
+            if (!r.ok || !/^image\//.test(r.headers.get('Content-Type') || '')) throw new Error('HTTP ' + r.status);
+            return r.arrayBuffer().then(function (buf) { bytes += buf.byteLength; ok++; return c.put(u, new Response(buf, { status: 200, headers: { 'Content-Type': r.headers.get('Content-Type') || 'image/png', 'X-GF-Bytes': String(buf.byteLength), 'X-GF-Saved': new Date().toISOString(), 'X-GF-Version': V } })); });
+          }).catch(function () { bad++; });
+        }).then(function () { if (st && i % 20 === 0) st.textContent = 'Saving basemap… ' + i + '/' + list.length + ' tiles'; return next(); });
+      }
+      return next().then(function () { OFFB.at = 0; if (st) st.textContent = 'Basemap saved for this view: ' + ok + ' tiles to zoom ' + z1 + ' (' + (bytes / 1e6).toFixed(1) + ' MB new)' + (bad ? ', ' + bad + ' failed (try again with better signal)' : '') + '. Queensland topographic basemap, CC BY 4.0.'; window.__navBasemapSaved = { tiles: list.length, ok: ok, bad: bad, z1: z1 }; return true; });
+    }).catch(function (e) { if (st) st.textContent = 'Could not save the basemap (' + ((e && e.message) || e) + ').'; return false; }).then(function (r) { if (btn) btn.disabled = false; return r; });
+  }
+  window.navOfflineBase = { apply: applyOfflineBase, scan: scanTopo, save: saveViewBasemap, info: function () { return window.__navOffBase || null; } };
+  var bmBtn = document.getElementById('nav-basemap-dl'); if (bmBtn) bmBtn.addEventListener('click', saveViewBasemap);
+  /* 20261230a P1-3: the map has loaded: drop the start-up indicator */
+  function mapReadyUi() { var l = document.getElementById('nav-loading'); if (l) l.remove(); }
+  if (map.loaded()) mapReadyUi(); else map.once('load', mapReadyUi);
+
 
   /* 20261227b C1: My Location lives in navgo.js (floating button, live blue dot). "Start from GPS" routes from the live fix. */
   document.getElementById('nav-route-gps').addEventListener('click', function () {

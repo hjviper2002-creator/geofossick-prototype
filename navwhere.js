@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — "Where to?" search bar (v=20261229d). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — "Where to?" search bar (v=20261230a). Loaded by nav.html ONLY.
    Always-visible search at the top of the map, Google Maps / Waze style:
    - Offline, instantly while typing: coordinates (Decimal Degrees, DMS, DDM via core/search.js parseCoords), the bundled
      Outdoor Adventure Oz place index (waterholes, waterfalls, lookouts, camps, day-use areas, boat ramps, fuel, crags,
@@ -9,7 +9,7 @@
    from the live GPS position (navgo.js). Recent destinations stay on this phone only (localStorage). */
 (function () {
   'use strict';
-  var V = '20261229d';
+  var V = '20261230a';
   var IDX = 'data/nav-seq/where_index.json';
   var PHOTON = 'https://photon.komoot.io/api/';
   var RECENT_KEY = 'oao-where-recent';
@@ -49,9 +49,15 @@
       hits.sort(function (a, b) { return a.sc - b.sc || a.d - b.d; });
       hits.slice(0, 7).forEach(function (h) { out.push({ kind: h.r.k, label: h.r.n, sub: (KIND[h.r.k] || '📍') + ' · offline place index', lat: h.r.lat, lon: h.r.lon, src: 'local', exact: h.sc === 0 }); });
     }
+    /* 20261230a: "Imbil" resolved to a campground/forest place near the town because any place within 0.01 deg hid the built-in
+       town. A town is now dropped only when a place with the same name sits within 0.01 deg, and a town whose name is exactly
+       the query goes first (after typed coordinates). */
     if (qn.length >= 3 && Ls && Ls.fuzzyPlaces) (Ls.fuzzyPlaces(q) || []).slice(0, 3).forEach(function (t) {
-      if (out.some(function (o) { return Math.abs(o.lat - t.lat) < 0.01 && Math.abs(o.lon - t.lon) < 0.01; })) return;
-      out.push({ kind: 'town', label: t.label, sub: '🏘️ Town · built-in list (offline)', lat: t.lat, lon: t.lon, src: 'town', exact: norm(t.label).indexOf(qn) === 0 });
+      var tn = norm(String(t.label).split(',')[0]).trim();
+      if (out.some(function (o) { return norm(String(o.label).split(',')[0]).trim() === tn && Math.abs(o.lat - t.lat) < 0.01 && Math.abs(o.lon - t.lon) < 0.01; })) return;
+      var ex = tn === qn, row = { kind: 'town', label: t.label, sub: '🏘️ Town · built-in list (offline)', lat: t.lat, lon: t.lon, src: 'town', exact: ex || tn.indexOf(qn) === 0 };
+      if (ex) { var at = out.length && out[0].kind === 'coord' ? 1 : 0; out.forEach(function (o) { if (o.kind !== 'town' && o.kind !== 'coord' && norm(o.label) !== qn) o.exact = false; }); out.splice(at, 0, row); }
+      else out.push(row);
     });
     return out;
   }

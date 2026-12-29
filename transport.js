@@ -2,7 +2,7 @@
    Offline-first: reads data/hotspot_transport.json (precomputed by scripts/build_transport.py; INFERRED, heuristic, no flow rates/depths).
    Loads after app.js; uses its globals (map, hesc, HOT_BY_ID, CONF_COL, closeHot). */
 (function () {
-  const V = '20261229d';
+  const V = '20261230a';
   let T = null, active = null, markers = [], pill = null;
   const LABCLS = { matrix: 'tm-matrix', shed: 'tm-shed', alluvial: 'tm-alluv' };
   const CONF_RING = { HIGH: '#ff4d4d', MEDIUM: '#ffb000' };
@@ -87,5 +87,5 @@
   // called by openHot(props): hide the path unless this panel still contains the active cell
   window.gfTransportOnOpen = props => { if (active && !(props || []).some(p => p.id === active)) hide(); else syncButtons(); };
   function fillWaiting() { document.querySelectorAll('.tm-wait').forEach(el => { const p = HOT_BY_ID[el.dataset.cid]; if (p) { const d = document.createElement('div'); d.innerHTML = section(p); el.replaceWith(d.firstChild); } }); }
-  fetch('data/hotspot_transport.json?v=' + V + 'b').then(r => r.json()).then(j => { T = j; window.gfTransportData = j; fillWaiting(); }).catch(e => console.warn('hotspot_transport.json', e.message));
+  fetch('data/hotspot_transport.json?v=' + V).then(r => r.json()).then(j => { T = j; window.gfTransportData = j; fillWaiting(); }).catch(e => console.warn('hotspot_transport.json', e.message));
 })();

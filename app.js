@@ -219,14 +219,14 @@ function updateZoom() {
 }
 function updateHotLegend() { const e = document.getElementById('hot-legend'); if (e) e.style.display = OVERLAYS.some(o => o.kind === 'hot' && o.visible) ? '' : 'none'; }
 function vis(o, on) { (o.layers || ['ov-' + o.id]).forEach(l => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none')); }
-function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261229d'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
+function toggle(o, on) { if (o.kind === 'avoid') { o.visible = on; const go = () => window.gfAvoid.show(on).then(() => setStat(o.id, on ? 'ok' : 'off')).catch(() => setStat(o.id, 'err')); if (window.gfAvoid) go(); else { const s = document.createElement('script'); s.src = 'avoid.js?v=20261230a'; s.onload = go; document.head.appendChild(s); } keyRefresh(); return; } o.visible = on; vis(o, on); if (!on) setStat(o.id, 'off'); else { setStat(o.id, o.kind === 'hot' ? 'ok' : 'loading'); if (o.kind !== 'export' && o.kind !== 'tile' && o.kind !== 'hot') refresh(o); } updateHotLegend(); keyRefresh(); if (window.gfSearchOnToggle) window.gfSearchOnToggle(); }
 
 async function fetchJSON(u, o) { const r = await fetch(u, o); if (!r.ok) throw new Error(u + ' HTTP ' + r.status); return r.json(); }
 const ctrl = {};
 async function refresh(o) {
   if (!o.visible || o.kind === 'avoid') return;
   if (o.kind === 'gj') { /* 20261216d bundled NSW layer: one fetch on first toggle, no polling */ if (o.loaded) { setStat(o.id, 'ok'); return; } setStat(o.id, 'loading');
-    try { const gj = await fetchJSON(o.url + '?v=20261229d'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
+    try { const gj = await fetchJSON(o.url + '?v=20261230a'); map.getSource('ov-' + o.id).setData(gj); o.loaded = true; o.count = gj.features.length; o.meta = gj.meta || null; if (o.id === 'active_mines') window.__activeMinesMeta = Object.assign({ count: o.count }, gj.meta || {}); setStat(o.id, 'ok'); } catch (e) { console.error(o.id, e); setStat(o.id, 'err'); } return; }
   if (o.kind !== 'query' && o.kind !== 'wfs' && o.kind !== 'qfes') return; // fossick/export/tile/hot layers load elsewhere (fixes fossick TypeError on toggle)
   const z = map.getZoom(); if (o.minzoom && z < o.minzoom) { map.getSource('ov-' + o.id)?.setData({ type: 'FeatureCollection', features: [] }); setStat(o.id, 'ok'); return; }
   ctrl[o.id]?.abort(); const ac = ctrl[o.id] = new AbortController(); const b = map.getBounds(); setStat(o.id, 'loading');
@@ -280,11 +280,20 @@ function vegSig(p) { const J = x => { if (typeof x === 'string') { try { return 
   return vegSig0(p) + lv + ff; }
 function vegSig0(p) { let v = p.veg_signal; if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } } if (!v || !v.covered) return '';
   return '<p class="hs-note hs-veg">Vegetation stress (weak biogeochemical indicator): ' + (v.delta ? '+' + v.delta + ' from ' + v.n + ' zone' + (v.n === 1 ? '' : 's') + (v.st ? ' (' + hesc(v.st) + ')' : '') + ', ' + v.ha + ' ha; ' + hesc(v.text) : hesc(v.text)) + '. Sentinel-2 scene ' + hesc(v.scene) + ((Date.now() - new Date(v.scene + 'T00:00:00Z').getTime()) / 864e5 > 60 ? ' <span class="gf-stale">⚠ STALE: older than 60 days</span>' : '') + '.</p>'; }
+function accessFromLegal(ls) {
+  const t = ls.join(' | ');
+  if (/Designated fossicking|General Permission Area|General permission area/i.test(t)) return 'QLD fossicking rules and licence apply; check specific area conditions';
+  if (/National park|Conservation|State forest|Timber Reserve|\(NP\)|\(SF\)|\(CP\)|\(TR\)|Reserve/i.test(t)) return 'Observe and identify only, specimen removal prohibited';
+  if (/Private|Freehold|Lease|Mining tenure/i.test(t)) return "Landholder's or leaseholder's permission needed";
+  return 'Permission unknown: check tenure and landholder permission before entering or collecting';
+}
 function hotHtml0(p) {
   const gix = window.gfGrid && gfGrid.indexSync(), sm = gix && gix.meta && gix.meta.sources || {};
   const sourceNames = hlist(p.src).map(k => sm[k] ? sm[k].name : k);
   const truth = '<div class="hs-note" data-estimate="1"><b>Estimate:</b> model prediction, not a recorded find. Scores and confidence are model rankings, not measured probabilities.</div>' +
-    (p.access_rule ? '<div class="gf-protect" role="note" data-nodismiss="1" style="border-left:4px solid #d97b00;padding:4px"><b>' + hesc(hlist(p.tenure_verbatim).join('; ') || hlist(p.legal).join('; ')) + '</b><br>' + hesc(p.access_rule) + '</div>' : '') +
+    /* 20261230a geology H2: a cell without a stored access rule still gets one, derived from its tenure label (never omitted) */
+    '<div class="gf-protect" role="note" data-nodismiss="1" style="border-left:4px solid #d97b00;padding:4px"><b>' + hesc(hlist(p.tenure_verbatim).join('; ') || hlist(p.legal).join('; ') || 'Tenure unknown') + '</b><br>' + hesc(p.access_rule || accessFromLegal(hlist(p.legal).concat(hlist(p.legal_detail)))) + '</div>' +
+    (p.site_note ? '<div class="gf-protect" role="note" data-nodismiss="1" style="border-left:4px solid #d97b00;padding:4px">' + hesc(p.site_note) + '</div>' : '') +
     (p.legal_detail ? '<details class="small"><summary>Land tenure details</summary>' + hlist(p.legal_detail).map(hesc).join('<br>') + '</details>' : '') +
     (p.confidence_note ? '<div class="small">' + hesc(p.confidence_note) + '</div>' : '') +
     (p.geology_source ? '<div class="small">Geology input: ' + hesc(p.geology_source) + '</div>' : '') +
@@ -339,7 +348,7 @@ map.on('click', e => {
 let hotPromise = null;
 async function loadHot() {
   try {
-    const gj = await fetchJSON('data/hotspots.geojson?v=20261229d');
+    const gj = await fetchJSON('data/hotspots.geojson?v=20261230a');
     gj.features.forEach(f => { HOT_BY_ID[f.properties.id] = f.properties; });
     /* 20261228d: expansion grid (data/grid/t_*.json, 14 SEQ LGAs + Stanthorpe) joins the core cells for the visible 1 degree tiles; LRU-evicted, no polling */
     if (window.gfGrid) {
@@ -497,7 +506,7 @@ async function showInfo(e) {
 
 // ---- Map key (legend sheet): lists ONLY layers that are switched on. All content is local/static (data/legend.json is precached) so it works offline ----
 let LEG = null, keySheet = null;
-fetch('data/legend.json?v=20261229d').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
+fetch('data/legend.json?v=20261230a').then(r => r.json()).then(j => { LEG = j; keyRefresh(); }).catch(e => console.warn('legend.json', e.message));
 const hexA = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
 const KS = {
   fill: (c, l, a = .35) => `<i class="ks" style="background:${hexA(c, a)};border:2px solid ${l || c}"></i>`,
@@ -593,7 +602,7 @@ map.on('load', () => {
 });
 
 // ---- Favourite lists (20261216b): lazy-load favs.js on first use; personal and display only (never feeds scores) ----
-function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261229d'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
+function gfFavLoad() { return window.gfFavs ? Promise.resolve(window.gfFavs) : new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'favs.js?v=20261230a'; e.onload = () => ok(window.gfFavs); e.onerror = no; document.head.appendChild(e); }); }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-favsave],[data-favhot],[data-favopen]'); if (!t) return;
   if (t.dataset.favopen) { gfFavLoad().then(F => F.open()); return; }

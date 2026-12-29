@@ -1,10 +1,10 @@
-/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261229d).
+/* GeoFossick "See more" slide-over for hotspot / unworked cells (v=20261230a).
    Content pack: data/explain.json + build_reasoning.js (window.GFExplain), both bundled and precached (offline).
    Four sections: 1 reasoning chain (from the cell's own data), 2 the science (keyed by material + rock suite),
    3 comparable examples (with source links), 4 supporting sources + data layers used.
    Uses app.js globals (HOT_BY_ID, hesc, closeHot). Text is built from bundled data only; links need a network. */
 (function () {
-  const V = '20261229d';
+  const V = '20261230a';
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   let EX = null, exPromise = null, panel = null, openId = null, lastFocus = null;
   const STATUS = {
@@ -15,7 +15,7 @@
   const stat = s => STATUS[s] || [String(s), 'mid'];
   function loadEx() {
     if (EX) return Promise.resolve(EX);
-    if (!exPromise) exPromise = fetch('data/explain.json?v=' + V + 'n').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => (EX = j));
+    if (!exPromise) exPromise = fetch('data/explain.json?v=' + V).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => (EX = j));
     exPromise.catch(() => { exPromise = null; });
     return exPromise;
   }

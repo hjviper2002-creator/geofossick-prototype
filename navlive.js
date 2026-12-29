@@ -9,17 +9,20 @@
    - TomTom: Bring-your-own free key kept in localStorage only; zero TomTom requests while the key is empty. */
 (function () {
   'use strict';
-  var V = '20261229d';
+  var V = '20261230a';
   /* public open-data key TMR publishes for the QLDTraffic API (https://qldtraffic.qld.gov.au/more/Developers.html) */
   var QT_KEY = '3e83add325cbb69ac4d8e5bf433d770b';
-  var EVENTS_URLS = ['https://api.qldtraffic.qld.gov.au/v2/events?apikey=' + QT_KEY, 'https://data.qldtraffic.qld.gov.au/events_v2.geojson'];
+  /* 20261230a E-06: only the open-data GeoJSON (ACAO *). The v2 API answers browsers with 429 and no CORS header, so it is no longer tried */
+  var EVENTS_URLS = ['https://data.qldtraffic.qld.gov.au/events_v2.geojson'];
   var WEBCAMS_API = 'https://api.qldtraffic.qld.gov.au/v1/webcams?apikey=' + QT_KEY;
   var WEBCAMS_LOCAL = 'data/nav-qld/tmr_webcams.geojson';
   var TMR_URL = 'data/nav-qld/tmr_fixed_cameras.geojson';
   var TOLL_URL = 'data/nav-qld/toll_roads_seq.geojson';
   var TT_FLOW = 'https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=';
   var LS_KEY = 'oao-tomtom-key', LS_LAYERS = 'oao-live-layers', LS_AVOID = 'oao-route-avoid';
-  var REFRESH_MS = 300000, STALE_MS = 1800000;
+  /* 20261230a E-07: refresh every 10 min (was 5) and only while the layer is on or you are driving; the browser revalidates the
+     2.6 MB feed with If-Modified-Since / If-None-Match (cache: 'no-cache'), so an unchanged feed costs a 304, not a re-download */
+  var REFRESH_MS = 600000, STALE_MS = 1800000;
   var QT_ATTR = 'QLDTraffic, State of Queensland (Department of Transport and Main Roads) · CC BY 4.0';
   var TMR_ATTR = 'State of Queensland (TMR) camera locations table · CC BY 4.0';
   var CATS = {
@@ -68,9 +71,9 @@
       desc: p.description || '', advice: p.advice || '', impact: [imp.impact_type, imp.impact_subtype].filter(Boolean).join(': '), dir: imp.direction || '', delay: imp.delay || '',
       closed: closed, start: du.start || '', end: du.end || '', updated: p.last_updated || '', prio: p.event_priority || '', pts: pts, c: pts[Math.floor(pts.length / 2)], bb: bbox(pts), geom: f.geometry };
   }
-  function fetchJson(u, ms) {
-    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 15000);
-    return fetch(u, ctl ? { signal: ctl.signal, cache: 'no-store' } : { cache: 'no-store' }).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }, function (e) { clearTimeout(to); throw e; });
+  function fetchJson(u, ms, mode) {
+    var ctl = window.AbortController ? new AbortController() : null, to = setTimeout(function () { if (ctl) ctl.abort(); }, ms || 15000), o = { cache: mode || 'no-store' }; if (ctl) o.signal = ctl.signal;
+    return fetch(u, o).then(function (r) { clearTimeout(to); if (!r.ok) throw new Error('HTTP ' + r.status); var lm = r.headers.get('Last-Modified') || r.headers.get('ETag') || ''; if (lm && mode === 'no-cache' && lm === S.ev.lm && S.ev.list.length && S.ev.state === 'ok') { S.ev.same = (S.ev.same || 0) + 1; return { features: null, same: true }; } S.ev.lm = lm; return r.json(); }, function (e) { clearTimeout(to); throw e; });
   }
   function loadEvents(force) {
     clearTimeout(S.ev.timer); S.ev.timer = 0;
@@ -82,9 +85,10 @@
     function next() {
       var u = EVENTS_URLS[i++]; if (!u) return Promise.reject(new Error(S.ev.err || 'feed unavailable'));
       S.ev.reqs++;
-      return fetchJson(u, 20000).then(function (j) { if (!j || !j.features) throw new Error('bad feed'); S.ev.src = u.split('?')[0]; return j; }).catch(function (e) { S.ev.err = (e && e.message) || String(e); return next(); });
+      return fetchJson(u, 20000, 'no-cache').then(function (j) { if (j && j.same) return j; if (!j || !j.features) throw new Error('bad feed'); S.ev.src = u.split('?')[0]; return j; }).catch(function (e) { S.ev.err = (e && e.message) || String(e); return next(); });
     }
     return next().then(function (j) {
+      if (j && j.same) return S.ev.list; /* feed unchanged since the last fetch (same Last-Modified / ETag): keep the parsed list */
       /* 20261229b: normalise the statewide feed in <= 8 ms slices so the UI never stalls while it arrives */
       var src = j.features.filter(function (f) { return f && f.properties && (f.properties.status || 'Published') === 'Published'; }), out = [], k = 0;
       return new Promise(function (ok) { (function run() { var t0 = performance.now(); for (; k < src.length; k++) { var e = normEvent(src[k]); if (e) out.push(e); if (performance.now() - t0 > 8 && k + 1 < src.length) { k++; setTimeout(run, 0); return; } } ok(out); })(); });
@@ -94,18 +98,20 @@
       drawEvents(); renderStatus(); schedule(); fire('oao-live-events'); return S.ev.list;
     }).catch(function (e) {
       S.ev.state = online() ? 'error' : 'offline'; S.ev.err = (e && e.message) || String(e);
-      if (!(S.ev.at && Date.now() - S.ev.at < STALE_MS)) S.ev.list = [];
+      /* 20261230a M-6: after a feed error the old events are cleared (a stale closure is worse than none); route cards say "Live traffic unavailable" */
+      if (S.ev.state === 'error' || !(S.ev.at && Date.now() - S.ev.at < STALE_MS)) S.ev.list = [];
       drawEvents(); renderStatus(); schedule(); return S.ev.list;
     });
   }
   function schedule() { clearTimeout(S.ev.timer); if (wantEvents()) S.ev.timer = setTimeout(function () { if (document.visibilityState !== 'hidden') loadEvents(false); else schedule(); }, REFRESH_MS); }
-  function freshEvents() { return S.ev.at && Date.now() - S.ev.at < STALE_MS ? S.ev.list : []; }
+  function freshEvents() { return S.ev.state === 'ok' && S.ev.at && Date.now() - S.ev.at < STALE_MS ? S.ev.list : []; }
   function fire(n) { try { document.dispatchEvent(new CustomEvent(n)); } catch (_) {} }
 
   /* ---------- bundled TMR cameras, toll roads, webcams ---------- */
   function ensureCams() {
     if (S.cams.feats) return Promise.resolve(S.cams.feats);
-    if (!S.cams.p) S.cams.p = fetchJson(TMR_URL + '?v=' + V, 20000).then(function (d) { S.cams.meta = d.meta || {}; S.cams.feats = d.features || []; drawCams(); fire('oao-live-cams'); return S.cams.feats; }).catch(function () { S.cams.p = null; return []; });
+    /* 20261230a E-01: a failed load is remembered as an error (S.cams.err) so routes say "cameras not checked", and retried next time */
+    if (!S.cams.p) S.cams.p = fetchJson(TMR_URL + '?v=' + V, 20000).then(function (d) { S.cams.meta = d.meta || {}; S.cams.feats = d.features || []; S.cams.err = false; drawCams(); fire('oao-live-cams'); return S.cams.feats; }).catch(function () { S.cams.p = null; S.cams.err = true; return []; });
     return S.cams.p;
   }
   function ensureTolls() {
@@ -361,14 +367,14 @@
   function info() {
     var c = {}; S.ev.list.forEach(function (x) { c[x.cat] = (c[x.cat] || 0) + 1; });
     return { version: V, layers: { events: L.events, webcams: L.webcams, tmr: L.tmr, flow: L.flow }, avoid: { tolls: AV.tolls, mobile: AV.mobile, fixed: AV.fixed, red: AV.red },
-      events: { state: S.ev.state, n: S.ev.list.length, cats: c, at: S.ev.at, src: S.ev.src, err: S.ev.err, reqs: S.ev.reqs },
+      events: { state: S.ev.state, n: S.ev.list.length, cats: c, at: S.ev.at, src: S.ev.src, err: S.ev.err, reqs: S.ev.reqs, same: S.ev.same || 0, refreshMs: REFRESH_MS, urls: EVENTS_URLS.slice() }, camErr: !!S.cams.err,
       tmr: { n: (S.cams.feats || []).length, meta: S.cams.meta ? { data_as_of: S.cams.meta.data_as_of, count_published: S.cams.meta.count_published } : null },
       webcams: { n: (S.web.feats || []).length, src: S.web.src }, tolls: (S.tolls.list || []).length,
       tomtom: { key: !!ttKey(), usable: ttUsable(), flow: S.tt.flow, down: S.tt.downUntil > Date.now() ? S.tt.why : '', checked: S.tt.checked, reqs: S.tt.reqs } };
   }
   window.gfNavLive = {
     VERSION: V, info: info, loadEvents: loadEvents, events: freshEvents, ensureCams: ensureCams, ensureTolls: ensureTolls, ensureWebcams: ensureWebcams,
-    tmrPoints: tmrPoints, tmrSections: tmrSections, tolls: function () { return S.tolls.list || []; },
+    tmrPoints: tmrPoints, tmrSections: tmrSections, camErr: function () { return !!S.cams.err && (AV.fixed || AV.red || L.tmr); }, tolls: function () { return S.tolls.list || []; },
     avoid: function () { return { tolls: AV.tolls, mobile: AV.mobile, fixed: AV.fixed, red: AV.red }; }, setAvoid: setAvoid, avoidChips: avoidChips,
     ttKey: ttKey, ttUsable: ttUsable, ttFail: ttFail, ttCount: function () { S.tt.reqs++; }, saveKey: saveKey, setLayer: setLayer, checkKey: checkKey,
     KINDS: KINDS, CATS: CATS, QT_ATTR: QT_ATTR, TMR_ATTR: TMR_ATTR, eventHtml: eventHtml,
@@ -381,13 +387,10 @@
       ensureLayers();
       setTimeout(function () {
         initUi() || setTimeout(initUi, 800);
-        setTimeout(function () {
-          if (L.tmr || AV.fixed || AV.red) ensureCams();
-          if (AV.tolls) ensureTolls();
-          if (L.webcams) ensureWebcams();
-          if (L.events) loadEvents(false);
-          drawFlow(); renderStatus();
-        }, 0);
+        /* 20261229d: one data job per task (each parses its own JSON), so a slow phone never sees one long start-up task */
+        var jobs = [function () { if (L.tmr || AV.fixed || AV.red) ensureCams(); }, function () { if (AV.tolls) ensureTolls(); }, function () { if (L.webcams) ensureWebcams(); },
+          function () { if (L.events) loadEvents(false); }, function () { drawFlow(); }, function () { renderStatus(); }];
+        (function nextJob() { var f = jobs.shift(); if (!f) return; f(); setTimeout(nextJob, 0); })();
       }, 0);
     };
     if (window.__navReady || (m.isStyleLoaded && m.isStyleLoaded())) go(); else m.once('load', function () { setTimeout(go, 50); });

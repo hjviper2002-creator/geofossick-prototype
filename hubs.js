@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261229d';
+var V='20261230a';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -12,7 +12,11 @@ function phone(){return window.matchMedia('(max-width: 700px)').matches;}
 function H(){return (typeof HOT_BY_ID!=='undefined'?HOT_BY_ID:window.HOT_BY_ID)||{};}
 function fmtB(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';}
 function hub(id){return M&&M.hubs.find(function(h){return h.id===id;});}
-function badge(b){return '<span class="hb-badge hb-'+b+'">'+BADGE[b]+'</span>';}
+/* 20261230a P2-7: "Live" is a release-status badge; offline it reads "Ready (offline)" so it is never mistaken for live data */
+function liveTxt(){return navigator.onLine===false?'Ready (offline)':'Live';}
+function badge(b){return '<span class="hb-badge hb-'+b+'"'+(b==='live'?' title="Available now (release status, not a live-data indicator)"':'')+'>'+(b==='live'?liveTxt():BADGE[b])+'</span>';}
+function syncLive(){document.querySelectorAll('.hb-badge.hb-live').forEach(function(el){el.textContent=liveTxt();});}
+window.addEventListener('online',syncLive);window.addEventListener('offline',syncLive);
 /* ---------- routing ---------- */
 function route(){var h=(location.hash||'').replace(/^#/,'');
   if(h.indexOf('map')===0){hide();return;}
@@ -112,7 +116,7 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){var c=G&&G.cells||null;if(c&&window.gfGrid){var g=gfGrid.cells();if(Object.keys(g).length)c=Object.assign({},c,g);}return c;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261229d): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20261230a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true" class="gf-area-ico"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);

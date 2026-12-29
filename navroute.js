@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz (v=20261229d): route-shape checks and street walking for navgo.js. Loaded by navgo.js on the first ONLINE
+/* Outdoor Adventure Oz (v=20261230a): route-shape checks and street walking for navgo.js. Loaded by navgo.js on the first ONLINE
    route request only (nav.html; never index / log / weather): TomTom (user's own key) routing, retrace / U-turn checks, spur
    repair and street walking. Its only network calls are the TomTom route request and the OSRM foot router via navgo's
    osrmRoutes, both with AbortController + timeout and cancellable. */
@@ -116,7 +116,7 @@ window.gfNavRouteInit = function (K) {
         var edge = {}, edgeM = 0; r.steps.forEach(function (s) { if (s.m >= 200 && ROAD_EDGE.test(s.name) && !OFFROAD.test(s.name)) { edge[s.name] = (edge[s.name] || 0) + s.m; edgeM += s.m; } });
         var names = Object.keys(edge).sort(function (x, y) { return edge[y] - edge[x]; }), acc = 0;
         var steps = r.steps.filter(function (s) { return s.type !== 'arrive' && s.m > 0; }).map(function (s) { var o = { name: s.name || 'path', type: 'trail', grade: '', alongHint: acc, m: s.m, street: true }; acc += s.m; return o; });
-        out.push({ kind: 'trail', mode: 'walk', street: true, label: i === 0 ? 'Walk — streets & paths' : 'Walk — streets & paths, alternative ' + i, coords: r.coords, appr: [], m: r.m, s: r.s, steps: steps, via: r.via,
+        out.push({ kind: 'trail', mode: 'walk', street: true, label: i === 0 ? 'Walk — streets & paths' : 'Walk — streets & paths, alternative ' + i, coords: r.coords, appr: [], m: r.m, s: r.s, steps: steps, via: r.via, snapA: r.snapA, snapB: r.snapB,
           roadEdgeM: edgeM, roadEdge: names,
           note: (names.length ? 'Walking on road edge (no footpath mapped): ' + names.slice(0, 3).map(function (n) { return n + ' ' + fmtD(edge[n]); }).join(', ') + ' — keep to the verge, face oncoming traffic · ' : '') + 'Street walking: OSRM foot profile / OpenStreetMap (skips motorways, foot=no, private access).' });
       });
@@ -142,7 +142,11 @@ window.gfNavRouteInit = function (K) {
       var off = (head && h ? dist(head[0], head[1]) : 0) + (tail && t ? dist(tail[0], tail[1]) : 0);
       out.m = r.m - off + hM + (t ? t.m : 0); out.s = r.s - off / 1000 / 3.5 * 3600 + (h ? h.s : 0) + (t ? t.s : 0);
       out.label = r.label + ' · streets to the trailhead'; out.street = true;
+      /* 20261230a P1-5: only the legs still drawn as straight dashed lines count as off-track */
+      out.offTrackM = appr.reduce(function (q, x) { return q + dist(x[0], x[1]); }, 0);
+      if (out.offTrackM <= 100) { out.label = out.label.replace('Mostly cross-country, no track — ', ''); }
       out.note = 'Road → trail → road: ' + fmtD(hM + (t ? t.m : 0)) + ' on streets / paths (OSRM foot, OSM) · ' + (edge.length ? 'Walking on road edge (no footpath mapped): ' + edge.slice(0, 3).join(', ') + ' · ' : '') + (r.note || '').replace(/ · [^·]*off-track approach \(dashed\)/, '');
+      if (out.offTrackM <= 100) out.note = out.note.replace('cross-country, no track: check terrain, creeks and tenure (not graded); mapped track only: ', '');
       return out;
     });
   }
@@ -152,7 +156,8 @@ window.gfNavRouteInit = function (K) {
     var fr = online ? footRoutes(a, b).then(function (rs) { return { rs: rs }; }, function (e) { return { err: e }; }) : Promise.resolve({ err: new Error('offline') });
     return Promise.all([tr, fr]).then(function (x) {
       var T = x[0], F = x[1];
-      return (T.rs ? Promise.all(T.rs.map(stitchWalk)) : Promise.resolve([])).then(function (trs) {
+      /* 20261230a E-04: street legs are stitched onto the first trail route only (at most 2 extra FOSSGIS requests per walk search) */
+      return (T.rs ? Promise.all(T.rs.map(function (r, i) { return i === 0 ? stitchWalk(r) : Promise.resolve(r); })) : Promise.resolve([])).then(function (trs) {
         var out = trs.slice();
         (F.rs || []).forEach(function (r) { prep(r); if (!out.some(function (k) { prep(k); return share(r, k) > 0.85; })) out.push(r); });
         out.forEach(function (r) { prep(r); });

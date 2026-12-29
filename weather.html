@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; frame-src https:; media-src 'self' blob: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>GeoFossick 3D Weather — Volumetric Forecast, Wind &amp; Hazards</title>
@@ -9,8 +10,8 @@
   <link rel="manifest" href="manifest-weather.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261229d">
-  <link rel="stylesheet" href="weather.css?v=20261229d">
+  <link rel="stylesheet" href="core/theme.css?v=20261230a">
+  <link rel="stylesheet" href="weather.css?v=20261230a">
 </head>
 <body>
   <div id="wx-map" aria-label="3D volumetric weather map"></div>
@@ -64,7 +65,7 @@
       <h2>Official Warning Feeds (On-Demand)</h2>
       <p class="wx-small" style="margin-top:0">Direct official links — no background polling, no unverified feeds.</p>
       <div class="wx-warn-links">
-        <a class="gf-suite-pill" href="http://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
+        <a class="gf-suite-pill" href="https://www.bom.gov.au/qld/warnings/" target="_blank" rel="noopener">BOM QLD Warnings ↗</a>
         <a class="gf-suite-pill" href="https://www.qfes.qld.gov.au/Current-Incidents" target="_blank" rel="noopener">QFES Fire Incidents ↗</a>
         <a class="gf-suite-pill" href="https://www.rfs.nsw.gov.au/fire-information/fires-near-me" target="_blank" rel="noopener">NSW RFS Fires ↗</a>
       </div>
@@ -137,12 +138,12 @@
   </section>
 
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261229d"></script>
-  <script src="core/storage.js?v=20261229d"></script>
-  <script src="core/engine.js?v=20261229d"></script>
-  <script src="core/search.js?v=20261229d"></script>
-  <script src="core/quickrail.js?v=20261229d"></script>
-  <script src="core/lidar_lod.js?v=20261229d"></script>
-  <script src="weather.js?v=20261229d"></script>
+  <script src="core/rules.js?v=20261230a"></script>
+  <script src="core/storage.js?v=20261230a"></script>
+  <script src="core/engine.js?v=20261230a"></script>
+  <script src="core/search.js?v=20261230a"></script>
+  <script src="core/quickrail.js?v=20261230a"></script>
+  <script src="core/lidar_lod.js?v=20261230a"></script>
+  <script src="weather.js?v=20261230a"></script>
 </body>
 </html>

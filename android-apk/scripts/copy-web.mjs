@@ -40,28 +40,15 @@ const swPath = path.join(www, 'sw.js');
 let sw = fs.readFileSync(swPath, 'utf8');
 const marker = "self.addEventListener('fetch', e => {";
 if (!sw.includes(marker)) throw new Error('sw.js fetch handler marker not found');
-const patch = `/* APK-only (android-apk): files not bundled in the APK (large on-demand packs such as
-   data/vegstress/baseline/tiles) are fetched from the live GitHub Pages site and cached as usual. */
-const GF_PAGES = '${PAGES}';
-const gfLocalFetch = self.fetch.bind(self);
-self.fetch = async function (input, init) {
-  const req = (input instanceof Request) ? input : new Request(input, init);
-  const u = new URL(req.url);
-  if (u.origin !== self.location.origin || req.method !== 'GET') return gfLocalFetch(input, init);
-  let local = null;
-  try { local = await gfLocalFetch(req.clone()); } catch (_) { local = null; }
-  if (local && local.status !== 404) return local;
-  const scopePath = new URL(self.registration.scope).pathname;
-  const rel = u.pathname.startsWith(scopePath) ? u.pathname.slice(scopePath.length) : u.pathname.replace(/^\\/+/, '');
-  try {
-    const remote = await gfLocalFetch(GF_PAGES + rel + u.search, { mode: 'cors', credentials: 'omit' });
-    if (remote && (remote.ok || remote.status === 404)) return remote;
-  } catch (_) {}
-  return local || new Response('', { status: 504, statusText: 'offline, not bundled' });
-};
-`;
+const patch = fs.readFileSync(path.join(here, 'sw-apk-patch.js'), 'utf8').replace('__PAGES__', PAGES).replace('__APPNAME__', 'GeoFossick').replace('__ONDEMAND__', JSON.stringify(ON_DEMAND_PREFIXES));
 sw = sw.replace(marker, patch + marker);
 fs.writeFileSync(swPath, sw);
+
+
+// 20261230a (audit E-13): the web pages carry a strict Content-Security-Policy meta tag. Capacitor injects its native
+// bridge as an inline script into every page it serves, so the APK copies drop that meta tag (the APK serves only
+// bundled files from its own origin; the CSP protects the shared github.io web origin).
+for (const f of fs.readdirSync(www)) if (f.endsWith('.html')) { const p = path.join(www, f); const h = fs.readFileSync(p, 'utf8'); const h2 = h.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/g, ''); if (h2 !== h) fs.writeFileSync(p, h2); }
 
 // Record what was bundled for the build log.
 const summary = { copied, skippedOnDemand: skipped, bytes, mib: +(bytes / 1048576).toFixed(1), onDemand: ON_DEMAND_PREFIXES };

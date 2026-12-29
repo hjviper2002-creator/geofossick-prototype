@@ -1,6 +1,6 @@
 /* GeoFossick service worker: offline app shell + runtime map-tile cache.
    HTML/JS network-first (so cache-busted updates still arrive), local static cache-first, map tiles stale-while-revalidate (capped). */
-const V = '20261229d';
+const V = '20261230a';
 const SHELL = 'gf-shell-' + V, TILES = 'gf-tiles-' + V, DATA = 'gf-data-' + V;
 const MAX_TILES = 2000, MAX_DATA = 300;
 const PACKS = 'gf-packs-v1';
@@ -19,6 +19,8 @@ const PRECACHE = ['./', 'index.html', 'nav.html', 'log.html', 'weather.html',
   'heritage_config.js?v=' + V, 'trails.js?v=' + V, 'core/trail_router.js?v=' + V, 'deep3d.js?v=' + V, 'deep3d.css?v=' + V, 'qld.js?v=' + V, 'core/qld_tiles.js?v=' + V, 'nav.js?v=' + V, 'navsight.js?v=' + V, 'navgo.js?v=' + V, 'navwhere.js?v=' + V, 'log.js?v=' + V, 'weather.js?v=' + V, 'weather.css?v=' + V,
   'data/legend.json?v=' + V, 'data/hubs.json?v=' + V, 'data/region.json?v=' + V, 'data/packs.json?v=' + V, 'data/hotspots.geojson?v=' + V,
   'data/commodity_codes.json', 'data/qld_minerals.json?v=' + V,
+  // 20261230a E-20 / E-21: log.html QR code module and the explain / transport tables open offline on a cold start
+  'core/qr.js?v=' + V, 'data/explain.json?v=' + V, 'data/hotspot_transport.json?v=' + V,
   'manifest-geofossick.json', 'manifest-nav.json', 'manifest-log.json', 'manifest-weather.json', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => Promise.all(PRECACHE.map(u => c.add(new Request(u, { cache: 'reload' })).catch(err => console.warn('precache failed', u, err))))).then(() => self.skipWaiting()));
@@ -81,7 +83,8 @@ async function networkFirst(req, name, ms, max) {
   catch (err) { const hit = await lookup(c, req); if (hit) return hit; return net; }
 }
 async function cacheFirst(req, name) {
-  const c = await caches.open(name), hit = await c.match(req);
+  // 20261230a E-21: precached shell files are stored under one canonical key per path: look that up too
+  const c = await caches.open(name), hit = (await c.match(req)) || (name === SHELL ? await c.match(shellKey(req)) : undefined);
   if (hit) return hit;
   try { const r = await fetch(req); if (r.ok) c.put(name === SHELL ? shellKey(req) : req, r.clone()).catch(() => {}); return r; }
   catch (err) {

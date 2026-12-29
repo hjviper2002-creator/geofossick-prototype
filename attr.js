@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261229d). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20261230a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -128,7 +128,8 @@ function hm(d){return d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-dig
 function asof(s,o){if(s.derived)return 'Computed when shown (on this phone or in the bundled build)'+(o&&o.date?'; inputs as of '+esc(o.date):'')+'. A prediction or indicator, not a record.';
   if(s.scene){var d=o&&o.date;if(!d)return 'Sentinel-2 scene date not loaded yet';var g=age(d),ol=g>(s.stale||90);return (ol?'<span class="gf-stale">⚠ ':'')+'Scene '+esc(d)+' ('+g+' d old)'+(ol?'. Older than '+(s.stale||90)+' days: stale.</span>':'');}
   if(s.own)return 'Saved by you on this phone'+(o&&o.date?' ('+esc(o.date)+')':'');
-  if(s.live){return navigator.onLine?'Live: fetched from the service when shown ('+hm(o&&o.at||new Date())+' today). The service publishes no edit date.':'<span class="gf-stale">⚠ Offline: live layer, nothing newer than what this phone already loaded.</span>';}
+  /* 20261230a geology M5: a live source's staleness warning (e.g. MinOcc newest records July 2020) is shown too */
+  if(s.live){var lw=s.warn?' <span class="gf-stale">⚠ '+esc(s.warn)+'</span>':'';return (navigator.onLine?'Live: fetched from the service when shown ('+hm(o&&o.at||new Date())+' today). The service publishes no edit date.':'<span class="gf-stale">⚠ Offline: live layer, nothing newer than what this phone already loaded.</span>')+lw;}
   var a=age(s.asof),lim=s.stale||90,old=a>lim,t=esc(s.asof)+' ('+a+' d old)'+(s.asofNote?', '+esc(s.asofNote):'');
   return (old||s.warn)?'<span class="gf-stale">⚠ '+t+(old?'. Older than '+lim+' days, check for updates.':'')+(s.warn?' '+esc(s.warn):'')+'</span>':t;}
 function row(id,o){var s=S[id];if(!s)return '';

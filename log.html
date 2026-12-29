@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BRzP+gr7xBYsAy+XA5M3UNkeeM97HABHhYa/N8EUt5Y=' 'sha256-DooY7YEtDqoukwpcy7RzOHN3YV0AZApNFzVGwBsxYcM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; frame-src https:; media-src 'self' blob: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Log — Specimen Collection &amp; Valuation</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest-log.json">
   <meta name="theme-color" content="#6b4423">
-  <link rel="stylesheet" href="core/theme.css?v=20261229d">
+  <link rel="stylesheet" href="core/theme.css?v=20261230a">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); min-height: 100vh; }
@@ -233,15 +234,15 @@
 
     <footer class="log-foot">
       <span id="log-cache-info">Shared suite storage: <code>geofossick_suite_v1</code> (no map tiles loaded by Log).</span>
-      <span>GeoFossick Suite v=20261229d · Private on-device data (CC0 user records)</span>
+      <span>GeoFossick Suite v=20261230a · Private on-device data (CC0 user records)</span>
     </footer>
   </div>
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
-  <script src="core/rules.js?v=20261229d"></script>
-  <script src="core/storage.js?v=20261229d"></script>
-  <script src="core/engine.js?v=20261229d"></script>
-  <script src="core/qr.js?v=20261229d"></script>
-  <script src="log.js?v=20261229d"></script><script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App){var gfLinkScript=document.createElement('script');gfLinkScript.src='core/search.js?v=20261229d';document.head.appendChild(gfLinkScript);}</script>
+  <script src="core/rules.js?v=20261230a"></script>
+  <script src="core/storage.js?v=20261230a"></script>
+  <script src="core/engine.js?v=20261230a"></script>
+  <script src="core/qr.js?v=20261230a"></script>
+  <script src="log.js?v=20261230a"></script><script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App){var gfLinkScript=document.createElement('script');gfLinkScript.src='core/search.js?v=20261230a';document.head.appendChild(gfLinkScript);}</script>
 </body>
 </html>

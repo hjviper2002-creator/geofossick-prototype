@@ -1,10 +1,10 @@
-/* GeoFossick Favourite lists (v=20261229d). Personal and display only: saved spots never feed scores or the composite probability surfaces.
+/* GeoFossick Favourite lists (v=20261230a). Personal and display only: saved spots never feed scores or the composite probability surfaces.
    Stored on this phone in IndexedDB 'fossick-personal' (stores favlists and favspots, via personal.js), next to the find log and saved searches; works offline.
    Each spot keeps a snapshot (name, type, coordinates, score, source ids, data-as-of) from the moment it was saved, and is flagged if the source has changed since.
    Opening a list plots its spots with the same numbered pins (areamap.js), fits the map, and keeps a synced list with tap-to-sheet. No network code, no polling. */
 (function(){
 'use strict';
-var V='20261229d',panel=null,cur=null,SEL=null,confirmDel=null;
+var V='20261230a',panel=null,cur=null,SEL=null,confirmDel=null;
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function script(s){return new Promise(function(ok,no){var e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=function(){no(new Error('could not load '+s));};document.head.appendChild(e);});}
 function P(){return window.gfPersonal?Promise.resolve(window.gfPersonal):script('personal.js?v='+V).then(function(){return window.gfPersonal;});}
@@ -49,7 +49,9 @@ function changed(s){var sn=s.snap,why=null;if(/^h:/.test(sn.id)&&HB()){var h=HB(
 function order(L,S){var it=L.spot_ids.map(function(id,i){return {s:S[id],i:i};}).filter(function(x){return x.s;});var sc=it.filter(function(x){return x.s.snap.score!=null;}).sort(function(a,b){return b.s.snap.score-a.s.snap.score||a.i-b.i;}),un=it.filter(function(x){return x.s.snap.score==null;});return sc.concat(un).map(function(x){return x.s;});}
 function legal(sn){var lg=sn.legal||(HB()&&/^h:/.test(sn.id)&&HB()[sn.id.slice(2)]?HB()[sn.id.slice(2)].legal:null);if(!lg||!lg.length)return '<div class="ar-unk">Tenure not saved with this spot. Check the land manager before going in; protected land is observe and identify only.</div>';
   return lg.map(function(l){var priv=/private|freehold/i.test(l),lease=/lease|mining tenure/i.test(l),prot=/park|forest|reserve|conservation/i.test(l);if(!priv&&!lease&&!prot)return '<div class="ar-unk">Tenure: '+esc(l)+'.</div>';
-    return '<div class="gf-protect ar-tl'+(priv?' gf-private':lease?' gf-lease':'')+'" role="note" data-nodismiss="1">'+(priv?'🏠':lease?'📄':'🛡')+' <b>'+esc(l)+'</b>: Observe and identify only, specimen removal prohibited.'+(priv?" Landholder's permission needed.":lease?" Leaseholder's permission needed.":'')+'</div>';}).join('');}
+    /* 20261230a geology H1: the observe-only sentence is for protected land only; private land and leases get the permission sentence */
+    var gpa=/designated|general permission/i.test(l),mt=/mining tenure|mining lease|mining claim/i.test(l);
+    return '<div class="gf-protect ar-tl'+(priv?' gf-private':lease?' gf-lease':'')+'" role="note" data-nodismiss="1">'+(priv?'🏠':lease?'📄':'🛡')+' <b>'+esc(l)+'</b>: '+(gpa?'Queensland fossicking rules and licence apply; check the area\'s conditions.':prot?'Observe and identify only, specimen removal prohibited.':priv?"Landholder's permission needed.":mt?"Mining tenure holder's permission needed.":"Leaseholder's permission needed.")+'</div>';}).join('');}
 function openList(id){return Promise.all([lists(),spots(),pins()]).then(function(x){var L=x[0].find(function(l){return l.list_id===id;}),S=x[1];if(!L)return home();cur={L:L,items:order(L,S)};
   if(window.gfArea&&gfArea.isOpen&&gfArea.isOpen())gfArea.close();
   var d={pins:cur.items.map(function(s,i){return {id:'fv:'+s.spot_id,num:String(i+1),type:s.snap.type||'spot',c:s.snap.c,sk:i};}),zones:[],lines:[],ticks:[]};

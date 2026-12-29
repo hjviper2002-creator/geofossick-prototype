@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261229d; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20261230a; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261229d', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20261230a', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -53,14 +53,16 @@ function gradeTrack(f){var p=f.properties,pts=resample(f.geometry.coordinates,ST
 function inView(b,v){return !(b[2]<v[0]||b[0]>v[2]||b[3]<v[1]||b[1]>v[3]);}
 function loadPacksInView(){if(!IDX)return Promise.resolve();var B=getMap().getBounds(),v=[B.getWest(),B.getSouth(),B.getEast(),B.getNorth()];return loadPacksIn(v);}
 /* 20261227a: the on-device trail router loads the packs covering a route box (same cache, same dedupe) without switching layers on */
-function loadArea(v){return (IDX?Promise.resolve():fetch((IDX_URL||'data/trails/index.json')+'?v='+V).then(function(r){return r.json();}).then(function(j){IDX=j;if(!IDX_URL)IDX_URL='data/trails/index.json';})).then(function(){return loadPacksIn(v);}).then(function(){return raw;});}
+/* 20261230a E-08: offline the service worker answers missing packs with an empty 504; say so instead of a JSON parse error */
+function okJson(r){if(!r.ok)throw new Error(r.status===504||navigator.onLine===false?'No trail packs downloaded for this area — download one from Packs while online.':'Trail data unavailable (HTTP '+r.status+').');return r.json();}
+function loadArea(v){return (IDX?Promise.resolve():fetch((IDX_URL||'data/trails/index.json')+'?v='+V).then(okJson).then(function(j){IDX=j;if(!IDX_URL)IDX_URL='data/trails/index.json';})).then(function(){return loadPacksIn(v);}).then(function(){return raw;});}
 function demReady(v){var x0=Math.floor(lon2x(v[0],DZ)),x1=Math.floor(lon2x(v[2],DZ)),y0=Math.floor(lat2y(v[3],DZ)),y1=Math.floor(lat2y(v[1],DZ)),keys=[];
   if((x1-x0+1)*(y1-y0+1)>64)return Promise.resolve({ok:false,tiles:0,reason:'route area too large for terrain tiles'});
   for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++)keys.push(x+'/'+y);
   return ensureTiles(keys).then(function(){var n=keys.filter(function(k){return tiles[k]&&tiles[k].v;}).length;return {ok:n===keys.length,tiles:n,of:keys.length,reason:n<keys.length?(n?'some terrain tiles missing':'terrain tiles not cached and not reachable'):''};});}
 function loadPacksIn(v){
   return Promise.all(IDX.packs.filter(function(p){return inView(p.bbox,v);}).map(function(p){if(packs[p.id])return packs[p.id];
-    return packs[p.id]=fetch(p.url+'?v='+V).then(function(r){return r.json();}).then(function(j){return addPack(p.id,j.features||[]);}).catch(function(){packs[p.id]=null;});}));}
+    return packs[p.id]=fetch(p.url+'?v='+V).then(okJson).then(function(j){return addPack(p.id,j.features||[]);}).catch(function(){packs[p.id]=null;});}));}
 /* 20261229b: merge a trail pack in <= 8 ms slices so a big pack (r01 / r11, tens of thousands of tracks) never freezes the UI */
 function addPack(id,fs){if(!raw._k)raw._k={};var i=0;return new Promise(function(ok){(function run(){var t0=performance.now();
   for(;i<fs.length;i++){var f=fs[i];f.id=id+':'+i;var c0=f.geometry.coordinates[0],k=(c0&&typeof c0[0]==='number'?'['+c0[0]+','+c0[1]+']':JSON.stringify(c0))+f.properties.t+(f.properties.name||'');if(!raw._k[k]){raw._k[k]=1;if(f.properties.name&&/^(track|unnamed|unknown|road)$/i.test(f.properties.name))f.properties.name=null;raw.push(f);}
@@ -153,7 +155,7 @@ function open(types,opts){opts=opts||{};ensureLayers();if(opts.replace){for(var 
     panel.addEventListener('change',function(e){var t=e.target.dataset.t;if(!t)return;active[t]=e.target.checked;setRaw();flush();schedule();});
     window.addEventListener('online',updatePanel);window.addEventListener('offline',updatePanel);}
   panel.hidden=false;document.body.classList.add('trails-legend');}
-  return (IDX?Promise.resolve():fetch(IDX_URL+'?v='+V).then(function(r){return r.json();}).then(function(j){IDX=j;})).then(loadPacksInView).then(function(){setRaw();flush();schedule();updatePanel();});}
+  return (IDX?Promise.resolve():fetch(IDX_URL+'?v='+V).then(okJson).then(function(j){IDX=j;})).then(loadPacksInView).then(function(){setRaw();flush();schedule();updatePanel();});}
 function close(){for(var k in active)active[k]=false;setRaw();flush();if(panel){panel.hidden=true;document.body.classList.remove('trails-legend');}}
 window.gfTrails={isMtb:isMtb,isMoto:isMoto,rideClass:rideClass,open:open,close:close,stats:stats,graded:graded,raw:function(){return raw;},index:function(){return IDX;},TYPES:TYPES,COLORS:COLORS,active:active,surfaceClass:surfaceClass,slopeClass:slopeClass,loadArea:loadArea,demReady:demReady,setIndex:function(u){if(u&&IDX_URL!==u){IDX=null;IDX_URL=u;}},elev:elevSync,staleHtml:staleHtml,restricted:restricted};
 window.__trailsReady=true;

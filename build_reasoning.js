@@ -107,7 +107,7 @@
       r.raw_other.forEach(function (s) { add("other", s); });
       var n = fl.length;
       if (capped) add("confidence", firedSentence(n, fl) + " Even so, " + mlow + " cells are capped at LOW confidence because the published evidence for it near here is thin.");
-      else add("confidence", firedSentence(n, fl) + " Three or more means HIGH, two MEDIUM and one LOW, so this cell is rated " + p.confidence + ".");
+      else add("confidence", firedSentence(n, fl) + " Three or more means HIGH (only with a model score of 0.50 or more), two MEDIUM and one LOW, so this cell is rated " + p.confidence + "." + (p.confidence_note ? " " + p.confidence_note : ""));
       add("legal", "Land status: " + joinAnd(p.legal && p.legal.length ? p.legal : ["Unknown"]) + ". " + legalText(p, ex).join(" "));
       if (p.cap_note) caveats.push(p.cap_note);
       used = [];

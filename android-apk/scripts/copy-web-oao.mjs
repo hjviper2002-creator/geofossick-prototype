@@ -14,7 +14,7 @@ const PAGES = 'https://hjviper2002-creator.github.io/geofossick-prototype/';
 
 // App shell + the scripts nav.html loads (statically or lazily, e.g. avoid.js), the shared core and vendor libraries.
 const TOP_FILES = new Set(['nav.html', 'sw.js', 'icon.svg', 'manifest-nav.json', 'attr.js', 'avoid.js', 'nav.js', 'navgo.js', 'navsight.js',
-  'navwhere.js', 'navroute.js', 'navlive.js', 'photos.js', 'trails.js']);
+  'navwhere.js', 'navroute.js', 'navlive.js', 'photos.js', 'trails.js', 'navboot.js']);
 // Outdoor Adventure Oz datasets: SEQ bundle + statewide QLD tiles (incl. ride tiles), graded trail packs used by the
 // on-device router, NSW border tenure / POI, official Avoid zones, SEQ LGA outlines. GeoFossick-only geology,
 // vegetation-stress, canopy, hotspot-grid, LiDAR and heritage data are NOT bundled.
@@ -81,8 +81,14 @@ const keep = items.filter(it => { const m = it.match(/^'([^'?]*)/); if (!m) retu
 sw = sw.replace(pm[0], 'const PRECACHE = [' + keep.join(', ') + '];');
 const marker = "self.addEventListener('fetch', e => {";
 if (!sw.includes(marker)) throw new Error('sw.js fetch handler marker not found');
-sw = sw.replace(marker, fs.readFileSync(path.join(here, 'sw-apk-patch.js'), 'utf8').replace('__PAGES__', PAGES) + marker);
+sw = sw.replace(marker, fs.readFileSync(path.join(here, 'sw-apk-patch.js'), 'utf8').replace('__PAGES__', PAGES).replace('__APPNAME__', 'Outdoor Adventure Oz standalone').replace('__ONDEMAND__', '[]') + marker);
 fs.writeFileSync(swPath, sw);
+
+
+// 20261230a (audit E-13): the web pages carry a strict Content-Security-Policy meta tag. Capacitor injects its native
+// bridge as an inline script into every page it serves, so the APK copies drop that meta tag (the APK serves only
+// bundled files from its own origin; the CSP protects the shared github.io web origin).
+for (const f of fs.readdirSync(www)) if (f.endsWith('.html')) { const p = path.join(www, f); const h = fs.readFileSync(p, 'utf8'); const h2 = h.replace(/\s*<meta http-equiv="Content-Security-Policy"[^>]*>/g, ''); if (h2 !== h) fs.writeFileSync(p, h2); }
 
 const summary = { variant: 'oao', copied, skippedNotNeeded: skipped, bytes, mib: +(bytes / 1048576).toFixed(1), precache: keep.length, precacheDropped: items.length - keep.length,
   bundled: [...TOP_FILES, ...DATA_PREFIXES] };

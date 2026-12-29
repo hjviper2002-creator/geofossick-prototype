@@ -67,3 +67,13 @@ All three apps live under the same origin and register the single Service Worker
 - **`gf-packs-v1`**: User-downloaded offline DEM, trail, vector, and heritage area packs. Survives version bumps and is shared transparently by GeoFossick and Outdoor Adventure Oz with **zero tile duplication**.
 - **`gf-tiles-<V>` / `gf-data-<V>`**: Runtime stale-while-revalidate tile and data caches shared across both map apps.
 - **`log.html`** intentionally omits MapLibre GL JS and fetches zero map tiles, keeping memory and cache overhead near zero while still reporting the unified `geofossick_suite_v1` 5 GB budget via `gfStorage.getCacheSummary()`.
+
+## Private data and the shared web origin (audit E-12, 20261230a)
+
+- The private find log (IndexedDB `fossick-personal`), private sightings and saved spots live only on the phone. `findlog.js`, `personal.js` and `navsight.js` make no network requests.
+- On the web, all four apps (GeoFossick, Outdoor Adventure Oz, Find Log, 3D Weather) are served from one origin, `https://hjviper2002-creator.github.io`. A browser cannot stop a page on that origin from opening the same IndexedDB. Any other GitHub Pages repo under this account shares the origin too. So on the web, keeping the find log apart from the other apps is by convention only:
+  - `nav.html` and `weather.html` never load `personal.js` or `findlog.js`, and never call the find-log readers in `core/storage.js`. The release gate checks this.
+  - Only `log.html` (Find Log) and GeoFossick's inventory handoff read the find log.
+  - Every page carries a strict Content-Security-Policy: scripts from the site only, plus SHA-256 hashes for that page's inline scripts, and no plugins. Injected script can't run, so it can't read the database.
+- Real isolation needs the suite on its own origin: a custom domain or subdomain per app, once the domain is registered (pending the ABN).
+- In the Android APKs each app has its own origin and storage. App data is excluded from cloud backup and device-to-device transfer (`allowBackup=false` plus `dataExtractionRules`).

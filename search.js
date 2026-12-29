@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261229d';
+  const V = '20261230a';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -296,10 +296,20 @@
     map.flyTo({ center: c.c, zoom: 14, duration: 1200 }); map.once('moveend', () => openHot([HOT_BY_ID[id] || c.p]));
   }
   let occPopup = null;
+  /* 20261230a geology M6 / M7 / H3: every occurrence popup carries a tenure line (it works offline, where parcel tenure is not loaded),
+     and an operating mine or quarry is called out from its GSQ MinOcc status even when the Active mines layer is off.
+     Thunderbird Park (MinOcc 507511) is an operating commercial fee-dig site. */
+  const FEE_DIG = { 507511: 'Thunderbird Park' };
+  function occAccess(p) {
+    const op = /OPERATING/i.test(String(p.mine_status || '')), fee = FEE_DIG[Number(p.site_no)];
+    return '<div class="gf-protect" role="note" data-nodismiss="1" style="border-left:4px solid #d97b00;padding:4px;margin-top:4px">' +
+      (fee ? '<b>Operating commercial fee-dig site (' + hesc(fee) + ')</b>: digging is by the operator\'s paid entry, on their terms. ' : op ? '<b>Operating mine / quarry (GSQ MinOcc status)</b>: active work site, enter only with the operator\'s permission. ' : '') +
+      'Check the tenure before going in: national parks, conservation parks, reserves and State forests are observe and identify only, specimen removal prohibited (except designated fossicking areas / GPAs, where a fossicking licence and the area\'s conditions apply); private land needs the landholder\'s permission; mining leases and claims need the holder\'s permission.</div>';
+  }
   function occHtml(p) {
     const names = codesOf(p).map(c => CODES[c] || c).join(', ');
     const rows = [['Main commodity', p.main_commodity], ['All commodities', names], ['Status', p.mine_status], ['Type', p.site_type], ['Workings', p.work_extent], ['Deposit size', p.deposit_size], ['Locality', p.site_locality], ['Location accuracy', p.loc_accuracy != null ? p.loc_accuracy + ' m' : '']];
-    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">${p.statewide ? 'Source: Queensland Government GSQ MinOcc · Licence: CC BY 4.0 · Data as of: ' + hesc(p.data_as_of) + '. <b>Stale: newest records July 2020.</b>' : 'Local copy: ' + hesc(p.src) + '.'} A record is not permission to fossick.</div>${p.statewide ? '' : (window.gfSrc ? gfSrc('minocc_local') : '')}`;
+    return `<b>${hesc(p.occur_name || 'Unnamed occurrence')}</b><div class="small">GSQ MinOcc site ${p.site_no}</div><dl class="occ-dl">${rows.filter(r => r[1]).map(r => `<dt>${r[0]}</dt><dd>${hesc(r[1])}</dd>`).join('')}</dl><div class="src">${p.statewide ? 'Source: Queensland Government GSQ MinOcc · Licence: CC BY 4.0 · Data as of: ' + hesc(p.data_as_of) + '. <b>Stale: newest records July 2020.</b>' : 'Local copy: ' + hesc(p.src) + '.'} A record is not permission to fossick.</div>${occAccess(p)}${p.statewide ? '' : (window.gfSrc ? gfSrc('minocc_local') : '')}`;
   }
   function goOcc(sn) {
     const f = OCC.find(x => x.properties.site_no === sn); if (!f) return; collapseMenuOnPhone();

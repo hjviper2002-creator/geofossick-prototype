@@ -1,4 +1,4 @@
-/* GeoFossick Phase 2 trail routing (v=20261229d). Runs entirely ON THE PHONE: no routing server, no API keys.
+/* GeoFossick Phase 2 trail routing (v=20261230a). Runs entirely ON THE PHONE: no routing server, no API keys.
    Graph = the loaded/cached trail packs (data/trails/*.json via trails.js) for the chosen mode, densified to <= 50 m steps,
    shared vertices merged and dangling track ends joined to another track within 30 m. Grades = surface tags + slope from the
    cached Terrarium DEM (same tiles and thresholds as the graded trail layer). A* search (admissible straight-line heuristic).
@@ -8,7 +8,7 @@
    Car pin for Get Me Back is kept in localStorage only (zero network). Nothing runs until the router is opened. */
 (function(){
 'use strict';
-var V='20261229d';
+var V='20261230a';
 var SNAP_M=30, STEP_M=50, MAX_SPAN_M=60000, PAD_M=2500, SNAP_WARN_M=50, MAX_SNAP_M=3000;
 var LS_CAR='gfTrrCar', LS_PREF='gfTrrPref';
 var MODES={'4wd':{label:'4WD',types:['4wd'],speed:[25,15,8,4],what:'4WD tracks'},
@@ -42,9 +42,13 @@ function avOn(){return !!(window.gfAvoid&&gfAvoid.data());}
 function fbox(f){if(f._bb)return f._bb;var b=[999,999,-999,-999];f.geometry.coordinates.forEach(function(c){if(c[0]<b[0])b[0]=c[0];if(c[1]<b[1])b[1]=c[1];if(c[0]>b[2])b[2]=c[0];if(c[1]>b[3])b[3]=c[1];});return f._bb=b;}
 function hit(a,b){return !(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]);}
 function padBox(A,B,pad){var la=(A[1]+B[1])/2,dx=pad/(111320*Math.cos(la*Math.PI/180)),dy=pad/110574;return [Math.min(A[0],B[0])-dx,Math.min(A[1],B[1])-dy,Math.max(A[0],B[0])+dx,Math.max(A[1],B[1])+dy];}
+var SOFT_W=40;
 function access(p,mode){var no=/^no$/i,soft=/^(private|permit|permissive_no|forestry|agricultural|destination|customers|delivery)$/i,keys=mode==='4wd'?['access','motor_vehicle','motorcar']:mode==='bike'?['access','motor_vehicle','motorcycle']:mode==='mtb'?['bicycle']:['access','foot'],hard=false,sf=false;
   keys.forEach(function(k){var v=p[k];if(v==null||v==='')return;if(no.test(v))hard=true;else if(soft.test(v))sf=true;});
-  if(p.t==='bike'&&mode==='bike'&&p.qp_tb&&/^n/i.test(p.qp_tb))hard=true;if(mode==='walk'&&p.t==='walk'&&p.qp_ped&&/^n/i.test(p.qp_ped))hard=true;if(/closed/i.test(p.qp_status||''))hard=true;return hard?2:sf?1:0;}
+  if(p.t==='bike'&&mode==='bike'&&p.qp_tb&&/^n/i.test(p.qp_tb))hard=true;if(mode==='walk'&&p.t==='walk'&&p.qp_ped&&/^n/i.test(p.qp_ped))hard=true;if(/closed/i.test(p.qp_status||''))hard=true;
+  /* 20261230a P1-2: operationally Closed (QLD Roads & Tracks op_status), access=Restricted and QPWS "Management only" tracks are never routed (same as the map) */
+  if(/closed|decommission/i.test(p.op_status||'')||/^restricted$/i.test(p.access||'')||/management\s*only/i.test((p.qp_access||'')+' '+(p.qp_access_||'')))hard=true;
+  return hard?2:sf?1:0;}
 function build(feats,mode,box){var T=gfTrails,key=new Map(),LON=[],LAT=[],NF=[],ea=[],eb=[],el=[],ef=[],ec=[],ends=[];
   function node(c,fi){var k=Math.round(c[0]*1e6)+'_'+Math.round(c[1]*1e6),id=key.get(k);if(id===undefined){id=LON.length;key.set(k,id);LON.push(c[0]);LAT.push(c[1]);NF.push(fi);}return id;}
   feats.forEach(function(f,fi){var c=f.geometry.coordinates;if(!c||c.length<2)return;var p=node(c[0],fi),first=p;
@@ -85,7 +89,8 @@ function astar(G,s,t,o){var N=G.N,g=new Float64Array(N).fill(Infinity),pe=new In
   while(hx.length){var u=pop();if(done[u])continue;done[u]=1;it++;if(u===t)break;
     for(var k=G.off[u];k<G.off[u+1];k++){var e=G.adjE[k],v=G.adjN[k];if(done[v])continue;var acc=G.ACC[e],gr=G.G[e];
       if(acc===2||(o.avoid&&G.AV[e])||(o.cap&&gr>o.capV))continue;
-      var w=G.el[e]*(o.pref==='easiest'?EASY_W[gr]*(acc===1?2:1):1),nd=g[u]+w;if(nd<g[v]){g[v]=nd;pe[v]=e;push(nd+h(v),v);}}}
+      /* 20261230a P1-2: private / permit / forestry tracks are a last resort in every mode: x40 cost, so any public path wins; the card then warns */
+      var w=G.el[e]*(o.pref==='easiest'?EASY_W[gr]:1)*(acc===1?SOFT_W:1),nd=g[u]+w;if(nd<g[v]){g[v]=nd;pe[v]=e;push(nd+h(v),v);}}}
   if(!isFinite(g[t]))return null;var path=[],n=t;while(n!==s){var e=pe[n];path.push(e);n=G.ea[e]===n?G.eb[e]:G.ea[e];}path.reverse();return {edges:path,cost:g[t],it:it};}
 function pathLen(G,p){var L=0;p.edges.forEach(function(e){L+=G.el[e];});return L;}
 /* ---------- compute (pure: no UI, no map drawing) ---------- */
@@ -258,6 +263,6 @@ window.gfTrailRouter={open:open,close:close,isOpen:isOpen,compute:compute,route:
   setMode:function(m){if(MODES[m]){st.mode=m;savePref();render();}},setPref:function(p){st.pref=p==='easiest'?'easiest':'shortest';savePref();render();},setCap:function(c){st.cap=Math.max(0,Math.min(3,c|0));savePref();render();},
   saveCar:saveCar,saveCarGps:saveCarGps,car:function(){return ls(LS_CAR,null);},clearCar:function(){lsSet(LS_CAR,null);drawCar();render();},getMeBack:getMeBack,useGps:useGps,
   last:function(){return st.last;},state:function(){return st;},eatClick:eatClick,MODES:MODES,CAPL:CAPL,SNAP_M:SNAP_M,V:V};
-window.gfTrr={eatClick:eatClick};
+window.gfTrr={eatClick:eatClick,access:access,SOFT_W:SOFT_W};
 window.__trrReady=true;
 })();

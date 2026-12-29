@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; frame-src https:; media-src 'self' blob: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Outdoor Adventure Oz — Navigation &amp; Field Trips</title>
@@ -9,7 +10,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261229d">
+  <link rel="stylesheet" href="core/theme.css?v=20261230a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -217,7 +218,7 @@
     #nav-where-wrap { flex: 1 1 100%; position: relative; }
     #nav-where { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--gf-border); border-radius: 999px; box-shadow: 0 2px 10px rgba(0,0,0,0.2); padding: 2px 3px 2px 12px; min-height: 50px; box-sizing: border-box; }
     #nav-where .nw-ico { font-size: 15px; flex: 0 0 auto; }
-    #nav-where-q { flex: 1 1 auto; min-width: 0; border: 0; outline: none; font-size: 16px; background: transparent; padding: 8px 2px; color: var(--gf-ink); }
+    #nav-where-q { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; border: 0; outline: none; font-size: 16px; background: transparent; padding: 8px 2px; color: var(--gf-ink); }
     #nav-where-q::-webkit-search-cancel-button { display: none; }
     #nav-where-clear { flex: 0 0 auto; border: 0; background: transparent; font-size: 20px; min-width: 40px; min-height: 44px; color: #5f6b7a; cursor: pointer; }
     #nav-where-clear[hidden] { display: none; }
@@ -256,6 +257,32 @@
     .nav-alerts-seg button { flex: 1 1 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--gf-border); background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
     .nav-alerts-seg button[aria-pressed="true"] { background: #1d5b79; color: #fff; border-color: #1d5b79; }
     .nav-dir-wrap { margin-top: 6px; }
+    /* 20261230a field audit: P2-1 always-visible land-access chip; P1-3 start-up indicator; P1-4 offline basemap note;
+       P2-6 the first route card fits above the fold at 412x915 (single-row scrolling mode and avoid chips); P2-7 chip text >= 12 px */
+    #nav-access-chip { flex: 0 1 auto; min-height: 44px; max-width: 62vw; padding: 0 10px; margin-right: 8px; border-radius: 999px; border: 1.5px solid #d97b00; background: #fff4e0; color: #7a4100; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    #nav-footer #nav-credits { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #nav-access-pop { position: fixed; left: 8px; right: 8px; bottom: 52px; z-index: 32; max-width: 520px; font-size: 13px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
+    #nav-access-pop[hidden] { display: none; }
+    #nav-loading { position: fixed; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 8; display: flex; align-items: center; gap: 10px; max-width: 80vw; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,0.96); box-shadow: 0 2px 12px rgba(0,0,0,0.2); font-size: 14px; font-weight: 700; color: #1d5b79; }
+    .nav-spin { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #cfe0ea; border-top-color: #1d5b79; animation: nav-spin 0.9s linear infinite; }
+    @keyframes nav-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .nav-spin { animation: none; } }
+    #nav-offbase-note { position: fixed; left: 8px; right: 8px; bottom: 52px; z-index: 12; max-width: 560px; padding: 8px 10px; border-radius: 10px; background: #fff4e0; border: 1.5px solid #d97b00; color: #5c3200; font-size: 12.5px; font-weight: 700; box-shadow: 0 2px 10px rgba(0,0,0,0.18); }
+    #nav-offbase-note[hidden], body.nav-sheet-open #nav-offbase-note, body.nav-navigating #nav-offbase-note { display: none; }
+    .ngs-modes { display: flex; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 5px; margin-bottom: 6px; }
+    .ngs-mode { flex: 0 0 auto; padding: 4px 12px; }
+    .ngs-avoid { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 4px 0 2px; }
+    .ngs-av { flex: 0 0 auto; }
+    @media (max-width: 699px) { #nav-go-sheet { max-height: 54vh; } }
+    .ngs-card-note, .ngs-card-badge, .ngs-card-ev, .ngs-card-cam, .ngs-card-block, .ngs-note { font-size: 12px; }
+    /* 20261230a P2-6 (field P2-6): landscape phones: the Where to? bar and the GPS button no longer cover the base-map rail */
+    @media (orientation: landscape) and (max-height: 520px) {
+      #nav-topbar { right: 104px; }
+      .nav-locate-btn { top: auto; right: auto; left: 10px; bottom: 56px; }
+      .gf-quick-rail { max-height: calc(100vh - 170px); }
+    }
+    /* P3-1: a fade on the right edge shows the mode-chip row scrolls */
+    #nav-topbar .nav-modes { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
     /* 20261229b: the header no longer floats over the scrolling content (it clipped the Drive / 4WD / MTB / Trail Bike chips):
        fixed header + its own scrolling body */
     #nav-go-sheet { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
@@ -278,7 +305,7 @@
 
   <header id="nav-topbar">
     <span class="nav-brand">🧭 Outdoor Adventure Oz</span>
-    <button type="button" class="nav-btn active" id="nav-toggle-drawer" aria-expanded="true">Menu</button>
+    <button type="button" class="nav-btn" id="nav-toggle-drawer" aria-expanded="false" aria-controls="nav-drawer">Menu</button>
     <button type="button" class="nav-btn" id="nav-3d-btn" title="Toggle 3D terrain">3D</button>
     <div id="nav-where-wrap">
       <form id="nav-where" role="search" autocomplete="off" action="#">
@@ -308,11 +335,11 @@
   </button>
   <button type="button" id="nav-cov-chip" class="nav-cov-chip" hidden>⚠ Outside Queensland / NSW coverage: Outdoor Adventure Oz layers do not cover this spot (tap to hide)</button>
 
-  <aside id="nav-drawer" aria-label="Navigation controls">
+  <aside id="nav-drawer" class="collapsed" aria-label="Navigation controls">
     <div class="nav-drawer-hd"><b>Menu &amp; Options</b><button type="button" id="nav-drawer-close" aria-label="Close menu" title="Close menu">×</button></div>
     <div class="nav-sec">
       <div class="gf-tenure-banner" id="nav-standing-notice" role="status">
-        <b>Standing Land-Access Notice:</b> Protected land &amp; tenure are always visible and drawn amber (never green). National parks, conservation parks, reserves &amp; State forests: <b>observe and identify only, specimen removal prohibited</b>. Private freehold &amp; leases: <b>landholder's or leaseholder's permission needed</b>.
+        <b>Standing Land-Access Notice:</b> Protected land &amp; tenure are always visible and drawn amber (never green). National parks, conservation parks, reserves &amp; State forests: <b>observe and identify only, specimen removal prohibited</b>, except inside a designated fossicking area or General Permission Area (GPA) in a State forest or timber reserve, where a Queensland fossicking licence and that area's conditions apply. Private freehold &amp; leases: <b>landholder's or leaseholder's permission needed</b>. Mining leases &amp; claims: <b>the holder's written permission is needed</b>.
       </div>
     </div>
 
@@ -468,6 +495,8 @@
       <div id="nav-pack-status" class="nav-small" role="status" aria-live="polite">Checking SEQ outdoor pack…</div>
       <div class="nav-pack-row"><button type="button" class="nav-btn nav-pack-btn" id="nav-pack-dl">Download SEQ outdoor pack</button></div>
       <div class="nav-small" style="margin-top:4px">Saves camping, fishing, climbing, speed camera zones, waterholes, trailheads, fuel and SEQ trail packs to this device (kept across app updates) so those layers work with no signal. Map tiles you have not viewed online still need a connection.</div>
+      <div class="nav-pack-row" style="margin-top:6px"><button type="button" class="nav-btn nav-pack-btn" id="nav-basemap-dl">Save basemap for this view</button></div>
+      <div id="nav-basemap-st" class="nav-small" role="status" aria-live="polite">Saves the Queensland topographic basemap (CC BY 4.0) for the area on screen, zoom 8 to about 15, up to 2,500 tiles, inside the 5 GB offline budget. Offline, saved basemap tiles are shown enlarged past their saved zoom with a "not downloaded at this zoom" note instead of a blank map.</div>
     </div>
 
     <div class="nav-sec" id="nav-qld-pack-sec">
@@ -498,27 +527,30 @@
     <div id="nav-src-list"></div>
   </div>
 
+  <div id="nav-access-pop" class="gf-tenure-banner" role="note" hidden><b>Standing Land-Access Notice:</b> Protected land &amp; tenure are always visible and drawn amber (never green). National parks, conservation parks, reserves &amp; State forests: <b>observe and identify only, specimen removal prohibited</b>, except inside a designated fossicking area or General Permission Area (GPA) in a State forest or timber reserve, where a Queensland fossicking licence and that area's conditions apply. Private freehold &amp; leases: <b>landholder's or leaseholder's permission needed</b>. Mining leases &amp; claims: <b>the holder's written permission is needed</b>.</div>
+  <div id="nav-loading" role="status" aria-live="polite"><span class="nav-spin" aria-hidden="true"></span><span class="nav-loading-msg">Loading map…</span></div>
   <footer id="nav-footer">
+    <button type="button" id="nav-access-chip" aria-expanded="false" aria-controls="nav-access-pop">⚠ Parks &amp; forests: observe only · Private: ask</button>
     <span id="nav-credits">© State of Queensland (DNRMMRRD / DES / RDMW), CC BY 4.0</span>
     <button type="button" id="nav-src-btn" class="nav-btn" style="padding:3px 12px;font-size:12px" aria-expanded="false">Source ▸</button>
   </footer>
 
-  <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
+  <script src="navboot.js?v=20261230a"></script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261229d"></script>
-  <script src="core/storage.js?v=20261229d"></script>
-  <script src="core/engine.js?v=20261229d"></script>
-  <script src="core/search.js?v=20261229d"></script>
-  <script src="core/quickrail.js?v=20261229d"></script>
-  <script src="core/lidar_lod.js?v=20261229d"></script>
-  <script src="attr.js?v=20261229d"></script>
-  <script src="trails.js?v=20261229d"></script>
-  <script src="core/qld_tiles.js?v=20261229d"></script>
-  <script src="photos.js?v=20261229d"></script><script src="nav.js?v=20261229d"></script>
-  <script src="navsight.js?v=20261229d"></script>
-  <script src="core/trail_router.js?v=20261229d"></script>
-  <script src="navgo.js?v=20261229d"></script>
-  <script src="navwhere.js?v=20261229d"></script>
-  <script src="navlive.js?v=20261229d"></script>
+  <script src="core/rules.js?v=20261230a"></script>
+  <script src="core/storage.js?v=20261230a"></script>
+  <script src="core/engine.js?v=20261230a"></script>
+  <script src="core/search.js?v=20261230a"></script>
+  <script src="core/quickrail.js?v=20261230a"></script>
+  <script src="core/lidar_lod.js?v=20261230a"></script>
+  <script src="attr.js?v=20261230a"></script>
+  <script src="trails.js?v=20261230a"></script>
+  <script src="core/qld_tiles.js?v=20261230a"></script>
+  <script src="photos.js?v=20261230a"></script><script src="nav.js?v=20261230a"></script>
+  <script src="navsight.js?v=20261230a"></script>
+  <script src="core/trail_router.js?v=20261230a"></script>
+  <script src="navgo.js?v=20261230a"></script>
+  <script src="navwhere.js?v=20261230a"></script>
+  <script src="navlive.js?v=20261230a"></script>
 </body>
 </html>

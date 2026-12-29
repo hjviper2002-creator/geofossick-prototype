@@ -128,7 +128,9 @@ jobs:
           grep -q "launchable-activity: name='${APP_PKG}.MainActivity'" badging.txt
           grep -qE "^application: label='${APP_LABEL}' icon='res/[^']+'" badging.txt
           echo "== manifest flags =="
-          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT" | grep -E "hardwareAccelerated|usesCleartextTraffic" | tee manifest-flags.txt
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$OUT" | grep -E "hardwareAccelerated|usesCleartextTraffic|allowBackup|dataExtractionRules" | tee manifest-flags.txt
+          grep -q "allowBackup.*=false" manifest-flags.txt
+          grep -q "dataExtractionRules" manifest-flags.txt
           grep -q "hardwareAccelerated.*=true" manifest-flags.txt
           grep -q "usesCleartextTraffic.*=false" manifest-flags.txt
           echo "== app links =="
@@ -165,6 +167,9 @@ jobs:
           grep -q '^data/nav-qld/ride/' bundled.txt
           grep -q '^data/trails/' bundled.txt
           unzip -p "$OUT" assets/capacitor.config.json | tee cap-config.json; echo
+          echo "== service worker live fallback is data-only (audit E-14 / M-3) =="
+          unzip -p "$OUT" assets/public/sw.js > sw-bundled.js; grep -q "gfMayFallBack" sw-bundled.js; grep -q "GF_DATA_OK" sw-bundled.js; rm -f sw-bundled.js
+          if unzip -p "$OUT" assets/public/nav.html | grep -q "Content-Security-Policy"; then echo "::error::CSP meta must be stripped in the APK (Capacitor bridge is inline)"; exit 1; fi
           if [ "$APP" = "oao" ]; then
             grep -q '"appStartPath": *"/nav.html"' cap-config.json
             for f in log.html weather.html findlog.js log.js weather.js app.js personal.js; do

@@ -1,7 +1,7 @@
-/* Independent Queensland offline download regions. v=20261230a */
+/* Independent Queensland offline download regions. v=20270102a */
 (function(G){
 'use strict';
-const V='20261230a',CACHE='gf-downloads-v1',META='gf-downloads-meta-v1',KEY='gf.downloads.v1',BUDGET=5368709120;
+const V='20270102a',CACHE='gf-downloads-v1',META='gf-downloads-meta-v1',KEY='gf.downloads.v1',BUDGET=5368709120;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mb=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1000)+' KB';
@@ -71,9 +71,24 @@ async function render(){
  $('#gfd-show').onchange=e=>{state.show=e.target.checked;persist();boundary();};
  box.querySelectorAll('[data-tier]').forEach(el=>el.onchange=()=>{state.tiers[el.dataset.tier]=Number(el.value);persist();const r=IX.regions.find(x=>x.id===el.dataset.tier);$('#gfd-e-'+r.id).textContent=mb(estimate(r,Number(el.value),options()))+' estimated';});
  box.querySelectorAll('[data-go]').forEach(el=>el.onclick=()=>{const r=IX.regions.find(x=>x.id===el.dataset.go);G.map.fitBounds([[r.bbox[0],r.bbox[1]],[r.bbox[2],r.bbox[3]]],{padding:30,duration:600});});
- box.querySelectorAll('[data-dl]').forEach(el=>el.onclick=()=>download(el.dataset.dl));
+ box.querySelectorAll('[data-dl]').forEach(el=>el.onclick=()=>preview(el.dataset.dl).then(ok=>{if(ok)download(el.dataset.dl);}));
  box.querySelectorAll('[data-del]').forEach(el=>el.onclick=()=>remove(el.dataset.del));
  box.querySelectorAll('[data-stop]').forEach(el=>el.onclick=()=>{if(job)job.ac.abort();});
+}
+/* 20270102a: size preview before a download (tiles / features / places + storage quota), core/dlpreview.js */
+async function preview(id){
+ const P=G.gfDlPreview;if(!P)return true;
+ await init();const r=IX.regions.find(x=>x.id===id);if(!r)return false;
+ const z=Number(state.tiers[id]||r.default_zoom),opt=options(),e=r.estimates[String(z)]||{};
+ let cl=null;try{const f=await get(r.files_url);cl=P.classify(f.files);}catch(_){}
+ const prev=saved[id];let already=0;
+ if(prev&&prev.zoom===z&&prev.topo===!!opt.topo&&prev.dem===!!opt.dem)for(const n of Object.values(prev.files||{}))already+=n;
+ const tb=(opt.topo?e.topo||0:0)+(opt.dem?e.dem||0:0);
+ return P.confirm({title:r.id+' · '+r.name,tiles:tb,features:cl?cl.features:r.vector_bytes,places:cl?cl.places:0,already,
+  counts:{tiles:opt.topo&&e.tiles!=null?e.tiles:null,features:cl?cl.nf:null,places:cl?cl.np:null},
+  basis:{tiles:opt.topo||opt.dem?(opt.topo?'QLD topographic basemap z4–'+z+(e.tiles!=null?' ('+e.tiles.toLocaleString('en-AU')+' tiles)':''):'')+(opt.topo&&opt.dem?' + ':'')+(opt.dem?'terrain elevation z8–12':'')+', estimated from the region tile list':'No map tiles selected',
+   features:cl?'measured file sizes: geology, minerals, boreholes, tracks, tenure and other layers':'measured layer total (file list unavailable)',places:cl?'measured file sizes: places and points of interest':'included in Features'},
+  note:'Source: '+r.source+' · Licence: '+r.licence+' · Data as of: '+r.data_as_of});
 }
 async function boundary(){
  const m=G.map;if(!m)return;

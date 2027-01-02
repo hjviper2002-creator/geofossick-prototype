@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20261230a).
+/* Outdoor Adventure Oz — Standalone Navigation & Field-Trip App (v=20270102a).
    Runs on the shared GeoFossick core (core/rules.js, core/storage.js, core/engine.js).
    Zero prospecting clutter (no drill cores, probability surfaces, mine-shaft analysis, or valuation logging).
    Enforces standing invariants: amber-only tenure, verbatim labels, non-dismissible observe-only/permission notices,
@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var V = '20261230a';
+  var V = '20270102a';
   var E = window.gfEngine;
   var R = window.gfRules;
   var S = window.gfStorage;
@@ -1043,8 +1043,15 @@
       if (performance.now() < (window.__navEatClickUntil || 0)) return; // a long-press just dropped a destination pin
       inspectPoiAt(e.point);
     });
-    var holdTimer = 0, sx = 0, sy = 0, active = false;
+    var holdTimer = 0, sx = 0, sy = 0, active = false, holdT0 = 0;
     function cancelHold() { if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; } active = false; }
+    /* 20270102a: a busy main thread (tile decode, grading) runs queued input before the 200 ms timer, so touchend used to cancel a
+       hold that had really lasted >= 200 ms. Hold length is now measured from the events' own timestamps and honoured on release. */
+    function endHold(ev) {
+      var due = active && holdTimer && ev && (ev.timeStamp - holdT0) >= 200;
+      cancelHold();
+      if (due) inspectPoiAt({ x: sx, y: sy });
+    }
     function ptFrom(ev) {
       var rect = canvas.getBoundingClientRect();
       var t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
@@ -1053,7 +1060,7 @@
     function startHold(ev) {
       if (ev.touches && ev.touches.length > 1) { cancelHold(); return; }
       var p = ptFrom(ev);
-      sx = p.x; sy = p.y; active = true;
+      sx = p.x; sy = p.y; active = true; holdT0 = ev.timeStamp || performance.now();
       if (holdTimer) clearTimeout(holdTimer);
       holdTimer = setTimeout(function () {
         holdTimer = 0;
@@ -1069,11 +1076,11 @@
     }
     canvas.addEventListener('touchstart', startHold, { passive: true });
     canvas.addEventListener('touchmove', moveHold, { passive: true });
-    canvas.addEventListener('touchend', cancelHold, { passive: true });
+    canvas.addEventListener('touchend', endHold, { passive: true });
     canvas.addEventListener('touchcancel', cancelHold, { passive: true });
     canvas.addEventListener('mousedown', function (ev) { if (ev.button === 0) startHold(ev); });
     canvas.addEventListener('mousemove', moveHold);
-    canvas.addEventListener('mouseup', cancelHold);
+    canvas.addEventListener('mouseup', endHold);
     canvas.addEventListener('mouseleave', cancelHold);
   }
   bindPoiInspect();
@@ -1138,7 +1145,7 @@
   window.addEventListener('gf-offline-change', placeDrawerBelowTopbar);
   placeDrawerBelowTopbar();
   // 20261227a: on phones the options drawer starts collapsed so the map and top bar are clear
-  // 20261230a P1-3: nav.html now ships the drawer collapsed (it can never cover Where to? / Go while scripts load on a weak signal);
+  // 20270102a P1-3: nav.html now ships the drawer collapsed (it can never cover Where to? / Go while scripts load on a weak signal);
   // wider screens open it here. navboot.js handled Menu / × until now.
   window.__navDrawerReady = true;
   setDrawerOpen(!drawer.classList.contains('collapsed') || (window.innerWidth > 640 && !drawer.classList.contains('nav-user-closed')));
@@ -1346,7 +1353,7 @@
     window.__navModeFeedback = window.__navModeFeedback || {};
     (function wait() {
       if (!activeModes[mode]) return;
-      /* 20261230a P2-4: no "No walking tracks in this view" while a route sheet (e.g. a walk route) is open */
+      /* 20270102a P2-4: no "No walking tracks in this view" while a route sheet (e.g. a walk route) is open */
       if (document.body.classList.contains('nav-sheet-open')) return;
       var pending = groups.some(function (g) { return seqLoaded[g] === 'loading'; });
       if (pending && Date.now() - t0 < 20000) { setTimeout(wait, 300); return; }
@@ -1758,7 +1765,7 @@
     var hubsSlot = document.getElementById('nav-seq-hubs');
     var packsNote = document.getElementById('nav-seq-packs-note');
     if (packsNote && packsDoc && packsDoc.new_packs) {
-      /* 20261230a P3-2: track counts live under counts.{walk,4wd,bike}.tracks */
+      /* 20270102a P3-2: track counts live under counts.{walk,4wd,bike}.tracks */
       var names = packsDoc.new_packs.map(function (p) { var c = p.counts || {}, n = ['walk', '4wd', 'bike'].reduce(function (a, k) { return a + ((c[k] && c[k].tracks) || 0); }, 0); return (p.name || p.id) + (n ? ' (' + n.toLocaleString('en-AU') + ' tracks)' : ''); }).join(', ');
       packsNote.textContent = 'Isolated SEQ trail packs ready on demand: ' + names + '.';
     }
@@ -1854,7 +1861,7 @@
       else { packStatusEl.textContent = (s.have ? 'Partly saved: ' + s.have + '/' + n + ' files · ' : 'Not downloaded · ') + mb(s.m.total_bytes) + ' total.'; packStatusEl.className = 'nav-small'; if (packBtn) packBtn.textContent = 'Download SEQ outdoor pack (' + mb(s.m.total_bytes) + ')'; }
     });
   }
-  /* 20261230a M-5: ask the browser to keep the offline packs (navigator.storage.persist) before saving them */
+  /* 20270102a M-5: ask the browser to keep the offline packs (navigator.storage.persist) before saving them */
   function askPersist() { try { if (navigator.storage && navigator.storage.persist) return navigator.storage.persisted().then(function (p) { return p || navigator.storage.persist(); }).then(function (p) { window.__navPersist = !!p; return p; }).catch(function () { return false; }); } catch (_) {} return Promise.resolve(false); }
   window.navAskPersist = askPersist;
   function downloadSeqPack() {
@@ -1925,10 +1932,31 @@
       return renderQldPacks().then(function () { return res; });
     });
   }
-  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.nav-qld-pack-btn'); if (b) downloadQldRegion(b.dataset.region); });
-  if (packBtn) packBtn.addEventListener('click', downloadSeqPack);
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.nav-qld-pack-btn'); if (b) previewQld(b.dataset.region).then(function (ok) { if (ok) downloadQldRegion(b.dataset.region); }); });
+  /* 20270102a: download size preview (core/dlpreview.js) before the SEQ pack and regional packs; the programmatic APIs are unchanged */
+  function previewSeq() {
+    var P = window.gfDlPreview; if (!P) return Promise.resolve(true);
+    return Promise.all([loadPackManifest().catch(function () { return null; }), window.gfQldTiles ? window.gfQldTiles.loadIndex().catch(function () { return null; }) : null]).then(function (a) {
+      var m = a[0], ix = a[1]; if (!m || !m.files) return true;
+      var cl = P.classify(m.files.map(function (f) { return [f.f, f.bytes]; })), seq = ix && ix.regions ? ix.regions.filter(function (r) { return r.id === 'seq'; })[0] : null;
+      return P.confirm({ title: 'SEQ outdoor pack', tiles: 0, features: cl.features + (seq ? seq.bytes : 0), places: cl.places,
+        counts: { tiles: 0, features: cl.nf + (seq ? seq.files : 0), places: cl.np },
+        basis: { tiles: 'No map tiles in this pack: use "Save basemap for this view"', features: 'pack manifest file sizes (trails, fishing, cameras, waterholes, safety)' + (seq ? ' + South East QLD statewide tiles (' + seq.features.toLocaleString('en-AU') + ' features)' : ''), places: 'pack manifest file sizes (camping, climbing, trailheads, hubs)' },
+        note: 'Pack built ' + (m.built || 'date not stated') + '. Kept across app updates.' });
+    });
+  }
+  function previewQld(rid) {
+    var P = window.gfDlPreview; if (!P || !window.gfQldTiles) return Promise.resolve(true);
+    return window.gfQldTiles.loadIndex().then(function (ix) {
+      var r = ix.regions.filter(function (x) { return x.id === rid; })[0]; if (!r) return true;
+      return P.confirm({ title: r.name + ' regional pack', tiles: 0, features: r.bytes, places: 0, counts: { tiles: 0, features: r.files, places: null },
+        basis: { tiles: 'No map tiles in this pack', features: r.features.toLocaleString('en-AU') + ' features in ' + r.tiles.length + ' one-degree tiles: tracks, fire trails, waterholes, fuel, camping (the pack index does not split them by type)', places: 'included in Features' },
+        note: 'Statewide data as of ' + ix.data_as_of + '.' });
+    }, function () { return true; });
+  }
+  if (packBtn) packBtn.addEventListener('click', function () { previewSeq().then(function (ok) { if (ok) downloadSeqPack(); }); });
   renderPackStatus();
-  /* ===== 20261230a P1-4: offline basemap. Zoomed-in tiles the phone never viewed online used to come up blank even with the SEQ
+  /* ===== 20270102a P1-4: offline basemap. Zoomed-in tiles the phone never viewed online used to come up blank even with the SEQ
      pack. Now: (1) Queensland topographic tiles saved on this phone (GeoFossick region downloads, or "Save basemap for this view"
      below, all in the shared gf-downloads-v1 cache inside the 5 GB budget) are drawn under the map whenever the phone is offline,
      enlarged past the highest saved zoom instead of blank; (2) a note says honestly when the basemap is not downloaded at this zoom. */
@@ -2013,8 +2041,16 @@
     }).catch(function (e) { if (st) st.textContent = 'Could not save the basemap (' + ((e && e.message) || e) + ').'; return false; }).then(function (r) { if (btn) btn.disabled = false; return r; });
   }
   window.navOfflineBase = { apply: applyOfflineBase, scan: scanTopo, save: saveViewBasemap, info: function () { return window.__navOffBase || null; } };
-  var bmBtn = document.getElementById('nav-basemap-dl'); if (bmBtn) bmBtn.addEventListener('click', saveViewBasemap);
-  /* 20261230a P1-3: the map has loaded: drop the start-up indicator */
+  function previewBasemap() {
+    var P = window.gfDlPreview; if (!P || navigator.onLine === false) return Promise.resolve(true);
+    var z1 = Math.min(15, Math.ceil(map.getZoom()) + 2), list = null;
+    while (z1 >= 10 && !(list = tilesForView(8, z1, 2500))) z1--;
+    if (!list) return Promise.resolve(true);
+    return P.confirm({ title: 'Basemap for this view', tiles: list.length * 20000, features: 0, places: 0, counts: { tiles: list.length, features: 0, places: 0 },
+      basis: { tiles: 'Queensland topographic tiles z8–' + z1 + ' at about 20 KB each (planning figure); tiles already saved are skipped', features: 'None', places: 'None' }, note: 'Queensland topographic basemap, State of Queensland, CC BY 4.0.' });
+  }
+  var bmBtn = document.getElementById('nav-basemap-dl'); if (bmBtn) bmBtn.addEventListener('click', function () { previewBasemap().then(function (ok) { if (ok) saveViewBasemap(); }); });
+  /* 20270102a P1-3: the map has loaded: drop the start-up indicator */
   function mapReadyUi() { var l = document.getElementById('nav-loading'); if (l) l.remove(); }
   if (map.loaded()) mapReadyUi(); else map.once('load', mapReadyUi);
 

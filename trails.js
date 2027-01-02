@@ -1,10 +1,10 @@
-/* GeoFossick graded trails (v=20261230a; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
+/* GeoFossick graded trails (v=20270102a; Phase 2 router hooks 20261227a: loadArea, demReady, elev, Route here): 4WD, trail bike and bushwalking tracks graded per section ON THE PHONE.
    Geometry + official/OSM tags come from data/trails/<pack>.json (also in the offline area packs).
    Slope is sampled here from Terrarium DEM tiles (z12, ~34 m/px) that the service worker serves from the pack/tile cache.
    Work is time-sliced (<= 6 ms per slice) so panning stays smooth; nothing runs unless a trail layer is on. */
 (function(){
 'use strict';
-var V='20261230a', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
+var V='20270102a', DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png', DZ=12;
 var SECTION_M=150, STEP_M=50, SLICE_MS=6, MIN_GRADE_ZOOM=11;
 var TYPES={'4wd':{name:'4WD tracks',grades:['Easy','Medium','Difficult','Extreme'],slope:[10,20,30]},
            bike:{name:'Trail bike routes',grades:['Easy','Medium','Difficult','Extreme'],slope:[8,15,25]},
@@ -53,7 +53,7 @@ function gradeTrack(f){var p=f.properties,pts=resample(f.geometry.coordinates,ST
 function inView(b,v){return !(b[2]<v[0]||b[0]>v[2]||b[3]<v[1]||b[1]>v[3]);}
 function loadPacksInView(){if(!IDX)return Promise.resolve();var B=getMap().getBounds(),v=[B.getWest(),B.getSouth(),B.getEast(),B.getNorth()];return loadPacksIn(v);}
 /* 20261227a: the on-device trail router loads the packs covering a route box (same cache, same dedupe) without switching layers on */
-/* 20261230a E-08: offline the service worker answers missing packs with an empty 504; say so instead of a JSON parse error */
+/* 20270102a E-08: offline the service worker answers missing packs with an empty 504; say so instead of a JSON parse error */
 function okJson(r){if(!r.ok)throw new Error(r.status===504||navigator.onLine===false?'No trail packs downloaded for this area — download one from Packs while online.':'Trail data unavailable (HTTP '+r.status+').');return r.json();}
 function loadArea(v){return (IDX?Promise.resolve():fetch((IDX_URL||'data/trails/index.json')+'?v='+V).then(okJson).then(function(j){IDX=j;if(!IDX_URL)IDX_URL='data/trails/index.json';})).then(function(){return loadPacksIn(v);}).then(function(){return raw;});}
 function demReady(v){var x0=Math.floor(lon2x(v[0],DZ)),x1=Math.floor(lon2x(v[2],DZ)),y0=Math.floor(lat2y(v[3],DZ)),y1=Math.floor(lat2y(v[1],DZ)),keys=[];

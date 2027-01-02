@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest-nav.json">
   <meta name="theme-color" content="#1d5b79">
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="core/theme.css?v=20261230a">
+  <link rel="stylesheet" href="core/theme.css?v=20270102a">
   <style>
     html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); overflow: hidden; }
     #nav-map { position: absolute; inset: 0 0 44px 0; }
@@ -39,6 +39,9 @@
     .nav-chk.nav-chk-err { flex-wrap: wrap; }
     .nav-pack-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
     .nav-pack-btn { min-height: 44px; }
+    .nav-imp-pick { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+    .nav-imp-item { border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 8px; margin: 6px 0; font-size: 13px; }
+    .gf-imp-src { font-size: 12px; color: #475569; margin-top: 3px; }
     .nav-qld-pack { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e9ecef; }
     .nav-qld-pack-txt { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .nav-qld-pack-st.ok { color: #1b6b2d; font-weight: 600; }
@@ -257,7 +260,7 @@
     .nav-alerts-seg button { flex: 1 1 0; min-height: 44px; border-radius: 10px; border: 1px solid var(--gf-border); background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
     .nav-alerts-seg button[aria-pressed="true"] { background: #1d5b79; color: #fff; border-color: #1d5b79; }
     .nav-dir-wrap { margin-top: 6px; }
-    /* 20261230a field audit: P2-1 always-visible land-access chip; P1-3 start-up indicator; P1-4 offline basemap note;
+    /* 20270102a field audit: P2-1 always-visible land-access chip; P1-3 start-up indicator; P1-4 offline basemap note;
        P2-6 the first route card fits above the fold at 412x915 (single-row scrolling mode and avoid chips); P2-7 chip text >= 12 px */
     #nav-access-chip { flex: 0 1 auto; min-height: 44px; max-width: 62vw; padding: 0 10px; margin-right: 8px; border-radius: 999px; border: 1.5px solid #d97b00; background: #fff4e0; color: #7a4100; font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
     #nav-footer #nav-credits { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -275,7 +278,7 @@
     .ngs-av { flex: 0 0 auto; }
     @media (max-width: 699px) { #nav-go-sheet { max-height: 54vh; } }
     .ngs-card-note, .ngs-card-badge, .ngs-card-ev, .ngs-card-cam, .ngs-card-block, .ngs-note { font-size: 12px; }
-    /* 20261230a P2-6 (field P2-6): landscape phones: the Where to? bar and the GPS button no longer cover the base-map rail */
+    /* 20270102a P2-6 (field P2-6): landscape phones: the Where to? bar and the GPS button no longer cover the base-map rail */
     @media (orientation: landscape) and (max-height: 520px) {
       #nav-topbar { right: 104px; }
       .nav-locate-btn { top: auto; right: auto; left: 10px; bottom: 56px; }
@@ -468,6 +471,8 @@
       <label class="nav-chk"><input type="checkbox" data-layer="seq_access"> SEQ trailheads &amp; access points (155)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_fuel"> Fuel stations (SEQ, 1,168 + statewide QLD 650)</label>
       <label class="nav-chk"><input type="checkbox" data-layer="seq_lgas"> SEQ council boundaries (14 LGAs)</label>
+      <label class="nav-chk"><input type="checkbox" id="gf-contour-toggle"> Contour lines (offline, from saved terrain tiles)</label>
+      <div id="gf-contour-note" class="nav-small" role="status" aria-live="polite"></div><div id="gf-contour-src" class="nav-small"></div>
     </div>
 
     <div class="nav-sec">
@@ -488,6 +493,13 @@
       <h2>SEQ Outdoor Hubs &amp; Trail Packs</h2>
       <div id="nav-seq-packs-note" class="nav-small" style="margin-bottom:6px">Full SEQ hiking, 4WD &amp; camp packs load on demand (isolated to Outdoor Adventure Oz).</div>
       <div class="nav-regions" id="nav-seq-hubs"></div>
+    </div>
+
+    <div class="nav-sec" id="nav-import-sec">
+      <h2>Import GPX / KML</h2>
+      <div class="nav-pack-row"><label class="nav-btn nav-pack-btn nav-imp-pick" for="nav-import-file">Choose a GPX or KML file</label><input type="file" id="nav-import-file" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml" hidden></div>
+      <div id="nav-import-st" class="nav-small" role="status" aria-live="polite">Tracks and waypoints from your GPS, watch or another app. The file is read on this device only: nothing is uploaded.</div>
+      <div id="nav-import-list"></div>
     </div>
 
     <div class="nav-sec" id="nav-pack-sec">
@@ -515,6 +527,7 @@
       <div class="gf-suite-box" style="margin-top:0">
         <span class="gf-suite-lbl">GeoFossick App Suite (shared core &amp; offline cache)</span>
         <div id="nav-suite-slot"></div>
+        <div class="nav-small" style="margin-top:6px"><a href="licenses.html">Open-source software licences</a></div>
       </div>
     </div>
   </aside>
@@ -535,22 +548,25 @@
     <button type="button" id="nav-src-btn" class="nav-btn" style="padding:3px 12px;font-size:12px" aria-expanded="false">Source ▸</button>
   </footer>
 
-  <script src="navboot.js?v=20261230a"></script>
+  <script src="navboot.js?v=20270102a"></script>
   <script src="vendor/maplibre-gl.js"></script>
-  <script src="core/rules.js?v=20261230a"></script>
-  <script src="core/storage.js?v=20261230a"></script>
-  <script src="core/engine.js?v=20261230a"></script>
-  <script src="core/search.js?v=20261230a"></script>
-  <script src="core/quickrail.js?v=20261230a"></script>
-  <script src="core/lidar_lod.js?v=20261230a"></script>
-  <script src="attr.js?v=20261230a"></script>
-  <script src="trails.js?v=20261230a"></script>
-  <script src="core/qld_tiles.js?v=20261230a"></script>
-  <script src="photos.js?v=20261230a"></script><script src="nav.js?v=20261230a"></script>
-  <script src="navsight.js?v=20261230a"></script>
-  <script src="core/trail_router.js?v=20261230a"></script>
-  <script src="navgo.js?v=20261230a"></script>
-  <script src="navwhere.js?v=20261230a"></script>
-  <script src="navlive.js?v=20261230a"></script>
+  <script src="core/rules.js?v=20270102a"></script>
+  <script src="core/storage.js?v=20270102a"></script>
+  <script src="core/engine.js?v=20270102a"></script>
+  <script src="core/search.js?v=20270102a"></script>
+  <script src="core/quickrail.js?v=20270102a"></script>
+  <script src="core/lidar_lod.js?v=20270102a"></script>
+  <script src="attr.js?v=20270102a"></script>
+  <script src="trails.js?v=20270102a"></script>
+  <script src="core/qld_tiles.js?v=20270102a"></script>
+  <script src="photos.js?v=20270102a"></script><script src="nav.js?v=20270102a"></script>
+  <script src="navsight.js?v=20270102a"></script>
+  <script src="core/trail_router.js?v=20270102a"></script>
+  <script src="navgo.js?v=20270102a"></script>
+  <script src="navwhere.js?v=20270102a"></script>
+  <script src="navlive.js?v=20270102a"></script>
+  <script src="core/dlpreview.js?v=20270102a"></script>
+  <script src="contours.js?v=20270102a"></script>
+  <script src="gpximport.js?v=20270102a"></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
-/* GeoFossick Search this area core (v=20261230a, map-first additions v=20261230a). Polygon maths and DEM decoding for areasearch.js.
+/* GeoFossick Search this area core (v=20270102a, map-first additions v=20270102a). Polygon maths and DEM decoding for areasearch.js.
    Runs inside a Web Worker so the map keeps its frame rate; the same file also loads as a plain script if workers are unavailable.
    Pure functions over bundled, precached data. Avoid zones are only counted for a note; they are never an input to hotspot ranks.
    The find log only reaches this file when the user ticks the opt-in, and then only produces a separate "with your finds" score
    for the Search this area panel; base scores and the composite probability surfaces are never changed. */
 (function(G){
 'use strict';
-var V='20261230a',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
+var V='20270102a',D=null,DP=null,IS_W=typeof WorkerGlobalScope!=='undefined'&&G instanceof WorkerGlobalScope;
 function jget(u){return fetch(u).then(function(r){if(!r.ok)throw new Error(u+' HTTP '+r.status);
  if(u.indexOf('.json.gz')>=0)return r.arrayBuffer().then(function(b){var a=new Uint8Array(b);if(a[0]===31&&a[1]===139)return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json();return JSON.parse(new TextDecoder().decode(a));});
  return r.json();});}

@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20261230a). Loaded by nav.html ONLY.
+/* Outdoor Adventure Oz — Google-Maps-style navigation (v=20270102a). Loaded by nav.html ONLY.
    1. My Location: always-visible floating GPS button, live blue dot + accuracy ring + heading cone (watchPosition while
       the user has asked for location), follow-me, one-tap Recentre, honest out-of-SEQ notice. Never drops stacking pins.
    2. Long-press (about 0.55 s, touch or mouse) or "Directions" on any popup drops a destination pin and opens a bottom sheet:
@@ -18,7 +18,7 @@
    forecast weather. One-tap Alerts toggle: On (banner + voice + chime) / Silent (banner only) / Off (no alerts). */
 (function () {
   'use strict';
-  var V = '20261230a';
+  var V = '20270102a';
   var R = window.gfRules, E = window.gfEngine;
   var SEQ_BB = [151.15, -28.95, 154.46, -25.29];
   var OSRM = 'https://router.project-osrm.org/route/v1/driving/';
@@ -238,9 +238,12 @@
 
   /* ---------- 2. Long-press + destination sheet ---------- */
   var lastLP = 0;
-  function longPressAt(point) {
+  function longPressAt(point, holdStart) {
     var S = window.__navState || {};
     if (S.tapStage || st.nav.on || document.getElementById('nav-sight-tapnote')) return false;
+    /* 20270102a: a POI popup opened by this same hold keeps priority even when a busy main thread fires this timer late
+       (the 650 ms window alone let a delayed timer replace the crag popup with a dropped pin) */
+    if (holdStart && (window.__navPoiAt || 0) >= holdStart) return false;
     if (performance.now() - (window.__navPoiAt || 0) < 650) return false; // a popup opened by this hold: its Directions button routes there
     lastLP = performance.now();
     window.__navEatClickUntil = performance.now() + 500;
@@ -249,20 +252,23 @@
     return true;
   }
   function bindLongPress() {
-    var m = map(), cv = m.getCanvas(), timer = 0, sx = 0, sy = 0, active = false;
+    var m = map(), cv = m.getCanvas(), timer = 0, sx = 0, sy = 0, active = false, t0 = 0;
     function pt(ev) { var r = cv.getBoundingClientRect(), t = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev; return { x: t.clientX - r.left, y: t.clientY - r.top }; }
     function cancel() { if (timer) clearTimeout(timer); timer = 0; active = false; }
     function start(ev) {
       if (ev.touches && ev.touches.length > 1) { cancel(); return; }
       if (!ev.touches && ev.button !== 0) return;
-      var p = pt(ev); sx = p.x; sy = p.y; active = true;
+      var p = pt(ev); sx = p.x; sy = p.y; active = true; t0 = ev.timeStamp || performance.now();
       if (timer) clearTimeout(timer);
-      timer = setTimeout(function () { timer = 0; if (!active) return; active = false; longPressAt({ x: sx, y: sy }); }, LONG_MS);
+      timer = setTimeout(function () { timer = 0; if (!active) return; active = false; longPressAt({ x: sx, y: sy }, t0); }, LONG_MS);
     }
     function move(ev) { if (!active) return; var p = pt(ev); if (Math.hypot(p.x - sx, p.y - sy) > 12) cancel(); }
     cv.addEventListener('touchstart', start, { passive: true });
     cv.addEventListener('touchmove', move, { passive: true });
-    cv.addEventListener('touchend', cancel, { passive: true });
+    /* 20270102a: honour a hold that really lasted LONG_MS even when a busy main thread delivered touchend before the timer; deferred one
+       tick so nav.js's 200 ms POI hold (which also fires on release) claims a POI first and its __navPoiAt guard applies */
+    function end(ev) { var due = active && timer && ev && (ev.timeStamp - t0) >= LONG_MS, x = sx, y = sy, h0 = t0; cancel(); if (due) setTimeout(function () { longPressAt({ x: x, y: y }, h0); }, 0); }
+    cv.addEventListener('touchend', end, { passive: true });
     cv.addEventListener('touchcancel', cancel, { passive: true });
     cv.addEventListener('mousedown', start);
     cv.addEventListener('mousemove', move);
@@ -272,7 +278,7 @@
     m.on('contextmenu', function (e) { if (performance.now() - lastLP < 1000) return; longPressAt(e.point); });
   }
   function closeDrawerOnPhone() { var d = $('nav-drawer'); if (phone() && d && !d.classList.contains('collapsed')) { var x = $('nav-drawer-close'); if (x) x.click(); } }
-  /* 20261230a P1-1: the route sheet opens in the travel mode of the activity chip the user picked (Hike = Walk, 4WD, MTB, Trail Bike,
+  /* 20270102a P1-1: the route sheet opens in the travel mode of the activity chip the user picked (Hike = Walk, 4WD, MTB, Trail Bike,
      Road Cycling); Drive only when no travel chip is on. A mode picked in the sheet itself wins until the next destination. */
   var CHIP_TRAVEL = { walk: 'walk', '4wd': '4wd', mtb: 'mtb', bike: 'bike', roadbike: 'roadbike' };
   function chipTravel() {
@@ -338,7 +344,7 @@
     while (hd && hd.nextSibling) body.appendChild(hd.nextSibling);
     sheet.appendChild(body); body.scrollTop = keepTop;
     sheet.hidden = false; document.body.classList.add('nav-sheet-open');
-    /* 20261230a P2-6: when a new set of routes arrives, bring the first route card fully into view inside the sheet (once per set) */
+    /* 20270102a P2-6: when a new set of routes arrives, bring the first route card fully into view inside the sheet (once per set) */
     if (st.routes.length && st.cardScrollSeq !== st.seq) {
       st.cardScrollSeq = st.seq;
       var fc = body.querySelector('.ngs-card');
@@ -360,7 +366,7 @@
       (r.softKm > 0.01 ? '<span class="ngs-card-block" data-soft="1">⚠ ' + esc(r.softKm.toFixed(2)) + ' km on private / permit-access tracks' + (r.softNames && r.softNames.length ? ' (' + esc(r.softNames.slice(0, 3).join(', ')) + ')' : '') + ', used only because no public track joins: landholder\'s or leaseholder\'s permission needed.</span>' : '') +
       (r.blocked ? '<span class="ngs-card-block">Refused: crosses an official Avoid zone (' + esc(r.blocked) + ')</span>' : '') + '</button>';
   }
-  /* 20261230a E-06 / M-6: '' when live QLDTraffic events are current, else why they are not */
+  /* 20270102a E-06 / M-6: '' when live QLDTraffic events are current, else why they are not */
   function liveDown() { var L = LV(); if (!L || !L.info) return ''; var e = L.info().events || {}; return e.state === 'error' ? 'feed unavailable' : e.state === 'offline' ? 'offline' : '';
   }
   function onSheetClick(e) {
@@ -406,7 +412,7 @@
     if (!fs.length) return [];
     return R.checkAvoidIntersection(coords, { type: 'FeatureCollection', features: fs }).hits.map(function (h) { return h.name; });
   }
-  /* 20261230a E-03: an Avoid zone blocks off-road destinations and tracks, never a gazetted public road through it. A road route whose
+  /* 20270102a E-03: an Avoid zone blocks off-road destinations and tracks, never a gazetted public road through it. A road route whose
      every sampled point inside a zone lies on a numbered route (ref) or a highway / motorway / freeway / bypass step is offered, with
      a "public road through …" note and the zone's as-of date (flagged stale when over 10 years old). Trail / walk routes and any
      road route that leaves the public road inside the zone are still refused. */
@@ -447,7 +453,7 @@
   function track(ctl) { if (ctl) inflight.push(ctl); return ctl; }
   function untrack(ctl) { var k = inflight.indexOf(ctl); if (k >= 0) inflight.splice(k, 1); }
   function abortAll() { inflight.splice(0).forEach(function (c) { try { c.abort(); } catch (_) {} }); }
-  /* 20261230a E-04: the public OSRM demo (router.project-osrm.org) and FOSSGIS (routing.openstreetmap.de) servers allow about one
+  /* 20270102a E-04: the public OSRM demo (router.project-osrm.org) and FOSSGIS (routing.openstreetmap.de) servers allow about one
      request a second and no heavy use. Every request waits for its host's token (1 req/s, burst 1); an HTTP 429 backs that host off
      (Retry-After when exposed, else 30 s doubling to 5 min) and the user sees "Routing service busy" instead of a generic failure. */
   var RL = {};
@@ -482,7 +488,7 @@
       return fetch(url, ctl ? { signal: ctl.signal } : {});
     }).then(function (r) { clearTimeout(to); untrack(ctl); if (r.status === 429) throw rl429(host, r); if (!r.ok) throw new Error('HTTP ' + r.status); rlState(host).backoff = 30000; return r.json(); }).then(function (j) {
       if (!j || j.code !== 'Ok' || !j.routes || !j.routes.length) { var er = new Error((j && j.code) || 'no route'); er.code = j && j.code; throw er; }
-      /* 20261230a E-02: how far OSRM had to move the start / destination to reach its road network (metres) */
+      /* 20270102a E-02: how far OSRM had to move the start / destination to reach its road network (metres) */
       var wps = j.waypoints || [], snapA = wps.length ? wps[0].distance : null, snapB = wps.length ? wps[wps.length - 1].distance : null;
       return j.routes.map(function (rt, i) {
         var nl = (rt.legs || []).length, legSteps = [], ut = 0, utl = [], lastIn = null; (rt.legs || []).forEach(function (l, li) { (l.steps || []).forEach(function (s) {
@@ -609,7 +615,7 @@
     r.cams = r.camList.length;
     r.camList.forEach(function (c) { if (c.src === 'qps') sc.mobile++; else if (c.src === 'tmr-fixed') sc.fixed++; else if (c.src === 'tmr-p2p') sc.p2p++; else if (c.src === 'tmr-red' || c.src === 'tmr-combined') sc.red++; });
     var A = avoidOn();
-    /* 20261230a E-01: a camera file that failed to load is "not checked", never "0 cameras"; cameras then do not rank (time only) */
+    /* 20270102a E-01: a camera file that failed to load is "not checked", never "0 cameras"; cameras then do not rank (time only) */
     sc.camUnchecked = camsUnchecked();
     sc.hits = (A.tolls ? sc.tolls.length : 0) + (sc.camUnchecked ? 0 : (A.mobile ? sc.mobile : 0) + (A.fixed ? sc.fixed + sc.p2p : 0) + (A.red ? sc.red : 0));
     r.score = sc; r.badge = badge(sc); return sc;
@@ -634,7 +640,7 @@
     }
     return on / (n + 1);
   }
-  var MAX_OPTS = 5, DUP_SHARE = 0.83, MAX_SLOWER = 1.35, MAX_PROBES = 2, MAX_PROBES_AVOID = 4; /* 20261230a E-04: 2 probes per search; 4 only while an Avoid is on and no option clears it (the demo router has no exclude=toll) */ /* 0.83: 2 points of sampling margin under the 85 % rule */
+  var MAX_OPTS = 5, DUP_SHARE = 0.83, MAX_SLOWER = 1.35, MAX_PROBES = 2, MAX_PROBES_AVOID = 4; /* 20270102a E-04: 2 probes per search; 4 only while an Avoid is on and no option clears it (the demo router has no exclude=toll) */ /* 0.83: 2 points of sampling margin under the 85 % rule */
   /* byHits: a detour that clears more of what the user asked to avoid is never a duplicate of a dirtier route (a toll skip can share
      90 %+ of a 100 km trip); it is only a duplicate of a kept route that is at least as clean */
   function isDupAsync(r, kept, byHits) {
@@ -643,7 +649,7 @@
       while (k < ks.length) { var o = ks[k++]; if (o === r) continue; if (byHits && r.score && o.score && r.score.hits < o.score.hits) continue; if (share(r, o) > DUP_SHARE || share(o, r) > DUP_SHARE) { ok(true); return; } setTimeout(step, 0); return; }
       ok(false); })(); });
   }
-  /* 20261230a E-09: the overlap test runs both ways (a short option lying almost entirely on a longer one is a duplicate even when
+  /* 20270102a E-09: the overlap test runs both ways (a short option lying almost entirely on a longer one is a duplicate even when
      the longer one is mostly elsewhere); the byHits exception above is unchanged */
   function isDup(r, kept, byHits) { for (var k = 0; k < kept.length; k++) { var o = kept[k]; if (o === r) continue; if (byHits && r.score && o.score && r.score.hits < o.score.hits) continue; if (share(r, o) > DUP_SHARE || share(o, r) > DUP_SHARE) return true; } return false; }
   /* Fastest / No tolls / Fewest cameras / Shortest / Alternative N, from the scored options */
@@ -651,7 +657,7 @@
     var ok = rs.filter(function (r) { return !r.blocked && r.kind === 'road'; }); if (!ok.length) return rs;
     var fast = ok.reduce(function (a, b) { return b.s < a.s ? b : a; }), shortR = ok.reduce(function (a, b) { return b.m < a.m ? b : a; }), few = ok.reduce(function (a, b) { return camCount(b) < camCount(a) ? b : a; });
     var noToll = tollCount(fast) ? ok.filter(function (r) { return !tollCount(r); }).sort(function (a, b) { return a.s - b.s; })[0] : null, n = 0;
-    /* 20261230a E-10: under avoid, "Fastest" is only the true fastest; the quickest of the cleanest options says what it avoids */
+    /* 20270102a E-10: under avoid, "Fastest" is only the true fastest; the quickest of the cleanest options says what it avoids */
     var av = anyAvoid() && fast.score && fast.score.hits > 0, minH = av ? Math.min.apply(null, ok.map(function (r) { return r.score ? r.score.hits : 0; })) : 0;
     var cleanFast = av ? ok.filter(function (r) { return (r.score ? r.score.hits : 0) === minH; }).sort(function (a, b) { return a.s - b.s; })[0] : null;
     rs.forEach(function (r) {
@@ -730,13 +736,13 @@
       if (onUpdate) onUpdate(kept, true);
       var ok = kept.filter(function (r) { return !r.blocked; }), clean = ok.some(function (r) { return r.score.hits === 0; });
       var wantAvoid = anyAvoid() && !clean, fast = ok.slice().sort(function (a, b) { return a.s - b.s; })[0];
-      if (fast) fast.isRef = true; /* 20261230a E-10: the true fastest stays as a reference card (never trimmed) */
+      if (fast) fast.isRef = true; /* 20270102a E-10: the true fastest stays as a reference card (never trimmed) */
       if (!fast || routes[0].bike || navigator.onLine === false || !dest) return kept;
       var cands = [];
       if (onUpdate) { var off = Math.max(1500, Math.min(15000, fast.len * 0.18)); cands = cands.concat(lateral(fast, fast.len / 3, [off, -off], 'corridor'), lateral(fast, fast.len * 2 / 3, [off, -off], 'corridor'), lateral(fast, fast.len / 2, [off / 2, -off / 2], 'corridor'), lateral(fast, fast.len / 4, [off * 0.6, -off * 0.6], 'corridor'), lateral(fast, fast.len * 3 / 4, [off * 0.6, -off * 0.6], 'corridor'), lateral(fast, fast.len / 2, [off, -off], 'corridor')); }
-      if (wantAvoid) { var best = ok[0], h = firstHitAlong(best); if (h != null) { var av = lateral(best, h, [2500, -2500, 6000, -6000, 12000, -12000], 'avoid'); /* 20261230a E-04: with only MAX_PROBES_AVOID probes, spend 2 on detours round the first hit and 2 on corridor alternatives */ cands = av.slice(0, 2).concat(cands.slice(0, 2), av.slice(2), cands.slice(2)); } }
+      if (wantAvoid) { var best = ok[0], h = firstHitAlong(best); if (h != null) { var av = lateral(best, h, [2500, -2500, 6000, -6000, 12000, -12000], 'avoid'); /* 20270102a E-04: with only MAX_PROBES_AVOID probes, spend 2 on detours round the first hit and 2 on corridor alternatives */ cands = av.slice(0, 2).concat(cands.slice(0, 2), av.slice(2), cands.slice(2)); } }
       if (!cands.length) return kept;
-      /* 20261230a E-04: one router request (alternatives=3) plus at most MAX_PROBES via / exclude probes per search */
+      /* 20270102a E-04: one router request (alternatives=3) plus at most MAX_PROBES via / exclude probes per search */
       var qi = 0, active = 0, probes = 0, PB = wantAvoid ? MAX_PROBES_AVOID : MAX_PROBES;
       function enough() { var okN = kept.filter(function (r) { return !r.blocked; }); return okN.length >= MAX_OPTS && (!anyAvoid() || okN.some(function (r) { return r.score.hits === 0; })); }
       return new Promise(function (done) {
@@ -879,7 +885,7 @@
     if (f.speed != null && isFinite(f.speed) && f.speed < 1.5) return null;
     return h;
   }
-  /* 20261230a E-08: raw browser exceptions ("Unexpected end of JSON input", "Failed to execute 'json'…") never reach the user */
+  /* 20270102a E-08: raw browser exceptions ("Unexpected end of JSON input", "Failed to execute 'json'…") never reach the user */
   var RAW_ERR_T = /Unexpected end of JSON input|Unexpected token|JSON\.parse|is not valid JSON|Failed to fetch|NetworkError|Load failed/;
   var RAW_ERR = /(Failed to execute '[^']*' on '[^']*': )?(Unexpected end of JSON input|Unexpected token[^.]*|JSON\.parse[^.]*|[^.]*is not valid JSON|Failed to fetch|NetworkError[^.]*|Load failed)\.?/g;
   function friendlyErr(s) {
@@ -918,7 +924,7 @@
     var fitted = false;
     function showRoutes(routes, more) {
       if (seq !== st.seq || st.nav.on) return;
-      /* 20261230a E-02: OSRM moves an unroutable pin to its nearest road. Over 150 m the card says so; over 5 km nothing is offered */
+      /* 20270102a E-02: OSRM moves an unroutable pin to its nearest road. Over 150 m the card says so; over 5 km nothing is offered */
       var sn = routes.filter(function (r) { return r.snapB != null || r.snapA != null; })[0];
       if (sn) {
         var gB = sn.snapB || 0, gA = sn.snapA || 0, allFar = routes.every(function (r) { return (r.snapB || 0) > SNAP_REFUSE_M || (r.snapA || 0) > SNAP_REFUSE_M; });
@@ -1159,7 +1165,7 @@
     var p = bike ? osrmRoutes(from, st.dest, true, null, { bear: startHeading(true) }) : Promise.all([driveRoutes(from, st.dest, { bear: startHeading(true) }), loadNR()]).then(function (x) { var rs = x[0]; return prepDrive(rs, from, null, function () { return seq !== st.seq || !st.nav.on; }); });
     p.then(function (rs) {
       if (seq !== st.seq || !st.nav.on) return;
-      /* 20261230a E-11: take the first candidate that is clear of Avoid zones; if none is, say so instead of silently staying off-route */
+      /* 20270102a E-11: take the first candidate that is clear of Avoid zones; if none is, say so instead of silently staying off-route */
       var r = rs.filter(function (x) { if (x.blocked) return false; prep(x); return !avoidHitsR(x).length; })[0];
       if (!r) { n.rerouting = null; n.rerouteRefused = (n.rerouteRefused || 0) + 1; var m0 = 'No route back avoids the restricted area — head back to the blue line.'; toast(m0, 'warn', 'navgo'); notify('reroute-refused:' + Math.floor(Date.now() / 60000), 'turn', m0, 'No route back avoids the restricted area. Head back to the blue line.'); publish(); return; }
       if (bike) { r.bike = true; r.label = 'Fastest cycling route'; }

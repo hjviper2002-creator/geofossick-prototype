@@ -1,4 +1,4 @@
-/* Outdoor Adventure Oz navigation: start-up shim (20261230a, field audit P1-3).
+/* Outdoor Adventure Oz navigation: start-up shim (20270102a, field audit P1-3).
    Loads before MapLibre and the big scripts so that on a weak signal:
    - the Menu drawer (shipped collapsed) can be opened and closed with Menu / x straight away,
    - a "Loading map..." indicator shows until nav.js reports the map has loaded,

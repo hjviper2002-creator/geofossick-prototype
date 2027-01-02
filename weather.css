@@ -1,4 +1,4 @@
-/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20261230a).
+/* GeoFossick 3D Weather — Standalone Volumetric 3D Weather App (v=20270102a).
    Survey Sheet parchment & ink styling paired with DrillResults-inspired 3D volumetric weather. */
 * { box-sizing: border-box; }
 html, body {
@@ -243,7 +243,7 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  font: 700 13px/1.25 system-ui, sans-serif; /* 20261230a P2-5: hazard chips readable in sunlight */
+  font: 700 13px/1.25 system-ui, sans-serif; /* 20270102a P2-5: hazard chips readable in sunlight */
   border: 1px solid rgba(43, 32, 21, 0.25);
   background: #fbf6e8;
   color: #2B2015;
@@ -407,7 +407,7 @@ body .gf-base-pill { bottom: 208px; z-index: 11; }
 #wx-drawer select, #wx-drawer input { max-width: 100%; min-width: 0; box-sizing: border-box; }
 #wx-drawer label, #wx-drawer .wx-row { min-width: 0; }
 
-/* 20261230a field audit P2-5 / P2-8: hazard chips that are not Low stand out; layer toggles are full 44 px tap rows */
+/* 20270102a field audit P2-5 / P2-8: hazard chips that are not Low stand out; layer toggles are full 44 px tap rows */
 .wx-pill.wx-sev-mod, .wx-pill.wx-sev-high, .wx-pill.wx-sev-sev { border-width: 2px; font-weight: 800; box-shadow: 0 1px 4px rgba(43, 32, 21, 0.3); }
 .wx-chk-row { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
 .wx-chk-row input[type="checkbox"] { width: 22px; height: 22px; flex: none; }

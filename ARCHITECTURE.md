@@ -68,7 +68,7 @@ All three apps live under the same origin and register the single Service Worker
 - **`gf-tiles-<V>` / `gf-data-<V>`**: Runtime stale-while-revalidate tile and data caches shared across both map apps.
 - **`log.html`** intentionally omits MapLibre GL JS and fetches zero map tiles, keeping memory and cache overhead near zero while still reporting the unified `geofossick_suite_v1` 5 GB budget via `gfStorage.getCacheSummary()`.
 
-## Private data and the shared web origin (audit E-12, 20261230a)
+## Private data and the shared web origin (audit E-12, 20270102a)
 
 - The private find log (IndexedDB `fossick-personal`), private sightings and saved spots live only on the phone. `findlog.js`, `personal.js` and `navsight.js` make no network requests.
 - On the web, all four apps (GeoFossick, Outdoor Adventure Oz, Find Log, 3D Weather) are served from one origin, `https://hjviper2002-creator.github.io`. A browser cannot stop a page on that origin from opening the same IndexedDB. Any other GitHub Pages repo under this account shares the origin too. So on the web, keeping the find log apart from the other apps is by convention only:
@@ -77,3 +77,11 @@ All three apps live under the same origin and register the single Service Worker
   - Every page carries a strict Content-Security-Policy: scripts from the site only, plus SHA-256 hashes for that page's inline scripts, and no plugins. Injected script can't run, so it can't read the database.
 - Real isolation needs the suite on its own origin: a custom domain or subdomain per app, once the domain is registered (pending the ABN).
 - In the Android APKs each app has its own origin and storage. App data is excluded from cloud backup and device-to-device transfer (`allowBackup=false` plus `dataExtractionRules`).
+
+## 20270102a: open-source quick wins
+- **Offline contours** (`contours.js`, vendored `vendor/maplibre-contour`, BSD-3): contour lines are computed in a Web Worker from the AWS Terrarium tiles (maxzoom 12) that sw.js already serves from `gf-downloads-v1` / `gf-packs-v1` / `gf-tiles-*`, so they work offline wherever the terrain is saved. OpenTopoMap stays as an online-only base map and is no longer the contour source. The toggle sits under Base layer (index) and Outdoor Layers (nav).
+- **GPX / KML import** (`gpximport.js`, vendored `vendor/togeojson`, BSD-2): files are read with FileReader and converted on the device; the module contains no network code. In nav.html, imports are drawn on the map (purple, not tenure amber) and up to 5 are kept in localStorage `gf-nav-imports-v1`. In log.html, waypoints become finds through `gfStorage.importSpecimens` and tracks are kept as trip tracks in localStorage `gfLogTracks`. log.html loads togeojson with a static same-origin script tag, so the Find Log stays zero-network.
+- **Download size preview** (`core/dlpreview.js`): every offline download button (regions, hub packs, 1 m LiDAR, SEQ pack, QLD regional packs, basemap for this view) first shows tiles, features and places from that pack's own manifest, plus `navigator.storage.estimate()` usage and quota. It blocks when the download would exceed the browser quota or the 5 GB budget, and warns when storage is low. The programmatic APIs used by the checks are unchanged.
+- **Geology fill patterns** (qld.js, vendored `vendor/geologic-patterns`, CC0): optional FGDC patterns over the GSQ geology colour classes, keyed to `dom_rock` (13 patterns; other rock types stay colour-only). The toggle lives in the statewide geology row and is remembered in localStorage `gf-geo-patterns`. The SVGs are rasterised on the device and white is made transparent.
+- qld.js now starts once even when the map's load event fired while qld.js was still downloading (a latent race seen on a fast local server).
+- Licences: `licenses.html` (in app, linked from index, nav and log) and `THIRD_PARTY_NOTICES.md`. PMTiles is not built; see `PMTILES_PLAN.md`.

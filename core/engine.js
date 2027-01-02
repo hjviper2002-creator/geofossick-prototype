@@ -1,11 +1,11 @@
-/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20261230a).
+/* GeoFossick Suite — Shared Core Map, Terrain, Tenure & Avoid Engine (v=20270102a).
    Shared by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    Provides canonical government service endpoints, base layers, DEM config, amber-only tenure rendering,
    red/black Avoid hatch pattern, region-aware attribution, and the subtle suite switcher. */
 (function (G) {
   'use strict';
 
-  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20261230a';
+  var VERSION = (G.gfRules && G.gfRules.VERSION) || '20270102a';
   // H1 warm-up reads this page's resource list: keep more than the default 250 entries
   try { if (G.performance && performance.setResourceTimingBufferSize) performance.setResourceTimingBufferSize(1500); } catch (_) {}
   var QG = 'https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
@@ -75,7 +75,7 @@
     sat: { name: 'Satellite (Esri World Imagery)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: SAT_REAL_MAXZOOM, attr: 'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community' }) },
     qaer: { name: 'QLD aerial (State imagery program)', src: ras(QI + 'Basemaps/LatestStateProgram_AllUsers/ImageServer/tile/{z}/{y}/{x}', { maxzoom: QAER_REAL_MAXZOOM, bounds: QLD_BOUNDS, attr: ATTR_QLD }) },
     qrel: { name: 'QLD Relief basemap', src: ras(QG + 'Basemaps/QldMap_Relief/MapServer/tile/{z}/{y}/{x}', { maxzoom: QREL_REAL_MAXZOOM, attr: ATTR_QLD }) },
-    otm: { name: 'OpenTopoMap (contours/topo)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
+    otm: { name: 'OpenTopoMap (topo, online only)', src: ras('https://tile.opentopomap.org/{z}/{x}/{y}.png', { maxzoom: 17, attr: '© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)' }) },
     nsw_topo: { name: 'NSW Topographic map (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },
     nsw_img: { name: 'NSW imagery (Spatial Services, NSW only)', src: ras(SIXP + 'NSW_Imagery/MapServer/tile/{z}/{y}/{x}', { maxzoom: NSWIMG_REAL_MAXZOOM, bounds: NSW_BOUNDS, attr: ATTR_SIX }) },
     hill: { name: 'Hillshade (Esri World Hillshade)', src: ras('https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}', { maxzoom: 16, attr: 'Sources: Esri, Vantor, Airbus DS, USGS, NGA, NASA, CGIAR and others' }) },

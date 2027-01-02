@@ -1,4 +1,4 @@
-/* GeoFossick universal attribution (v=20261230a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
+/* GeoFossick universal attribution (v=20270102a). One collapsed native <details> "Source ▸" chevron per item: source, credit, licence, data as of.
    Hard rule: every source here has a confirmed licence and credit text (data.qld.gov.au CKAN licence_title, service copyrightText, GA WFS AccessConstraints, provider pages, checked 2026-12-11).
    A layer whose licence can't be confirmed gets no entry and is hidden (see GF_HIDDEN). No listeners, no polling. */
 (function(){
@@ -104,6 +104,8 @@ canopy:{n:'Tree Canopy Height: High Resolution Canopy Height Maps by WRI and Met
  nsw_hydro:{n:'NSW Hydrography: hydrolines and waterfalls (Spatial Services)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-hydrography',live:1,warn:'Newest hydroline edit in the corridor is 21 Apr 2020. No stream order, depth or flow in this layer.'},
  nsw_poi:{n:'NSW Points of Interest (Spatial Services)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-points-of-interest-poi',asof:'2021-05-31',asofNote:'newest POI edit in the corridor',stale:365},
  nsw_shr:{n:'NSW State Heritage Register centroids and curtilages (Heritage NSW)',c:'© State of New South Wales (Heritage NSW, DCCEEW)',l:BYG,u:'https://data.nsw.gov.au/data/dataset/state-heritage-register-centroids9b5f6',asof:'2026-11-30'},
+ contours:{n:'Contour lines computed on this phone from the AWS Terrarium elevation tiles with maplibre-contour (BSD-3-Clause). About 30 m terrain: approximate, not surveyed',c:'GeoFossick; terrain credited under AWS Terrain Tiles',l:{t:'Terrain: GA CC BY 4.0, SRTM public domain; software BSD-3-Clause',u:'licenses.html'},u:'https://github.com/onthegomap/maplibre-contour',derived:1},
+ geol_patterns:{n:'FGDC geologic map patterns (Digital Cartographic Standard for Geologic Map Symbolization, USGS) via geologic-patterns 2.0.0-dev1',c:'Daven Quinn and contributors; FGDC / USGS',l:{t:'CC0 1.0 (public domain)',u:'https://creativecommons.org/publicdomain/zero/1.0/'},u:'https://github.com/davenquinn/geologic-patterns',asof:'2024-09-30'},
  nsw_topo:{n:'NSW Topographic map tiles (Spatial Services NSW_Topo_Map)',c:NSWS,l:BY,u:'https://maps.six.nsw.gov.au/arcgis/rest/services/public/NSW_Topo_Map/MapServer',live:1},
  nsw_img:{n:'NSW imagery tiles (Spatial Services NSW_Imagery, best available imagery)',c:NSWS,l:BY,u:'https://data.nsw.gov.au/data/dataset/nsw-imagery',live:1},
  nsw_svtm:{n:'NSW State Vegetation Type Map (SVTM Extant) formations, 5 m: woody canopy mask for vegetation stress in the NSW corridor',c:'© State of New South Wales (DCCEEW)',l:{t:'CC BY 4.0',u:'https://creativecommons.org/licenses/by/4.0/'},u:'https://datasets.seed.nsw.gov.au/dataset/nsw-state-vegetation-type-map',asof:'2026-10-01',asofNote:'SEED catalogue record date'},
@@ -128,7 +130,7 @@ function hm(d){return d.toLocaleTimeString('en-AU',{hour:'2-digit',minute:'2-dig
 function asof(s,o){if(s.derived)return 'Computed when shown (on this phone or in the bundled build)'+(o&&o.date?'; inputs as of '+esc(o.date):'')+'. A prediction or indicator, not a record.';
   if(s.scene){var d=o&&o.date;if(!d)return 'Sentinel-2 scene date not loaded yet';var g=age(d),ol=g>(s.stale||90);return (ol?'<span class="gf-stale">⚠ ':'')+'Scene '+esc(d)+' ('+g+' d old)'+(ol?'. Older than '+(s.stale||90)+' days: stale.</span>':'');}
   if(s.own)return 'Saved by you on this phone'+(o&&o.date?' ('+esc(o.date)+')':'');
-  /* 20261230a geology M5: a live source's staleness warning (e.g. MinOcc newest records July 2020) is shown too */
+  /* 20270102a geology M5: a live source's staleness warning (e.g. MinOcc newest records July 2020) is shown too */
   if(s.live){var lw=s.warn?' <span class="gf-stale">⚠ '+esc(s.warn)+'</span>':'';return (navigator.onLine?'Live: fetched from the service when shown ('+hm(o&&o.at||new Date())+' today). The service publishes no edit date.':'<span class="gf-stale">⚠ Offline: live layer, nothing newer than what this phone already loaded.</span>')+lw;}
   var a=age(s.asof),lim=s.stale||90,old=a>lim,t=esc(s.asof)+' ('+a+' d old)'+(s.asofNote?', '+esc(s.asofNote):'');
   return (old||s.warn)?'<span class="gf-stale">⚠ '+t+(old?'. Older than '+lim+' days, check for updates.':'')+(s.warn?' '+esc(s.warn):'')+'</span>':t;}

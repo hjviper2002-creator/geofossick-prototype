@@ -1,4 +1,4 @@
-/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20261230a).
+/* GeoFossick Log — Specimen Collection, Field Handoff & Valuation Manager (v=20270102a).
    Shares core/rules.js and core/storage.js ('geofossick_suite_v1') without loading heavy map tiles. */
 (function () {
   'use strict';
@@ -313,6 +313,7 @@
   document.getElementById('btn-exp-csv').addEventListener('click', function () {
     downloadBlob('geofossick-collection.csv', S.exportCSV(), 'text/csv;charset=utf-8');
   });
+  window.gfLogRefresh = renderCollection; /* 20270102a: gpximport.js refreshes the list after a GPX / KML import */
   document.getElementById('btn-imp-json').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -417,7 +418,7 @@
     box.hidden = false;
   }
   function initQldCatalog() {
-    fetch('data/qld_minerals.json?v=20261230a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    fetch('data/qld_minerals.json?v=20270102a').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
       if (!j || !j.entries) return;
       QLD_CAT = j;
       window.__logQldCatalog = j;

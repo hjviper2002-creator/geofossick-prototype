@@ -1,4 +1,4 @@
-/* GeoFossick "Search this area" (v=20261230a). Lazy-loaded by hubs.js when the map button is tapped.
+/* GeoFossick "Search this area" (v=20270102a). Lazy-loaded by hubs.js when the map button is tapped.
    Rates the area on screen (flattened first if tilted) or a polygon the user taps out. Verdict line, then: 1 predicted hotspots (ranked by score,
    Route to / Why this rank / Lay detector grid), 2 geology (GSQ 1:100k units, structure, minerals each lithology suggests), 3 associated info
    (MinOcc, creeks, tenure + Avoid note, abandoned mines and LiDAR candidates, LiDAR / terrain, your finds nearby).
@@ -9,7 +9,7 @@
    "with your finds" score in this panel only and never touches the composite probability surfaces. Computes only when tapped: no polling. */
 (function(){
 'use strict';
-var V='20261230a', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
+var V='20270102a', QG='https://spatial-gis.information.qld.gov.au/arcgis/rest/services/';
 var MAX_ONLINE_KM2=2500, MAX_DCDB_KM2=400, SAVE_N=40, NEAR_KM=5, ROWS=12, OPTIN_K='gfAreaFindsOptIn', MINOCC_NEWEST='July 2020';
 var W=null, WQ={}, wid=0, CORE=null, LITH=null, panel=null, bar=null, draw=null, eat=0, last=null, seq=0, inclUnworked=true, shown={}, flatNote='';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}

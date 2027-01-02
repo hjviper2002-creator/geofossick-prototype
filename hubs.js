@@ -2,7 +2,7 @@
    Home (0) -> hub (1) -> subcategory (2) -> tool/map (3). Badges come from data/hubs.json only. No account, offline-first. */
 (function(){
 'use strict';
-var V='20261230a';
+var V='20270102a';
 var M=null, G=null, home=null, epanel=null, popup=null;
 var BADGE={live:'Live',soon:'Coming soon',deferred:'Deferred',shelved:'Shelved'};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -12,7 +12,7 @@ function phone(){return window.matchMedia('(max-width: 700px)').matches;}
 function H(){return (typeof HOT_BY_ID!=='undefined'?HOT_BY_ID:window.HOT_BY_ID)||{};}
 function fmtB(b){return b>=1073741824?(b/1073741824).toFixed(2)+' GB':b>=1048576?(b/1048576).toFixed(1)+' MB':Math.round(b/1024)+' KB';}
 function hub(id){return M&&M.hubs.find(function(h){return h.id===id;});}
-/* 20261230a P2-7: "Live" is a release-status badge; offline it reads "Ready (offline)" so it is never mistaken for live data */
+/* 20270102a P2-7: "Live" is a release-status badge; offline it reads "Ready (offline)" so it is never mistaken for live data */
 function liveTxt(){return navigator.onLine===false?'Ready (offline)':'Live';}
 function badge(b){return '<span class="hb-badge hb-'+b+'"'+(b==='live'?' title="Available now (release status, not a live-data indicator)"':'')+'>'+(b==='live'?liveTxt():BADGE[b])+'</span>';}
 function syncLive(){document.querySelectorAll('.hb-badge.hb-live').forEach(function(el){el.textContent=liveTxt();});}
@@ -81,6 +81,11 @@ function downloadPack(id){var p=P.packs.find(function(x){return x.id===id;});var
     return caches.open(PK).then(function(cache){function next(){if(i>=urls.length)return Promise.resolve();var u=urls[i++];
         return fetch(u,{mode:'cors',cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.blob().then(function(bl){bytes+=bl.size;if(hset.indexOf(u)>=0)hbytes+=bl.size;return cache.put(u,new Response(bl,{headers:{'Content-Type':r.headers.get('Content-Type')||'application/octet-stream'}}));});}).catch(function(){d.err++;}).then(function(){d.done++;if(d.done%10===0||d.done===d.total)drawPacks();return next();});}
       var w=[];for(var k=0;k<8;k++)w.push(next());return Promise.all(w);}).then(function(){var s=packState();s[id]={bytes:bytes,hbytes:hbytes,t:Date.now(),tiles:p.dem.tiles.length,errors:d.err};lsSet('gfPacks',s);delete dl[id];if(home.dataset.view==='packs')renderPacks();window.__packDone=id;return true;});});}
+/* 20270102a: size preview before a hub pack download (core/dlpreview.js) */
+function previewPack(id){var DPV=window.gfDlPreview,p=P.packs.find(function(x){return x.id===id;});if(!DPV||!p)return Promise.resolve(true);
+  var vb=(p.vector&&p.vector.bytes)||0,tb=(p.trails&&p.trails.bytes)||0,hb=(p.heritage&&p.heritage.bytes)||0,db=(p.dem&&p.dem.bytes)||Math.max(0,p.bytes-vb-tb);
+  return DPV.confirm({title:p.name+' hub pack',tiles:db,features:vb+tb,places:hb,counts:{tiles:p.dem.tiles.length,features:(p.vector?1:0)+(p.trails?1:0),places:p.heritage?p.heritage.sites:0},
+    basis:{tiles:'terrain elevation tiles z'+p.dem.zooms.join('–')+' (measured)',features:'mines, MinOcc, prediction cells'+(p.trails?' and tracks':'')+' (measured)',places:p.heritage?'heritage sites and photos':'None'}});}
 function deletePack(id){var p=P.packs.find(function(x){return x.id===id;});return caches.open(PK).then(function(c){return Promise.all(packUrls(p).map(function(u){return c.delete(u);}));}).then(function(){var s=packState();delete s[id];lsSet('gfPacks',s);renderPacks();});}
 function measureCache(){if(!window.caches)return Promise.resolve(0);return caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.open(k).then(function(c){return c.keys().then(function(rs){return Promise.all(rs.map(function(r){return c.match(r).then(function(x){return x?x.clone().blob().then(function(bl){return bl.size;}):0;});}));});});}));}).then(function(a){return [].concat.apply([],a).reduce(function(x,y){return x+y;},0);}).catch(function(){return 0;});}
 /* refusal rule: storage used + requested must stay within 5 GB */
@@ -116,7 +121,7 @@ function loadRB(){rbP=rbP||(flP||loadPersonal()).then(function(){return loadScri
 window.gfGroundCells=function(){var c=G&&G.cells||null;if(c&&window.gfGrid){var g=gfGrid.cells();if(Object.keys(g).length)c=Object.assign({},c,g);}return c;};window.gfLoadSafety=function(v){return loadSafety(v);};
 function ciFab(){if(document.getElementById('gf-ci-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-ci-fab';b.className='gf-ci-fab';b.setAttribute('aria-label','Check in here (find log)');b.title='Check in here';b.innerHTML='📍<span>Check in</span>';
   b.onclick=function(){collapseMenu();loadFind('checkin').then(function(){if(window.gfFind)gfFind.gps();});};document.body.appendChild(b);}
-/* Search this area (v=20261230a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
+/* Search this area (v=20270102a): the map button is created here; areasearch.js is lazy-loaded on the first tap (code only, precached for offline). */
 var arP=null;function loadArea(){arP=arP||loadScript('areasearch.js?v='+V);return arP.then(function(){return window.gfArea;}).catch(function(e){arP=null;openPanel('Search this area','<div class="hb-warn">Could not load ('+esc(e&&e.message||e)+').</div>');throw e;});}
 function areaFab(){if(document.getElementById('gf-area-fab'))return;var b=document.createElement('button');b.type='button';b.id='gf-area-fab';b.className='gf-area-fab';b.setAttribute('aria-label','Search this area: rate the part of the map on screen');b.innerHTML='<span aria-hidden="true" class="gf-area-ico"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></span><span>Search this area</span>';
   b.onclick=function(){collapseMenu();closePanel();loadArea().then(function(A){if(A)A.search();}).catch(function(){});};document.body.appendChild(b);
@@ -170,7 +175,7 @@ function legendHtml(gj){var c={open:0,col:0,unk:0,lid:0};gj.features.forEach(fun
    '<div class="hb-note">Mine points cover the whole focus square plus Stanthorpe and the NSW corridor (NSW workings come from GSNSW mineral occurrence work descriptions; NSW publishes no open collapse status, so they show "Not recorded" and are never Avoid zones). LiDAR candidates exist only where depression detection has been run (Gympie 1 m windows); the purple outline is where LiDAR exists ('+(window.gfRegion?Math.round(gfRegion.lidar.frac_of_land*100)+'% of the square\'s land':'')+'). No candidates are shown where LiDAR has not been processed. Source: '+esc(gj.meta&&gj.meta.source)+'.</div>';}
 function minesSafety(){var gj=window.__minesData;openPanel('Collapse status and stay-back guide','<ul class="mn-guide"><li><b>Open/exposed</b>: an unprotected opening. Never approach the collar.</li><li><b>Collapsed/infilled</b>: may still subside; ground near it can be hollow.</li><li><b>Unknown</b>: treat as open.</li><li><b>LiDAR candidate</b>: a depression in the terrain model that may be a shaft. Candidate, not confirmed.</li></ul><div class="hb-warn">Stay-back distance '+G.meta.stay_back_m+' m is a placeholder until a Department figure is found.</div>'+(gj?legendHtml(gj):''),['amp_b','lidar','lidcov']);}
 /* ---------- events ---------- */
-function onHome(e){var pk=e.target.closest('.pk-dl,.pk-del');if(pk){if(pk.classList.contains('pk-dl'))downloadPack(pk.dataset.pk);else deletePack(pk.dataset.pk);return;}var b=e.target.closest('[data-go],[data-act],[data-tool]');if(!b||b.getAttribute('aria-disabled'))return;
+function onHome(e){var pk=e.target.closest('.pk-dl,.pk-del');if(pk){if(pk.classList.contains('pk-dl')){var pid=pk.dataset.pk;previewPack(pid).then(function(ok){if(ok)downloadPack(pid);});}else deletePack(pk.dataset.pk);return;}var b=e.target.closest('[data-go],[data-act],[data-tool]');if(!b||b.getAttribute('aria-disabled'))return;
   if(b.dataset.go!=null)go(b.dataset.go);else if(b.dataset.act==='map')toMap();else if(b.dataset.tool)runTool(b.dataset.tool);}
 function onPanel(e){var b=e.target.closest('button');if(!b)return;
   if(b.classList.contains('ep-x')){closePanel();return;}

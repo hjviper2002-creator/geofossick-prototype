@@ -74,6 +74,6 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" class="gf-qr" viewBox="0 0 ' + n + ' ' + n + '"' + px + ' shape-rendering="crispEdges" role="img" aria-label="' + String(opts.label || 'QR code').replace(/[<>&"]/g, '') + '" data-qr-version="' + q.version + '" data-qr-size="' + q.size + '">' +
       '<rect width="100%" height="100%" fill="#fff"/><path fill="#000" d="' + d.join('') + '"/></svg>';
   }
-  G.gfQR = { encode: encode, toSvg: toSvg, VERSION: '20261230a' };
+  G.gfQR = { encode: encode, toSvg: toSvg, VERSION: '20270102a' };
   if (typeof module !== 'undefined' && module.exports) module.exports = G.gfQR;
 })(typeof window !== 'undefined' ? window : globalThis);

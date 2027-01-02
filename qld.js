@@ -1,7 +1,7 @@
-/* GeoFossick statewide Queensland layers (v=20261230a). Viewport loading only; no polling. */
+/* GeoFossick statewide Queensland layers (v=20270102a). Viewport loading only; no polling. */
 (function(G){
 'use strict';
-const V='20261230a',map=G.map;
+const V='20270102a',map=G.map;
 if(!map)return;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,6 +48,48 @@ function credit(m){
  if(!m)return '';const u=safe(m.source_url);
  return '<div class="small qld-credit">Source: '+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(m.source)+'</a>':esc(m.source))+'<br>Licence: '+esc(m.licence)+' · Data as of: '+esc(m.data_as_of)+(m.data_as_of_basis?'<br>'+esc(m.data_as_of_basis):'')+(stale(m)?'<br><b class="qld-stale">Stale data — check the current source.</b>':'')+'</div>';
 }
+/* 20270102a: optional FGDC geologic map fill patterns (geologic-patterns, CC0, vendored in vendor/geologic-patterns) drawn over the
+   colour classes of the GSQ geology layers, keyed to each unit's GSQ dominant rock type (dom_rock), for sunlight and colour-blind reading.
+   Rock types not listed keep colour only. Off by default; the choice is remembered on this device. */
+const PAT={on:(()=>{try{return localStorage.getItem('gf-geo-patterns')==='1';}catch(_){return false;}})(),ready:null,img:{},
+ list:[['607','Massive sand or sandstone (used here for loose sediment)',['ALLUVIUM','COLLUVIUM','POORLY CONSOLIDATED SEDIMENTS','MISCELLANEOUS UNCONSOLIDATED SEDIMENTS','SAND']],
+  ['608','Bedded sand or sandstone',['ARENITE']],['601','Gravel or conglomerate',['RUDITE','ARENITE-RUDITE']],['620','Clay or clay shale',['MUDROCK','MUD']],
+  ['670','Interbedded sandstone and shale',['ARENITE-MUDROCK']],['627','Limestone',['CARBONATES (LIMESTONE OR DOLOMITE)']],['650','Bedded chert',['CHERT']],
+  ['702','Quartzite',['QUARTZITE']],['701','Metamorphism',['METAMORPHIC ROCKS','METAMORPHOSED SEDIMENTARY ROCKS','METAMORPHOSED MAFITES','MIXED METAMORPHOSED FELSITES & SEDIMENTARY ROCKS','MIXED METAMORPHOSED MAFITES & SEDIMENTARY ROCKS','MIXED METAMORPHOSED MAFIC & FELSIC VOLCANIC & SEDIMENTARY RX']],
+  ['717','Basaltic flows',['BASALT','MAFITES (LAVAS, CLASTICS & HIGH-LEVEL INTRUSIVES)']],['719','Granite',['GRANITOID']],['721','Igneous rock (1st option)',['GABBROID','DIORITOID','ULTRAMAFIC ROCK']],
+  ['722','Igneous rock (2nd option)',['FELSITES (LAVAS, CLASTICS & HIGH-LEVEL INTRUSIVES)']]]};
+function patExpr(){const e=['match',['upcase',['to-string',['coalesce',['get','dom_rock'],'']]]];for(const p of PAT.list)e.push(p[2],'gfp-'+p[0]);e.push('gfp-none');return e;}
+function patImg(n){
+ if(PAT.img[n])return Promise.resolve(PAT.img[n]);
+ return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const s=96,c=document.createElement('canvas');c.width=s;c.height=s;const x=c.getContext('2d');x.drawImage(im,0,0,s,s);
+  const d=x.getImageData(0,0,s,s),a=d.data;for(let i=0;i<a.length;i+=4){const l=(a[i]+a[i+1]+a[i+2])/3;if(a[i+3]<20||l>200){a[i+3]=0;}else{a[i]=a[i+1]=a[i+2]=17;a[i+3]=230;}}
+  PAT.img[n]={width:s,height:s,data:new Uint8Array(a.buffer.slice(0))};res(PAT.img[n]);};im.onerror=()=>rej(new Error('pattern '+n+' not saved on this phone yet'));im.src='vendor/geologic-patterns/'+n+'.svg?v='+V;});
+}
+function patLoad(){if(!PAT.ready)PAT.ready=Promise.all(PAT.list.map(p=>patImg(p[0]))).catch(e=>{PAT.ready=null;throw e;});return PAT.ready;}
+function patAdd(id){
+ if(!PAT.on||!map.getSource(id)||map.getLayer(id+'-pat'))return;
+ for(const p of PAT.list){const k='gfp-'+p[0];if(!map.hasImage(k)&&PAT.img[p[0]])map.addImage(k,PAT.img[p[0]],{pixelRatio:2});}
+ if(!map.hasImage('gfp-none'))map.addImage('gfp-none',{width:1,height:1,data:new Uint8Array(4)});
+ if(!map.hasImage('gfp-'+PAT.list[0][0]))return;
+ const ex=patExpr();
+ map.addLayer({id:id+'-pat',type:'fill',source:id,filter:['all',['in',['geometry-type'],['literal',['Polygon','MultiPolygon']]],['!=',ex,'gfp-none']],paint:{'fill-pattern':ex,'fill-opacity':.9}},map.getLayer(id+'-line')?id+'-line':undefined);
+}
+function patSet(on){
+ PAT.on=!!on;try{localStorage.setItem('gf-geo-patterns',on?'1':'0');}catch(_){}
+ const st=document.getElementById('qld-pat-st'),say=t=>{if(st)st.textContent=t;};
+ const geo=['geology','state_geology'];
+ if(!on){for(const g of geo)if(map.getLayer('qld-'+g+'-pat'))map.removeLayer('qld-'+g+'-pat');say('');G.__gfGeoPatterns={on:false};return Promise.resolve(false);}
+ return patLoad().then(()=>{
+  if(!geo.some(g=>active.has(g)))return setLayer('geology',true).then(()=>true);return true;
+ }).then(()=>{for(const g of geo)patAdd('qld-'+g);say('Patterns on: see the key below. Zoom in to see the geology layer.');G.__gfGeoPatterns={on:true,layers:geo.filter(g=>map.getLayer('qld-'+g+'-pat'))};return true;})
+ .catch(e=>{say('Patterns unavailable: '+e.message);G.__gfGeoPatterns={on:false,error:e.message};return false;});
+}
+function patUI(){
+ return '<div class="qld-row" id="qld-pat-row"><label><input type="checkbox" id="qld-geo-pat" '+(PAT.on?'checked':'')+'><span>Rock-type fill patterns (FGDC) for sunlight and colour-blind reading</span></label><div class="qld-status" id="qld-pat-st"></div>'+
+  '<details class="small"><summary>Pattern key ▸</summary>'+PAT.list.map(p=>'<div class="qld-pat-key" style="display:flex;gap:6px;align-items:center;margin:3px 0"><img src="vendor/geologic-patterns/'+p[0]+'.svg?v='+V+'" width="28" height="28" alt="" style="border:1px solid #999;background:#fff"><span>FGDC '+p[0]+' '+esc(p[1])+': '+esc(p[2].join(', ').toLowerCase())+'</span></div>').join('')+
+  '<div>Other rock types keep their colour only. Patterns show the GSQ dominant rock type of each mapped unit, not a field check.</div>'+
+  '<div class="qld-credit">Source: FGDC Digital Cartographic Standard for Geologic Map Symbolization (USGS, public domain) via <a href="https://github.com/davenquinn/geologic-patterns" target="_blank" rel="noopener">geologic-patterns</a> by Daven Quinn<br>Licence: CC0 1.0 (public domain) · Data as of: 2024-09-30 (pattern library); geology data as of each layer above</div></details></div>';
+}
 function ensure(l){
  const id='qld-'+l.id;
  if(!map.getSource(id))map.addSource(id,{type:'geojson',data:empty()});
@@ -66,13 +108,14 @@ function ensure(l){
  }
  add({id:id+'-fill',type:'fill',source:id,filter:f(['Polygon','MultiPolygon']),paint:{'fill-color':fill,'fill-opacity':l.id==='geology'||l.id==='state_geology'?.3:ten?.15:.22}});
  add({id:id+'-line',type:'line',source:id,filter:f(['Polygon','MultiPolygon','LineString','MultiLineString']),paint:{'line-color':ten?'#d97b00':l.color,'line-width':ten?1.5:1.2}});
+ if((l.id==='geology'||l.id==='state_geology')&&PAT.on&&PAT.ready)PAT.ready.then(()=>patAdd(id)).catch(()=>{});
  add({id:id+'-pt',type:'circle',source:id,filter:f(['Point','MultiPoint']),paint:{'circle-radius':['interpolate',['linear'],['zoom'],6,2.5,12,4.5,16,7],'circle-color':ten?'#d97b00':l.color,'circle-stroke-color':'#fff','circle-stroke-width':1}});
  if(l.id==='parks'&&!map.getLayer(id+'-label')){
   map.addLayer({id:id+'-label',type:'symbol',source:id,minzoom:8,layout:{'text-field':['get','display_name'],'text-size':11,'text-max-width':12},paint:{'text-color':'#8a4b00','text-halo-color':'#fff','text-halo-width':1.5}});
  }
 }
 function remove(id){
- for(const s of ['-label','-pt','-line','-fill'])if(map.getLayer('qld-'+id+s))map.removeLayer('qld-'+id+s);
+ for(const s of ['-label','-pt','-pat','-line','-fill'])if(map.getLayer('qld-'+id+s))map.removeLayer('qld-'+id+s);
  if(map.getSource('qld-'+id))map.removeSource('qld-'+id);
  for(const k of Array.from(cache.keys()))if(k.startsWith(id+'/'))cache.delete(k);
 }
@@ -306,7 +349,7 @@ function buildUI(){
    for(const l of ix.layers.filter(x=>(x.group||'Other')===g)){
     if(l.hidden||!['CC BY 4.0','ODbL 1.0'].includes(l.licence)){h+='<div class="qld-row">'+esc(l.title)+' — licence unconfirmed; data hidden. '+(safe(l.link)?'<a target="_blank" rel="noopener" href="'+esc(l.link)+'">Official source</a>':'')+'</div>';continue;}
     const fixed=l.id==='parks';
-    h+='<div class="qld-row"><label><input type="checkbox" data-qld="'+esc(l.id)+'" '+(active.has(l.id)?'checked ':'')+(fixed?'disabled':'')+'><span>'+esc(l.title)+(fixed?' (always visible)':'')+'</span></label><div class="qld-status" id="qld-st-'+esc(l.id)+'"></div><details class="small"><summary>Source ▸</summary>'+credit(l)+(l.note?'<div>'+esc(l.note)+'</div>':'')+'<div>'+esc(l.mapped_count??'')+' mapped source records in Queensland tiles.</div></details></div>';
+    h+='<div class="qld-row"><label><input type="checkbox" data-qld="'+esc(l.id)+'" '+(active.has(l.id)?'checked ':'')+(fixed?'disabled':'')+'><span>'+esc(l.title)+(fixed?' (always visible)':'')+'</span></label><div class="qld-status" id="qld-st-'+esc(l.id)+'"></div><details class="small"><summary>Source ▸</summary>'+credit(l)+(l.note?'<div>'+esc(l.note)+'</div>':'')+'<div>'+esc(l.mapped_count??'')+' mapped source records in Queensland tiles.</div></details></div>'+(l.id==='geology'?patUI():'');
    }
    h+='</details>';
   }
@@ -316,6 +359,7 @@ function buildUI(){
   body.innerHTML=h;
   body.querySelectorAll('[data-qld]').forEach(cb=>cb.addEventListener('change',()=>setLayer(cb.dataset.qld,cb.checked)));
   $('#qld-fire-toggle').addEventListener('change',e=>{fireOn=e.target.checked;updateFire();});
+  const pc=$('#qld-geo-pat');if(pc){pc.addEventListener('change',()=>patSet(pc.checked));if(PAT.on)patSet(true);}
   refresh();
  }).catch(e=>{$('#qld-layer-body').textContent='Statewide layers unavailable: '+e.message;});
 }
@@ -376,10 +420,12 @@ function start(){
  map.on('style.load',()=>{try{refresh();drawCad();}catch(e){console.warn(e);}});
  if(G.gfGrid)G.gfGrid.onChange(()=>{try{offlineTenure();updateNotice();}catch(_){}});
 }
-G.gfQld={version:V,index,decode,json,setLayer,info,refresh,esc,credit,active:()=>Array.from(active),cacheKeys:()=>Array.from(cache.keys()),
+G.gfQld={version:V,patterns:{set:patSet,on:()=>PAT.on,list:PAT.list,expr:patExpr},index,decode,json,setLayer,info,refresh,esc,credit,active:()=>Array.from(active),cacheKeys:()=>Array.from(cache.keys()),
  query:async function(layers,bb){await index();const out={},fresh=new Set();
  try{await Promise.all(layers.map(async id=>{const l=IX.layers.find(x=>x.id===id);if(!l||l.hidden)return;const ds=await Promise.all(keys(bb).filter(k=>l.tiles[k]).slice(0,MAXT).map(k=>{const idk=id+'/'+k;if(!cache.has(idk)&&!active.has(id))fresh.add(idk);return load(id,k);}));out[id]=[].concat(...ds.map(d=>d.features));}));}
  finally{for(const k of fresh){const id=k.split('/')[0];if(!active.has(id))cache.delete(k);}}
  return out;}};
-if(map.loaded())start();else map.once('load',start);
+/* 20270102a: start once even when the map's load event fired while this file was still downloading (map.loaded() can be false while tiles load) */
+let started=false;function go0(){if(started)return;started=true;start();}
+if(map.loaded()||G.__ready)go0();else map.once('load',go0);
 })(window);

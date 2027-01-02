@@ -1,4 +1,4 @@
-/* GeoFossick Phase 2 trail routing (v=20261230a). Runs entirely ON THE PHONE: no routing server, no API keys.
+/* GeoFossick Phase 2 trail routing (v=20270102a). Runs entirely ON THE PHONE: no routing server, no API keys.
    Graph = the loaded/cached trail packs (data/trails/*.json via trails.js) for the chosen mode, densified to <= 50 m steps,
    shared vertices merged and dangling track ends joined to another track within 30 m. Grades = surface tags + slope from the
    cached Terrarium DEM (same tiles and thresholds as the graded trail layer). A* search (admissible straight-line heuristic).
@@ -8,7 +8,7 @@
    Car pin for Get Me Back is kept in localStorage only (zero network). Nothing runs until the router is opened. */
 (function(){
 'use strict';
-var V='20261230a';
+var V='20270102a';
 var SNAP_M=30, STEP_M=50, MAX_SPAN_M=60000, PAD_M=2500, SNAP_WARN_M=50, MAX_SNAP_M=3000;
 var LS_CAR='gfTrrCar', LS_PREF='gfTrrPref';
 var MODES={'4wd':{label:'4WD',types:['4wd'],speed:[25,15,8,4],what:'4WD tracks'},
@@ -46,7 +46,7 @@ var SOFT_W=40;
 function access(p,mode){var no=/^no$/i,soft=/^(private|permit|permissive_no|forestry|agricultural|destination|customers|delivery)$/i,keys=mode==='4wd'?['access','motor_vehicle','motorcar']:mode==='bike'?['access','motor_vehicle','motorcycle']:mode==='mtb'?['bicycle']:['access','foot'],hard=false,sf=false;
   keys.forEach(function(k){var v=p[k];if(v==null||v==='')return;if(no.test(v))hard=true;else if(soft.test(v))sf=true;});
   if(p.t==='bike'&&mode==='bike'&&p.qp_tb&&/^n/i.test(p.qp_tb))hard=true;if(mode==='walk'&&p.t==='walk'&&p.qp_ped&&/^n/i.test(p.qp_ped))hard=true;if(/closed/i.test(p.qp_status||''))hard=true;
-  /* 20261230a P1-2: operationally Closed (QLD Roads & Tracks op_status), access=Restricted and QPWS "Management only" tracks are never routed (same as the map) */
+  /* 20270102a P1-2: operationally Closed (QLD Roads & Tracks op_status), access=Restricted and QPWS "Management only" tracks are never routed (same as the map) */
   if(/closed|decommission/i.test(p.op_status||'')||/^restricted$/i.test(p.access||'')||/management\s*only/i.test((p.qp_access||'')+' '+(p.qp_access_||'')))hard=true;
   return hard?2:sf?1:0;}
 function build(feats,mode,box){var T=gfTrails,key=new Map(),LON=[],LAT=[],NF=[],ea=[],eb=[],el=[],ef=[],ec=[],ends=[];
@@ -89,7 +89,7 @@ function astar(G,s,t,o){var N=G.N,g=new Float64Array(N).fill(Infinity),pe=new In
   while(hx.length){var u=pop();if(done[u])continue;done[u]=1;it++;if(u===t)break;
     for(var k=G.off[u];k<G.off[u+1];k++){var e=G.adjE[k],v=G.adjN[k];if(done[v])continue;var acc=G.ACC[e],gr=G.G[e];
       if(acc===2||(o.avoid&&G.AV[e])||(o.cap&&gr>o.capV))continue;
-      /* 20261230a P1-2: private / permit / forestry tracks are a last resort in every mode: x40 cost, so any public path wins; the card then warns */
+      /* 20270102a P1-2: private / permit / forestry tracks are a last resort in every mode: x40 cost, so any public path wins; the card then warns */
       var w=G.el[e]*(o.pref==='easiest'?EASY_W[gr]:1)*(acc===1?SOFT_W:1),nd=g[u]+w;if(nd<g[v]){g[v]=nd;pe[v]=e;push(nd+h(v),v);}}}
   if(!isFinite(g[t]))return null;var path=[],n=t;while(n!==s){var e=pe[n];path.push(e);n=G.ea[e]===n?G.eb[e]:G.ea[e];}path.reverse();return {edges:path,cost:g[t],it:it};}
 function pathLen(G,p){var L=0;p.edges.forEach(function(e){L+=G.el[e];});return L;}

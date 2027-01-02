@@ -1,4 +1,4 @@
-/* GeoFossick 1 m LiDAR corridor packs, on-device (v=20261230a).
+/* GeoFossick 1 m LiDAR corridor packs, on-device (v=20270102a).
    data/lidar_corridors.json lists 1024 x 1024 px (~1 km) Float32 LERC chunks from the State of Queensland QldDem ImageServer, each locked
    (esriMosaicLockRaster) to ONE of the 9 verified CC BY 4.0 captures that service serves. The 11 link-only / restricted entries and
    DEM_TimeSeries_AllUsers (CC BY-NC) are never requested. 10 verified captures that QldDem does not serve are listed as ELVIS-order-only.
@@ -7,7 +7,7 @@
    no pre-baked hillshade or slope raster exists anywhere. Zero background polling: work happens on a tap or on map moveend while a mode is on. */
 (function (G) {
   'use strict';
-  var V = '20261230a', CACHE = 'gf-lidar-1m', BUDGET = 5368709120, MAXSHOW = 6, MINZ = 13;
+  var V = '20270102a', CACHE = 'gf-lidar-1m', BUDGET = 5368709120, MAXSHOW = 6, MINZ = 13;
   var D = null, DP = null, byKey = null, mode = 'off', shown = new Map(), worker = null, wq = {}, wid = 0, busy = {}, dl = null;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function load() {
@@ -51,6 +51,12 @@
   function totalStored() { var s = stored(), t = 0; for (var k in s) t += s[k]; return t; }
   function mb(n) { return n >= 1e9 ? (n / 1e9).toFixed(2) + ' GB' : Math.round(n / 1e6) + ' MB'; }
   /* ---------- download / delete a corridor (on a tap only) ---------- */
+  /* 20270102a: size preview before a LiDAR pack download (core/dlpreview.js) */
+  function preview(id) {
+    var PV = window.gfDlPreview, c = D && D.corridors.find(function (x) { return x.id === id; }); if (!PV || !c) return Promise.resolve(true);
+    return PV.confirm({ title: '1 m LiDAR: ' + (c.name || c.id), tiles: c.est_bytes, features: 0, places: 0, counts: { tiles: c.chunks.length, features: 0, places: 0 },
+      basis: { tiles: '1 m LiDAR elevation chunks, average size from a sample of ' + (c.size_sample || 'several') + ' chunks', features: 'None', places: 'None' }, note: 'State of Queensland QldDem, CC BY 4.0.' });
+  }
   function download(id) {
     if (dl) return; var c = D.corridors.find(function (x) { return x.id === id; }); if (!c) return;
     var est = c.est_bytes;
@@ -256,7 +262,7 @@
     os.appendChild(d);
     d.addEventListener('toggle', function () { if (d.open) load().then(render, function (e) { document.getElementById('gf-l1m-list').innerHTML = '<p class="small">Corridor list not available: ' + esc(e.message) + '</p>'; }); });
     d.addEventListener('change', function (e) { if (e.target.name === 'gf-l1m-mode') load().then(function () { setMode(e.target.value); }); });
-    d.addEventListener('click', function (e) { var t = e.target.closest('button'); if (!t) return; if (t.dataset.l1mDl) download(t.dataset.l1mDl); else if (t.dataset.l1mDel) remove(t.dataset.l1mDel); else if (t.dataset.l1mStop && dl) dl.ac.abort(); else if (t.dataset.l1mHere) analyseHere(); else if (t.dataset.l1mArea) checkLidar(1).then(function (c) { if (c && c.n) download(c.id); }); });
+    d.addEventListener('click', function (e) { var t = e.target.closest('button'); if (!t) return; if (t.dataset.l1mDl) { var id1 = t.dataset.l1mDl; preview(id1).then(function (ok) { if (ok) download(id1); }); } else if (t.dataset.l1mDel) remove(t.dataset.l1mDel); else if (t.dataset.l1mStop && dl) dl.ac.abort(); else if (t.dataset.l1mHere) analyseHere(); else if (t.dataset.l1mArea) checkLidar(1).then(function (c) { if (c && c.n) download(c.id); }); });
     var m0 = 'off'; try { m0 = localStorage.getItem('gf-l1m-mode') || 'off'; } catch (_) {}
     var r = d.querySelector('input[value="' + m0 + '"]'); if (r) r.checked = true; mode = m0;
     if (mode !== 'off') load().then(refresh);

@@ -1,7 +1,7 @@
-/* Independent mineral multi-select overlay. v=20261230a */
+/* Independent mineral multi-select overlay. v=20270102a */
 (function(G){
 'use strict';
-const V='20261230a',KEY='gf.mineralRegions.v1',CACHE='gf-minerals-v1',map=G.map;
+const V='20270102a',KEY='gf.mineralRegions.v1',CACHE='gf-minerals-v1',map=G.map;
 if(!map)return;
 const COLORS=['#E69F00','#56B4E9','#009E73','#CC79A7','#0072B2'];
 const $=s=>document.querySelector(s);

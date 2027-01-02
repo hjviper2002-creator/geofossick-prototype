@@ -2,7 +2,7 @@
    (data/minocc_local.geojson = GSQ MinOcc copy for SEQ + Stanthorpe, data/hotspots.geojson, data/commodity_codes.json).
    Loads after app.js and uses its globals (map, OVERLAYS, ovById, HOT_BY_ID, openHot, hlist, hesc, KS, keyRefresh). */
 (function () {
-  const V = '20261230a';
+  const V = '20270102a';
   // small local mapping table: search item -> GSQ commodity codes / main commodity / hotspot material strings
   const ITEMS = {
     gold: { label: 'Gold', syn: ['au', 'alluvial gold', 'nugget'], codes: ['Au'], mains: ['GOLD'], mats: ['Gold'] },
@@ -296,7 +296,7 @@
     map.flyTo({ center: c.c, zoom: 14, duration: 1200 }); map.once('moveend', () => openHot([HOT_BY_ID[id] || c.p]));
   }
   let occPopup = null;
-  /* 20261230a geology M6 / M7 / H3: every occurrence popup carries a tenure line (it works offline, where parcel tenure is not loaded),
+  /* 20270102a geology M6 / M7 / H3: every occurrence popup carries a tenure line (it works offline, where parcel tenure is not loaded),
      and an operating mine or quarry is called out from its GSQ MinOcc status even when the Active mines layer is off.
      Thunderbird Park (MinOcc 507511) is an operating commercial fee-dig site. */
   const FEE_DIG = { 507511: 'Thunderbird Park' };

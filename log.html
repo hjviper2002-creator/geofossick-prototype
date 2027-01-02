@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BRzP+gr7xBYsAy+XA5M3UNkeeM97HABHhYa/N8EUt5Y=' 'sha256-DooY7YEtDqoukwpcy7RzOHN3YV0AZApNFzVGwBsxYcM='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; frame-src https:; media-src 'self' blob: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-BRzP+gr7xBYsAy+XA5M3UNkeeM97HABHhYa/N8EUt5Y=' 'sha256-ruYgoQF5mRIvII884mWCWFSjc0WBQ9DfGcQtJnD1Hoc='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: data: blob:; worker-src 'self' blob:; child-src 'self' blob:; frame-src https:; media-src 'self' blob: https:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Log — Specimen Collection &amp; Valuation</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest-log.json">
   <meta name="theme-color" content="#6b4423">
-  <link rel="stylesheet" href="core/theme.css?v=20261230a">
+  <link rel="stylesheet" href="core/theme.css?v=20270102a">
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; font: 14px/1.45 system-ui, -apple-system, sans-serif; color: var(--gf-ink); background: var(--gf-bg); min-height: 100vh; }
@@ -65,6 +65,7 @@
       @page { margin: 8mm; }
     }
   </style>
+<style>.log-imp-box{border:2px solid #7b2cbf;border-radius:10px;padding:10px;margin:8px 0}.log-imp-wpt{display:flex;gap:6px;align-items:center;min-height:44px}.log-imp-track{padding:6px 0;border-bottom:1px solid #e5e7eb}.gf-imp-src{font-size:12px;color:#475569;margin-top:3px}</style>
 </head>
 <body>
   <div class="log-wrap">
@@ -207,6 +208,7 @@
           <button type="button" class="log-btn" id="btn-exp-json">Export JSON</button>
           <button type="button" class="log-btn" id="btn-exp-csv">Export CSV</button>
           <label class="log-btn" style="cursor:pointer">Import JSON <input type="file" id="btn-imp-json" accept="application/json" hidden></label>
+          <label class="log-btn" style="cursor:pointer">Import GPX / KML <input type="file" id="btn-imp-gpx" accept=".gpx,.kml,application/gpx+xml,application/vnd.google-earth.kml+xml" hidden></label>
         </div>
       </div>
 
@@ -229,20 +231,23 @@
         </select>
       </div>
 
+      <div id="log-gpx-st" class="small" role="status" aria-live="polite"></div>
+      <section id="log-gpx-box" class="log-imp-box" hidden></section>
+      <div id="log-tracks"></div>
       <div id="log-list" class="log-list"></div>
     </section>
 
     <footer class="log-foot">
-      <span id="log-cache-info">Shared suite storage: <code>geofossick_suite_v1</code> (no map tiles loaded by Log).</span>
-      <span>GeoFossick Suite v=20261230a · Private on-device data (CC0 user records)</span>
+      <a href="licenses.html">Open-source software licences</a> · <span id="log-cache-info">Shared suite storage: <code>geofossick_suite_v1</code> (no map tiles loaded by Log).</span>
+      <span>GeoFossick Suite v=20270102a · Private on-device data (CC0 user records)</span>
     </footer>
   </div>
 
   <script>if ('serviceWorker' in navigator) { addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); }); }</script>
-  <script src="core/rules.js?v=20261230a"></script>
-  <script src="core/storage.js?v=20261230a"></script>
-  <script src="core/engine.js?v=20261230a"></script>
-  <script src="core/qr.js?v=20261230a"></script>
-  <script src="log.js?v=20261230a"></script><script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App){var gfLinkScript=document.createElement('script');gfLinkScript.src='core/search.js?v=20261230a';document.head.appendChild(gfLinkScript);}</script>
+  <script src="core/rules.js?v=20270102a"></script>
+  <script src="core/storage.js?v=20270102a"></script>
+  <script src="core/engine.js?v=20270102a"></script>
+  <script src="core/qr.js?v=20270102a"></script>
+  <script src="log.js?v=20270102a"></script><script src="vendor/togeojson/togeojson.umd.js?v=20270102a"></script><script src="gpximport.js?v=20270102a"></script><script>if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App){var gfLinkScript=document.createElement('script');gfLinkScript.src='core/search.js?v=20270102a';document.head.appendChild(gfLinkScript);}</script>
 </body>
 </html>

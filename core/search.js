@@ -1,4 +1,4 @@
-/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20261230a).
+/* GeoFossick Suite — Shared Core Location & Coordinate Search (v=20270102a).
    Used by GeoFossick (index.html) and Outdoor Adventure Oz (nav.html).
    - Coordinate parsing (Decimal Degrees, DMS, DDM): 100% offline, instant.
    - Address / place search: user-triggered on Submit/Enter ONLY (zero background polling or keystroke spam),
@@ -463,7 +463,7 @@
 
   var locApi = {
     parseAppUrl: parseAppUrl,
-    VERSION: (R && R.VERSION) || '20261230a',
+    VERSION: (R && R.VERSION) || '20270102a',
     deepLinkResult: deepLinkResult,
     readDeepLink: readDeepLink,
     NOMINATIM_ATTR: NOMINATIM_ATTR,

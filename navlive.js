@@ -9,10 +9,10 @@
    - TomTom: Bring-your-own free key kept in localStorage only; zero TomTom requests while the key is empty. */
 (function () {
   'use strict';
-  var V = '20261230a';
+  var V = '20270102a';
   /* public open-data key TMR publishes for the QLDTraffic API (https://qldtraffic.qld.gov.au/more/Developers.html) */
   var QT_KEY = '3e83add325cbb69ac4d8e5bf433d770b';
-  /* 20261230a E-06: only the open-data GeoJSON (ACAO *). The v2 API answers browsers with 429 and no CORS header, so it is no longer tried */
+  /* 20270102a E-06: only the open-data GeoJSON (ACAO *). The v2 API answers browsers with 429 and no CORS header, so it is no longer tried */
   var EVENTS_URLS = ['https://data.qldtraffic.qld.gov.au/events_v2.geojson'];
   var WEBCAMS_API = 'https://api.qldtraffic.qld.gov.au/v1/webcams?apikey=' + QT_KEY;
   var WEBCAMS_LOCAL = 'data/nav-qld/tmr_webcams.geojson';
@@ -20,7 +20,7 @@
   var TOLL_URL = 'data/nav-qld/toll_roads_seq.geojson';
   var TT_FLOW = 'https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=';
   var LS_KEY = 'oao-tomtom-key', LS_LAYERS = 'oao-live-layers', LS_AVOID = 'oao-route-avoid';
-  /* 20261230a E-07: refresh every 10 min (was 5) and only while the layer is on or you are driving; the browser revalidates the
+  /* 20270102a E-07: refresh every 10 min (was 5) and only while the layer is on or you are driving; the browser revalidates the
      2.6 MB feed with If-Modified-Since / If-None-Match (cache: 'no-cache'), so an unchanged feed costs a 304, not a re-download */
   var REFRESH_MS = 600000, STALE_MS = 1800000;
   var QT_ATTR = 'QLDTraffic, State of Queensland (Department of Transport and Main Roads) · CC BY 4.0';
@@ -98,7 +98,7 @@
       drawEvents(); renderStatus(); schedule(); fire('oao-live-events'); return S.ev.list;
     }).catch(function (e) {
       S.ev.state = online() ? 'error' : 'offline'; S.ev.err = (e && e.message) || String(e);
-      /* 20261230a M-6: after a feed error the old events are cleared (a stale closure is worse than none); route cards say "Live traffic unavailable" */
+      /* 20270102a M-6: after a feed error the old events are cleared (a stale closure is worse than none); route cards say "Live traffic unavailable" */
       if (S.ev.state === 'error' || !(S.ev.at && Date.now() - S.ev.at < STALE_MS)) S.ev.list = [];
       drawEvents(); renderStatus(); schedule(); return S.ev.list;
     });
@@ -110,7 +110,7 @@
   /* ---------- bundled TMR cameras, toll roads, webcams ---------- */
   function ensureCams() {
     if (S.cams.feats) return Promise.resolve(S.cams.feats);
-    /* 20261230a E-01: a failed load is remembered as an error (S.cams.err) so routes say "cameras not checked", and retried next time */
+    /* 20270102a E-01: a failed load is remembered as an error (S.cams.err) so routes say "cameras not checked", and retried next time */
     if (!S.cams.p) S.cams.p = fetchJson(TMR_URL + '?v=' + V, 20000).then(function (d) { S.cams.meta = d.meta || {}; S.cams.feats = d.features || []; S.cams.err = false; drawCams(); fire('oao-live-cams'); return S.cams.feats; }).catch(function () { S.cams.p = null; S.cams.err = true; return []; });
     return S.cams.p;
   }
